@@ -1,0 +1,206 @@
+import { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
+import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
+import Modal from '../../../../components/Modal'
+import ConfirmDialog from '../../../../components/ConfirmDialog'
+import FormField from '../../../../components/FormField'
+import { Usuario } from '../../../../services/mockServices'
+
+interface EdicaoModalProps {
+  isOpen: boolean
+  onClose: () => void
+  usuario: Usuario | null
+  departamentoNomeStr: string
+  onSave: (id: string, data: Partial<Usuario>) => Promise<void>
+  onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
+  onHistory?: () => void
+}
+
+export default function EdicaoModal({ isOpen, onClose, usuario, departamentoNomeStr, onSave, onOpenLookup, onHistory }: EdicaoModalProps) {
+  const [form, setForm] = useState({
+    nome: '',
+    email: '',
+    departamentoId: '',
+    departamentoNome: '',
+    perfil: '',
+    status: '',
+  })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (isOpen && usuario) {
+      setForm({
+        nome: usuario.nome,
+        email: usuario.email,
+        departamentoId: usuario.departamentoId,
+        departamentoNome: departamentoNomeStr,
+        perfil: usuario.perfil,
+        status: usuario.status || 'Ativo',
+      })
+      setError('')
+      setFieldErrors({})
+    }
+  }, [isOpen, usuario, departamentoNomeStr])
+
+  if (!isOpen || !usuario) return null
+
+  const handleSubmit = async (overrideStatus?: string | React.MouseEvent) => {
+    const targetStatus = typeof overrideStatus === 'string' ? overrideStatus : form.status;
+    
+    const errors: Record<string, string> = {}
+    if (!form.nome) errors.nome = 'Campo obrigatório'
+    if (!form.email) errors.email = 'Campo obrigatório'
+    if (!form.departamentoNome) errors.departamentoNome = 'Campo obrigatório'
+    if (!form.perfil) errors.perfil = 'Campo obrigatório'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+try {
+      setLoading(true)
+      setError('')
+      setFieldErrors({})
+      if (!form.nome || !form.email || !form.departamentoId || !form.perfil) {
+        throw new Error('Preencha os campos obrigatórios')
+      }
+      
+      await new Promise(r => setTimeout(r, 300))
+      
+
+      if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        toast.success('Cadastro inativado com sucesso!')
+      } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
+        toast.success('Cadastro reativado com sucesso!')
+      } else {
+        toast.success('Cadastro editado com sucesso!')
+      }
+            await onSave(usuario.id, {
+        nome: form.nome,
+        email: form.email,
+        departamentoId: form.departamentoId,
+        perfil: form.perfil,
+        status: targetStatus as any,
+      })
+      onClose()
+    } catch (err: any) {
+      setError(err.message || 'Erro ao editar')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <>
+      <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={IconeUsuario} title="Edição de Usuário"
+      isLoading={loading}
+      onHistory={onHistory}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+          <button
+            type="button"
+            className={`ui-modal__btn ${form.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
+            onClick={() => setConfirmOpen(true)}
+          >
+            {form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
+          </button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={onClose} disabled={loading}>Fechar</button>
+            <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+              <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+              {loading ? 'Aguarde...' : 'Salvar'}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <FormField label="Matrícula" value={usuario.matricula} disabled />
+        <FormField label="Status" value={form.status} disabled />
+                <FormField
+          label="Nome" required error={fieldErrors.nome}
+          value={form.nome}
+          onChange={(v) => setForm({ ...form, nome: v })}
+        />
+        <FormField
+          label="E-mail" required error={fieldErrors.email}
+          value={form.email}
+          onChange={(v) => setForm({ ...form, email: v })}
+        />
+        <FormField
+          label="Departamento" required error={fieldErrors.departamentoNome}
+          type="lookup"
+          value={form.departamentoNome}
+          onChange={(v) => setForm({ ...form, departamentoNome: v })}
+          placeholder="Buscar departamento..."
+          lookupEntity="departamentos"
+              onLookup={() => {
+            onOpenLookup('departamentos', (id, display) => {
+              setForm({ ...form, departamentoId: id, departamentoNome: display })
+            })
+          }}
+        />
+        <FormField
+          label="Perfil" required error={fieldErrors.perfil}
+          type="select"
+          value={form.perfil}
+          onChange={(v) => setForm({ ...form, perfil: v })}
+          options={[
+            { value: 'Administrador', label: 'Administrador' },
+            { value: 'Cadastrador', label: 'Cadastrador' },
+            { value: 'Comprador', label: 'Comprador' },
+            { value: 'Gerente', label: 'Gerente' },
+            { value: 'Contabilidade', label: 'Contabilidade' },
+            { value: 'Usuário', label: 'Usuário' },
+          ]}
+        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <FormField
+            label="Senha Padrão"
+            value="scopi123"
+            onChange={() => {}}
+            disabled
+            type="password"
+          />
+          <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setResetConfirmOpen(true)} style={{ width: 'fit-content' }}>
+            Redefinir para Padrão
+          </button>
+        </div>
+      </div>
+      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+    </Modal>
+  
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        title={`${form.status === 'Ativo' ? 'Inativar' : 'Ativar'} Cadastro`}
+        message={`Tem certeza que deseja ${form.status === 'Ativo' ? 'inativar' : 'ativar'} este item? ${form.status === 'Ativo' ? 'Ele não aparecerá em novas buscas.' : ''}`}
+        confirmLabel={form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
+        isDestructive={form.status === 'Ativo'}
+        isLoading={loading}
+        onConfirm={() => handleSubmit(form.status === 'Ativo' ? 'Inativo' : 'Ativo')}
+        onCancel={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={resetConfirmOpen}
+        title="Redefinir Senha"
+        message="Tem certeza que deseja redefinir a senha deste usuário para a Senha Padrão (scopi123)? Ele precisará alterá-la no próximo login."
+        confirmLabel="Redefinir"
+        isDestructive={true}
+        isLoading={loading}
+        onConfirm={async () => {
+          setLoading(true)
+          await new Promise(r => setTimeout(r, 400)) // mock api call
+          toast.success('Senha redefinida para o padrão com sucesso!')
+          setLoading(false)
+          setResetConfirmOpen(false)
+        }}
+        onCancel={() => setResetConfirmOpen(false)}
+      />
+    </>
+  )
+}

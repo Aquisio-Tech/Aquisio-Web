@@ -1,0 +1,178 @@
+import { useState, useMemo, useEffect } from 'react'
+import PageHeader from '../../../components/PageHeader'
+import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
+import ActionBar from '../../../components/ActionBar'
+import DataTable, { DataTableRow } from '../../../components/DataTable'
+import LookupModal from '../../../components/LookupModal'
+import HistoryModal from '../../../components/HistoryModal'
+import { SolicitacoesService, Solicitacao } from '../../../services/mockServices'
+import CadastroModal from './components/CadastroModal'
+import EdicaoModal from './components/EdicaoModal'
+import VisualizacaoModal from './components/VisualizacaoModal'
+
+const STATUS_OPTIONS = [
+  { value: 'aberto', label: 'Aberto' },
+  { value: 'autorizado', label: 'Autorizado' },
+  { value: 'concluído', label: 'Concluído' },
+  { value: 'cancelado', label: 'Cancelado' },
+]
+
+function SolicitacoesListagem() {
+  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [dbRows, setDbRows] = useState<Solicitacao[]>([])
+
+  const loadData = () => {
+    SolicitacoesService.list().then(setDbRows)
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Modals state
+  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
+  const [cadastroOpen, setCadastroOpen] = useState(false)
+  const [edicaoOpen, setEdicaoOpen] = useState(false)
+  const [viewOpen, setViewOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [selectedSol, setSelectedSol] = useState<Solicitacao | null>(null)
+
+  const filterFields: FilterFieldDef[] = [
+    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL-2026-001' },
+    {
+      type: 'lookup',
+      key: 'departamento',
+      label: 'Departamento',
+      placeholder: 'Buscar departamento...',
+      onLookup: (_v, cb) => {
+        setLookupState({ open: true, entity: 'departamentos', cb })
+      },
+    },
+    { type: 'text', key: 'solicitante', label: 'Solicitante', placeholder: 'Nome do solicitante...' },
+    { type: 'date', key: 'dataInicio', label: 'Data Início' },
+    { type: 'date', key: 'dataFim', label: 'Data Fim' },
+    { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
+  ]
+
+  const handleView = (s: Solicitacao) => {
+    setSelectedSol(s)
+    setViewOpen(true)
+  }
+
+  const handleEdit = (id: string) => {
+    const s = dbRows.find(row => row.id === id)
+    if (s) {
+      setSelectedSol(s)
+      setEdicaoOpen(true)
+    }
+  }
+
+  const handleShowHistory = () => {
+    setViewOpen(false)
+    setHistoryOpen(true)
+  }
+
+  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
+    setLookupState({ open: true, entity, cb })
+  }
+
+  const filtered = useMemo(() => {
+    const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(sol => {
+      let variant: any = 'neutral'
+      if (sol.status === 'Aberto') variant = 'warning'
+      if (sol.status === 'Autorizado') variant = 'info'
+      if (sol.status === 'Concluído') variant = 'success'
+      if (sol.status === 'Cancelado') variant = 'error'
+
+      return {
+        id: sol.id,
+        cells: [
+          { type: 'link', label: sol.codigo, onClick: () => handleView(sol) },
+          sol.departamento,
+          sol.solicitante,
+          sol.data,
+          { type: 'status', label: sol.status, variant }
+        ]
+      }
+    })
+
+    return allRowsAsDataTableRow.filter((row) => {
+      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const depto = String(row.cells[1])
+      const solic = String(row.cells[2])
+      const status = typeof row.cells[4] === 'object' && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4])
+
+      if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
+      if (filters.departamento && !depto.toLowerCase().includes(filters.departamento.toLowerCase())) return false
+      if (filters.solicitante && !solic.toLowerCase().includes(filters.solicitante.toLowerCase())) return false
+      if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      return true
+    })
+  }, [filters, dbRows])
+
+  return (
+    <div className="page-container">
+      <PageHeader title="Solicitações de Compra" />
+      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <ActionBar primaryLabel="Nova Solicitação" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
+
+      {/* Global Lookup */}
+      {lookupState.open && (
+        <LookupModal
+          isOpen={lookupState.open}
+          onClose={() => setLookupState({ ...lookupState, open: false })}
+          onSelect={(id, display) => {
+            lookupState.cb?.(id, display)
+            setLookupState({ ...lookupState, open: false })
+          }}
+          entity={lookupState.entity as any}
+        />
+      )}
+
+      {/* Cadastro Modal */}
+      <CadastroModal
+        isOpen={cadastroOpen}
+        onClose={() => setCadastroOpen(false)}
+        onOpenLookup={handleOpenLookup}
+        onSave={async (data) => {
+          await SolicitacoesService.create(data)
+          loadData()
+        }}
+      />
+
+      {/* Edicao Modal */}
+      <EdicaoModal
+        isOpen={edicaoOpen}
+        onClose={() => setEdicaoOpen(false)}
+        solicitacao={selectedSol}
+        onOpenLookup={handleOpenLookup}
+        onSave={async (id, data) => {
+          await SolicitacoesService.update(id, data)
+          loadData()
+        }}
+      />
+
+      {/* View Modal */}
+      <VisualizacaoModal
+        isOpen={viewOpen}
+        onClose={() => setViewOpen(false)}
+        solicitacao={selectedSol}
+        onShowHistory={handleShowHistory}
+      />
+
+      {/* History Modal */}
+      {historyOpen && selectedSol && (
+        <HistoryModal
+          isOpen={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          title={`Histórico - ${selectedSol.codigo}`}
+          entity="Solicitacoes"
+          entityId={selectedSol.id}
+        />
+      )}
+    </div>
+  )
+}
+
+export default SolicitacoesListagem

@@ -1,0 +1,161 @@
+import { ReactNode, useEffect } from 'react'
+import './style.css'
+
+export interface ModalProps {
+  isOpen: boolean
+  onClose: () => void
+  title: string
+  children: ReactNode
+  footer?: ReactNode
+  width?: string
+  icon?: string
+  primaryLabel?: string
+  onPrimary?: () => void
+  secondaryLabel?: string
+  onSecondary?: () => void
+  isLoading?: boolean
+  isDestructive?: boolean
+  hideCloseButton?: boolean
+  className?: string
+  onHistory?: () => void   // botão Histórico no header
+}
+
+// Global stack to keep track of open modals
+const activeModals: string[] = []
+
+export default function Modal({
+  isOpen,
+  onClose,
+  title,
+  children,
+  footer,
+  width,
+  icon,
+  primaryLabel,
+  onPrimary,
+  secondaryLabel,
+  onSecondary,
+  isLoading,
+  isDestructive,
+  hideCloseButton,
+  className,
+  onHistory,
+}: ModalProps) {
+  // Handle ESC key
+  useEffect(() => {
+    const modalId = Math.random().toString(36).substr(2, 9)
+    
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        // Only close if this modal is the top-most one
+        if (activeModals[activeModals.length - 1] === modalId) {
+          onClose()
+        }
+      }
+    }
+
+    if (isOpen) {
+      activeModals.push(modalId)
+      document.addEventListener('keydown', onKeyDown)
+    }
+
+    return () => {
+      if (isOpen) {
+        const index = activeModals.indexOf(modalId)
+        if (index > -1) {
+          activeModals.splice(index, 1)
+        }
+        document.removeEventListener('keydown', onKeyDown)
+      }
+    }
+  }, [isOpen, onClose])
+
+  if (!isOpen) return null
+
+  return (
+    <div
+      className={`ui-backdrop ${className || ''}`}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div
+        className="ui-modal"
+        style={width ? { width, maxWidth: width } : undefined}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="ui-modal__header">
+          <div className="ui-modal__title-group">
+            {icon && (
+              <img
+                src={icon}
+                className="ui-modal__title-icon"
+                alt=""
+                aria-hidden="true"
+              />
+            )}
+            <span className="ui-modal__title">{title}</span>
+          </div>
+          <div className="ui-modal__header-actions">
+            {onHistory && (
+              <button
+                type="button"
+                className="ui-modal__history-btn"
+                onClick={onHistory}
+              >
+                Histórico
+              </button>
+            )}
+            {!hideCloseButton && (
+              <button
+                type="button"
+                className="ui-modal__close"
+                onClick={onClose}
+                aria-label="Fechar"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="ui-modal__body">
+          {children}
+        </div>
+
+        {/* Footer */}
+        {footer ? (
+          <div className="ui-modal__footer">
+            {footer}
+          </div>
+        ) : (primaryLabel || secondaryLabel) ? (
+          <div className="ui-modal__footer" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+            {secondaryLabel && (
+              <button
+                className="ui-modal__btn ui-modal__btn--secondary"
+                onClick={onSecondary}
+                disabled={isLoading}
+              >
+                {secondaryLabel}
+              </button>
+            )}
+            {primaryLabel && (
+              <button
+                className="ui-modal__btn ui-modal__btn--primary"
+                onClick={onPrimary}
+                disabled={isLoading}
+                style={isDestructive ? { backgroundColor: 'var(--color-error)', borderColor: 'var(--color-error)' } : {}}
+              >
+                <span className="ui-modal__btn-plus">{isLoading ? '' : '+'}</span>
+                {isLoading ? 'Aguarde...' : primaryLabel}
+              </button>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class CondicaoPagamento extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'condicao_pagamento';
+
+    protected $fillable = [
+        'codigo',
+        'descricao',
+        'dias_medio',
+        'status',
+    ];
+
+    public $timestamps = true;
+
+    const CREATED_AT = 'criado_em';
+
+    const UPDATED_AT = 'modificado_em';
+
+    const DELETED_AT = 'deletado_em';
+
+    public function casts(): array
+    {
+        return [
+            'status' => 'boolean',
+            'dias_medio' => 'decimal:2',
+        ];
+    }
+
+    public function ordensCompra()
+    {
+        return $this->hasMany(OrdemCompra::class, 'condicao_pagamento_id', 'id');
+    }
+}

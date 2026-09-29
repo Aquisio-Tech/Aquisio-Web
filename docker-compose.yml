@@ -1,0 +1,71 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: scopi-app
+    container_name: scopi-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - .:/var/www
+      - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+    networks:
+      - scopi
+
+  nginx:
+    image: nginx:alpine
+    container_name: scopi-nginx
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    volumes:
+      - .:/var/www:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - scopi
+
+  db:
+    image: mysql:8.0.41
+    container_name: scopi-db
+    restart: unless-stopped
+    ports:
+      - "3308:3306"
+    environment:
+      MYSQL_DATABASE: scopi_local
+      MYSQL_USER: scopi
+      MYSQL_PASSWORD: scopi
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - scopi_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - scopi
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: scopi-phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+    depends_on:
+      - db
+    networks:
+      - scopi
+
+networks:
+  scopi:
+    driver: bridge
+
+volumes:
+  scopi_db_data:

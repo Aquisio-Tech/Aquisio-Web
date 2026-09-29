@@ -1,0 +1,176 @@
+import { useState, useMemo, useEffect } from 'react'
+import PageHeader from '../../../components/PageHeader'
+import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
+import ActionBar from '../../../components/ActionBar'
+import DataTable, { DataTableRow } from '../../../components/DataTable'
+import LookupModal from '../../../components/LookupModal'
+import HistoryModal from '../../../components/HistoryModal'
+import { FornecedoresService, Fornecedor } from '../../../services/mockServices'
+import CadastroModal from './components/CadastroModal'
+import EdicaoModal from './components/EdicaoModal'
+import VisualizacaoModal from './components/VisualizacaoModal'
+
+const STATUS_OPTIONS = [
+  { value: 'ativo', label: 'Ativo' },
+  { value: 'inativo', label: 'Inativo' },
+]
+
+function Fornecedores() {
+  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [dbRows, setDbRows] = useState<Fornecedor[]>([])
+
+  const loadData = () => {
+    FornecedoresService.list().then(setDbRows)
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Modals state
+  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
+  const [cadastroOpen, setCadastroOpen] = useState(false)
+  const [edicaoOpen, setEdicaoOpen] = useState(false)
+  const [viewOpen, setViewOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [selectedFornecedor, setSelectedFornecedor] = useState<Fornecedor | null>(null)
+
+  const filterFields: FilterFieldDef[] = [
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: FOR-001' },
+    { type: 'text', key: 'cnpj', label: 'CNPJ / CPF', placeholder: '00.000.000/0000-00' },
+    { type: 'text', key: 'razaoSocial', label: 'Razão Social / Fantasia', placeholder: 'Buscar por nome...' },
+    { type: 'text', key: 'cidadeUF', label: 'Cidade / UF', placeholder: 'Ex: São Paulo' },
+    {
+      type: 'lookup',
+      key: 'categoria',
+      label: 'Categoria Principal',
+      placeholder: 'Buscar categoria...',
+      onLookup: (_v, cb) => {
+        setLookupState({ open: true, entity: 'categorias', cb })
+      },
+    },
+    { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
+  ]
+
+  const handleView = (f: Fornecedor) => {
+    setSelectedFornecedor(f)
+    setViewOpen(true)
+  }
+
+  const handleEdit = (id: string) => {
+    const f = dbRows.find(row => row.id === id)
+    if (f) {
+      setSelectedFornecedor(f)
+      setEdicaoOpen(true)
+    }
+  }
+
+  const handleShowHistory = () => {
+    setViewOpen(false)
+    setHistoryOpen(true)
+  }
+
+  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
+    setLookupState({ open: true, entity, cb })
+  }
+
+  const filtered = useMemo(() => {
+    const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(f => ({
+      id: f.id,
+      cells: [
+        { type: 'link', label: f.codigo || '-', onClick: () => handleView(f) },
+        f.documento || f.cnpj || '-',
+        f.razaoSocial || '-',
+        f.nomeFantasia || '-',
+        f.cidadeUF || (f.cidade ? `${f.cidade}/${f.estado}` : '-'),
+        f.categorias ? f.categorias.map(c => c.nome).join(', ') : (f.categoria || '-'),
+        { type: 'status', label: f.status, variant: f.status === 'Ativo' ? 'success' : 'neutral' }
+      ]
+    }))
+
+    return allRowsAsDataTableRow.filter((row) => {
+      const codigo = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const cnpj = String(row.cells[1])
+      const razao = String(row.cells[2])
+      const fantasia = String(row.cells[3])
+      const cidade = String(row.cells[4])
+      const cat = String(row.cells[5])
+      const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
+
+      if (filters.codigo && !codigo.toLowerCase().includes(filters.codigo.toLowerCase())) return false
+      if (filters.cnpj && !cnpj.includes(filters.cnpj)) return false
+      if (filters.razaoSocial && !razao.toLowerCase().includes(filters.razaoSocial.toLowerCase()) && !fantasia.toLowerCase().includes(filters.razaoSocial.toLowerCase())) return false
+      if (filters.cidadeUF && !cidade.toLowerCase().includes(filters.cidadeUF.toLowerCase())) return false
+      if (filters.categoria && !cat.toLowerCase().includes(filters.categoria.toLowerCase())) return false
+      if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      return true
+    })
+  }, [filters, dbRows])
+
+  return (
+    <div className="page-container">
+      <PageHeader title="Fornecedores" />
+      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <ActionBar primaryLabel="Cadastrar Fornecedor" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <DataTable headers={['Código', 'CNPJ/CPF', 'Razão Social', 'Nome Fantasia', 'Cidade/UF', 'Categoria', 'Status']} rows={filtered} onEdit={handleEdit} />
+
+      {/* Global Lookup inside the page for both the filter and the forms */}
+      {lookupState.open && (
+        <LookupModal
+          isOpen={lookupState.open}
+          onClose={() => setLookupState({ ...lookupState, open: false })}
+          onSelect={(id, display) => {
+            lookupState.cb?.(id, display)
+            setLookupState({ ...lookupState, open: false })
+          }}
+          entity={lookupState.entity as any}
+        />
+      )}
+
+      {/* Cadastro Modal */}
+      <CadastroModal
+        isOpen={cadastroOpen}
+        onClose={() => setCadastroOpen(false)}
+        onOpenLookup={handleOpenLookup}
+        onSave={async (data) => {
+          await FornecedoresService.create(data)
+          loadData()
+        }}
+      />
+
+      {/* Edicao Modal */}
+      <EdicaoModal
+        isOpen={edicaoOpen}
+        onClose={() => setEdicaoOpen(false)}
+        fornecedor={selectedFornecedor}
+        onOpenLookup={handleOpenLookup}
+        onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
+        onSave={async (id, data) => {
+          await FornecedoresService.update(id, data)
+          loadData()
+        }}
+      />
+
+      {/* View Modal */}
+      <VisualizacaoModal
+        isOpen={viewOpen}
+        onClose={() => setViewOpen(false)}
+        fornecedor={selectedFornecedor}
+        onHistory={handleShowHistory}
+      />
+
+      {/* History Modal */}
+      {historyOpen && selectedFornecedor && (
+        <HistoryModal
+          isOpen={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          title={`Histórico - ${selectedFornecedor.cnpj}`}
+          entity="Fornecedores"
+          entityId={selectedFornecedor.id}
+        />
+      )}
+    </div>
+  )
+}
+
+export default Fornecedores

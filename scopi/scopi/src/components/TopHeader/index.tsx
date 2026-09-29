@@ -1,0 +1,145 @@
+import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import Logo from '../../assets/iconeLogo.svg'
+import SCOPi from '../../assets/iconeScopi.svg'
+import Empresa from '../../assets/iconeEmpresa.svg'
+import Lupa from '../../assets/iconeLupa.svg'
+import Notificacao from '../../assets/iconeNotificacao.svg'
+import Usuario from '../../assets/iconeUsuario.svg'
+import NotificationPanel from '../NotificationPanel'
+import { authService } from '../../services/authService'
+import './style.css'
+
+const UNREAD_COUNT = 3
+
+type BreadcrumbInfo = {
+  section?: string
+  page: string
+}
+
+// Mapeamento completo de todas as rotas do ERP para o caminho/breadcrumb
+const rotas: Record<string, BreadcrumbInfo> = {
+  '/inicio': { page: 'Página Inicial' },
+  '/cadastros/usuarios': { section: 'Cadastros', page: 'Usuários' },
+  '/cadastros/departamentos': { section: 'Cadastros', page: 'Departamentos' },
+  '/cadastros/fornecedores': { section: 'Cadastros', page: 'Fornecedores' },
+  '/cadastros/produtos': { section: 'Cadastros', page: 'Produtos' },
+  '/cadastros/categorias': { section: 'Cadastros', page: 'Categorias' },
+  '/cadastros/condicoes-pagamento': { section: 'Cadastros', page: 'Condições de Pagamento' },
+  '/cadastros/unidades-medida': { section: 'Cadastros', page: 'Unidades de Medida' },
+  '/solicitacoes': { section: 'Solicitações', page: 'Solicitações' },
+  '/solicitacoes/autorizacoes': { section: 'Solicitações', page: 'Autorizações de Solicitações' },
+  '/cotacoes': { section: 'Compras', page: 'Cotações' },
+  '/ordens-compra': { section: 'Compras', page: 'Ordens de Compra' },
+  '/ordens-compra/autorizacoes': { section: 'Compras', page: 'Autorizações de Ordens de Compra' },
+  '/notas-fiscais': { section: 'Fiscal', page: 'Notas de Entrada' },
+  '/notas-fiscais/importar': { section: 'Fiscal', page: 'Importação de NF-e' },
+}
+
+export type TopHeaderProps = {
+  variant?: 'app' | 'auth'
+}
+
+function TopHeader({ variant }: TopHeaderProps = {}) {
+  const [notifOpen, setNotifOpen] = useState(false)
+  const location = useLocation()
+  const isAuthPage = variant === 'auth' || ['/', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
+
+  if (isAuthPage) {
+    return (
+      <header className="top-header top-header--auth" aria-label="Cabeçalho institucional">
+        <div className="top-header__content">
+          <div className="top-header__left">
+            <div className="top-header__brand">
+              <img src={Logo} alt="Logo" className="top-header__logo" />
+              <img src={SCOPi} alt="SCOPi" className="top-header__wordmark" />
+            </div>
+
+            <div className="top-header__divider" aria-hidden="true" />
+
+            <span className="top-header__system-name">
+              Sistema Corporativo de Operações e Processos Inteligentes
+            </span>
+          </div>
+        </div>
+      </header>
+    )
+  }
+
+  const infoAtual = rotas[location.pathname] || { page: 'Página Inicial' }
+
+  return (
+    <header className="top-header">
+      <div className="top-header__content">
+        {/* Bloco Esquerdo: Logos, Empresa suave e Caminho */}
+        <div className="top-header__left">
+          <div className="top-header__brand">
+            <img src={Logo} alt="Logo" className="top-header__logo" />
+            <img src={SCOPi} alt="SCOPi" className="top-header__wordmark" />
+          </div>
+
+          <div className="top-header__divider" aria-hidden="true" />
+
+          {/* Grupo da Empresa (Sem caixa no ícone, contorno apenas no grupo completo com cores suaves) */}
+          <div className="top-header__empresa">
+            <img src={Empresa} alt="Empresa" />
+            <div className="top-header__empresa-texto">
+              <span className="top-header__empresa-sub">00.000.000/0001-00</span>
+              <div className="top-header__empresa-linha">
+                <p>Razão Social Empresa Contratante</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Caminho bem espaçado igual à imagem de referência */}
+          <div className="top-header__caminho">
+            <span className="raiz">SCOPi</span>
+            <span className="separador">›</span>
+            {infoAtual.section && (
+              <>
+                <span className="submodulo">{infoAtual.section}</span>
+                <span className="separador">›</span>
+              </>
+            )}
+            <strong className="pagina">{infoAtual.page}</strong>
+          </div>
+        </div>
+
+        {/* Bloco Direito: Pesquisa sem Ctrl+K, Notificação limpa e Usuário com contorno sutil */}
+        <div className="top-header__right">
+          <div className="top-header__search">
+            <img src={Lupa} alt="Lupa" />
+            <input type="search" placeholder="Buscar ordens, cotações, produtos..." aria-label="Pesquisar" />
+          </div>
+
+          <button
+            type="button"
+            className="btn-notificacao"
+            aria-label="Notificações"
+            title="Notificações"
+            onClick={() => setNotifOpen((v) => !v)}
+            style={{ position: 'relative' }}
+          >
+            <img src={Notificacao} alt="Notificações" />
+            {UNREAD_COUNT > 0 && (
+              <span className="btn-notificacao__badge">{UNREAD_COUNT}</span>
+            )}
+          </button>
+
+          <NotificationPanel isOpen={notifOpen} onClose={() => setNotifOpen(false)} />
+
+          {/* Grupo do Usuário com contorno no grupo todo */}
+          <div className="top-header__usuario" title="Perfil">
+            <img src={Usuario} alt="" aria-hidden="true" />
+            <div className="top-header__usuario-texto">
+              <p>{authService.getUsuario()?.nome || 'Usuário'}</p>
+              <span>{authService.getUsuario()?.perfil ? authService.getUsuario()!.perfil!.charAt(0).toUpperCase() + authService.getUsuario()!.perfil!.slice(1) : (authService.getUsuario()?.departamento?.nome || 'Administrador')}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+export default TopHeader

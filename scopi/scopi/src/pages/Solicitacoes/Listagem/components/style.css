@@ -1,0 +1,84 @@
+.solicitacao-modal .modal-content {
+  max-width: 800px;
+  width: 90%;
+}
+
+.form-section {
+  background: var(--surface-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.section-title {
+  margin: 0 0 16px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+}
+
+.empty-items {
+  text-align: center;
+  padding: 24px;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  background: var(--surface-secondary);
+  border-radius: 6px;
+  border: 1px dashed var(--border-color);
+}
+
+.items-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.items-header {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 40px;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.item-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 40px;
+  gap: 12px;
+  align-items: end;
+  background: var(--surface-secondary);
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+}
+
+.items-grid.read-only .item-row {
+  align-items: center;
+}
+
+.item-readonly {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.btn-remove-item {
+  height: 40px;
+  width: 40px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--error-color);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.btn-remove-item:hover {
+  background: rgba(239, 68, 68, 0.1);
+}

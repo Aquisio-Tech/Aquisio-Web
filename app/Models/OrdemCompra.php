@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class OrdemCompra extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'ordem_compra';
+
+    protected $fillable = [
+        'numero',
+        'cotacao_id',
+        'solicitacao_produto_id',
+        'fornecedor_id',
+        'comprador_responsavel_id',
+        'aprovador_id',
+        'condicao_pagamento_id',
+        'modalidade_frete_id',
+        'transportadora_id',
+        'prazo_entrega',
+        'valor_total',
+        'status',
+        'data_emissao',
+        'data_autorizacao',
+        'data_envio',
+        'aceite_fornecedor',
+        'data_aceite_fornecedor',
+        'observacao',
+    ];
+
+    public $timestamps = true;
+
+    const CREATED_AT = 'criado_em';
+
+    const UPDATED_AT = 'modificado_em';
+
+    const DELETED_AT = 'deletado_em';
+
+    public function casts(): array
+    {
+        return [
+            'valor_total' => 'decimal:2',
+            'prazo_entrega' => 'integer',
+            'data_emissao' => 'datetime',
+            'data_autorizacao' => 'datetime',
+            'data_envio' => 'datetime',
+            'data_aceite_fornecedor' => 'datetime',
+            'aceite_fornecedor' => 'boolean',
+        ];
+    }
+
+    public function cotacao()
+    {
+        return $this->belongsTo(Cotacao::class, 'cotacao_id', 'id');
+    }
+
+    public function solicitacaoProduto()
+    {
+        return $this->belongsTo(SolicitacaoProduto::class, 'solicitacao_produto_id', 'id');
+    }
+
+    public function fornecedor()
+    {
+        return $this->belongsTo(Fornecedor::class, 'fornecedor_id', 'id');
+    }
+
+    public function compradorResponsavel()
+    {
+        return $this->belongsTo(Usuario::class, 'comprador_responsavel_id', 'id');
+    }
+
+    public function aprovador()
+    {
+        return $this->belongsTo(Usuario::class, 'aprovador_id', 'id');
+    }
+
+    public function condicaoPagamento()
+    {
+        return $this->belongsTo(CondicaoPagamento::class, 'condicao_pagamento_id', 'id');
+    }
+
+    public function modalidadeFrete()
+    {
+        return $this->belongsTo(ModalidadeFrete::class, 'modalidade_frete_id', 'id');
+    }
+
+    public function transportadora()
+    {
+        return $this->belongsTo(Transportadora::class, 'transportadora_id', 'id');
+    }
+
+    public function itens()
+    {
+        return $this->hasMany(OrdemCompraItem::class, 'ordem_compra_id', 'id');
+    }
+
+    public function notasFiscais()
+    {
+        return $this->belongsToMany(
+            NotaFiscal::class,
+            'nota_fiscal_ordem_compra',
+            'ordem_compra_id',
+            'nota_fiscal_id',
+            'id',
+            'id',
+        );
+    }
+}

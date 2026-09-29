@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Cotacao extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'cotacao';
+
+    protected $fillable = [
+        'numero',
+        'solicitacao_produto_id',
+        'comprador_responsavel_id',
+        'data_abertura',
+        'data_encerramento',
+        'status',
+        'observacao',
+    ];
+
+    public $timestamps = true;
+
+    const CREATED_AT = 'criado_em';
+
+    const UPDATED_AT = 'modificado_em';
+
+    const DELETED_AT = 'deletado_em';
+
+    public function casts(): array
+    {
+        return [
+            'data_abertura' => 'datetime',
+            'data_encerramento' => 'datetime',
+        ];
+    }
+
+    public function solicitacaoProduto()
+    {
+        return $this->belongsTo(SolicitacaoProduto::class, 'solicitacao_produto_id', 'id');
+    }
+
+    public function compradorResponsavel()
+    {
+        return $this->belongsTo(Usuario::class, 'comprador_responsavel_id', 'id');
+    }
+
+    public function itens()
+    {
+        return $this->hasMany(CotacaoItem::class, 'cotacao_id', 'id');
+    }
+
+    public function fornecedores()
+    {
+        return $this->hasMany(CotacaoFornecedor::class, 'cotacao_id', 'id');
+    }
+
+    public function ordemCompra()
+    {
+        return $this->hasOne(OrdemCompra::class, 'cotacao_id', 'id');
+    }
+}

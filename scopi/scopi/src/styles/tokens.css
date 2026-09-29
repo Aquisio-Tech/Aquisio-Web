@@ -1,0 +1,29 @@
+:root {
+  --color-primary: #1e40af;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e3a8a;
+  --color-secondary: #6d28d9;
+  --color-tertiary: #0284c7;
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-muted-surface: #f1f5f9;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-error: #dc2626;
+  --color-error-surface: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #b91c1c;
+  --color-valid: #1d4ed8;
+  --color-valid-surface: #eff6ff;
+  --color-warning: #d97706;
+  --font-body: 'Inter', sans-serif;
+  --font-heading: 'Montserrat', sans-serif;
+  --font-size-base: 16px;
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --shadow-panel: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --filter-primary: brightness(0) saturate(100%) invert(18%) sepia(90%) saturate(2400%) hue-rotate(218deg) brightness(88%) contrast(105%);
+  --filter-muted: brightness(0) saturate(100%) invert(42%) sepia(12%) saturate(1000%) hue-rotate(182deg) brightness(92%) contrast(88%);
+}

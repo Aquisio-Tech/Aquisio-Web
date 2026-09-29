@@ -1,0 +1,158 @@
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
+import Modal from '../../../../components/Modal'
+import FormField from '../../../../components/FormField'
+import '../../../Solicitacoes/Listagem/components/style.css' // Reusing the same grid styles
+
+interface FornecedorConvidado {
+  id: string
+  nome: string
+}
+
+interface CotacaoItem {
+  id: string
+  produtoNome: string
+  quantidade: string
+}
+
+interface CadastroModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSave: (data: any) => Promise<void>
+  onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
+}
+
+export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }: CadastroModalProps) {
+  const [form, setForm] = useState({
+    periodoInicio: '',
+    periodoFim: '',
+    condicaoPagamentoNome: '',
+    observacoes: '',
+    status: 'Aberta',
+  })
+  
+  const [itens, setItens] = useState<CotacaoItem[]>([])
+  const [fornecedores, setFornecedores] = useState<FornecedorConvidado[]>([])
+  
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  if (!isOpen) return null
+
+  const handleAddItem = () => {
+    // Ideally this would open a modal to select items from Approved Solicitations
+    // For now we just add a blank line like Solicitacoes
+    setItens([...itens, { id: Date.now().toString(), produtoNome: '', quantidade: '1' }])
+  }
+  const handleRemoveItem = (id: string) => setItens(itens.filter(i => i.id !== id))
+  const handleItemChange = (id: string, field: string, value: string) => {
+    setItens(itens.map(i => i.id === id ? { ...i, [field]: value } : i))
+  }
+
+  const handleAddFornecedor = () => {
+    onOpenLookup('fornecedores', (id, display) => {
+      if (!fornecedores.find(f => f.id === id)) {
+        setFornecedores([...fornecedores, { id, nome: display }])
+      }
+    })
+  }
+  const handleRemoveFornecedor = (id: string) => setFornecedores(fornecedores.filter(f => f.id !== id))
+
+  const handleSubmit = async () => {
+    
+    const errors: Record<string, string> = {}
+    if (!form.condicaoPagamentoNome) errors.condicaoPagamentoNome = 'Campo obrigatório'
+    if (!form.periodoInicio) errors.periodoInicio = 'Campo obrigatório'
+    if (!form.periodoFim) errors.periodoFim = 'Campo obrigatório'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+try {
+      setLoading(true)
+      setError('')
+      setFieldErrors({})
+      if (!form.periodoInicio || !form.periodoFim || !form.condicaoPagamentoNome) {
+        throw new Error('Preencha os campos obrigatórios da capa')
+      }
+      if (itens.length === 0) throw new Error('Adicione pelo menos um item.')
+      if (fornecedores.length === 0) throw new Error('Convide pelo menos um fornecedor.')
+      
+      await new Promise(r => setTimeout(r, 400))
+      
+      await onSave({
+        codigo: '',
+        periodo: `${form.periodoInicio} a ${form.periodoFim}`,
+        convidados: String(fornecedores.length),
+        respostas: '0',
+        vencedor: '—',
+        status: form.status,
+      })
+      onClose()
+    } catch (err: any) {
+      setError(err.message || 'Erro ao salvar')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={IconeCotacoes} title="Nova Cotação"
+      onPrimary={handleSubmit}
+      primaryLabel="Salvar"
+      secondaryLabel="Cancelar"
+      onSecondary={onClose}
+      isLoading={loading}
+      className="solicitacao-modal"
+    >
+      <div className="form-section">
+        <h3 className="section-title">Dados da Cotação</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <FormField label="Código (Gerado)" value="" onChange={() => {}} disabled />
+          <FormField
+            label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
+            type="lookup"
+            value={form.condicaoPagamentoNome}
+          onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+            placeholder="Buscar..."
+            onLookup={() => {
+              onOpenLookup('condicoesPagamento', (_id, display) => {
+                setForm({ ...form, condicaoPagamentoNome: display })
+              })
+            }}
+          />
+          <FormField label="Período Início" required error={fieldErrors.periodoInicio} type="date" value={form.periodoInicio} onChange={v => setForm({ ...form, periodoInicio: v })} />
+          <FormField label="Período Fim" required error={fieldErrors.periodoFim} type="date" value={form.periodoFim} onChange={v => setForm({ ...form, periodoFim: v })} />
+        </div>
+        <div style={{ marginTop: '16px' }}>
+          <FormField label="Observações" value={form.observacoes} onChange={v => setForm({ ...form, observacoes: v })} />
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px', marginTop: '24px' }}>
+
+        <div className="form-section">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+            <h3 className="section-title" style={{ margin: 0 }}>Fornecedores Convidados</h3>
+            <button className="btn-secondary" onClick={handleAddFornecedor} style={{ padding: '6px 12px', fontSize: '14px' }}>+ Fornecedor</button>
+          </div>
+          {fornecedores.length === 0 ? <div className="empty-items">Sem convidados</div> : (
+            <div className="items-grid">
+              {fornecedores.map((f) => (
+                <div className="item-row" key={f.id} style={{ gridTemplateColumns: '1fr 40px', gap: '8px', padding: '8px' }}>
+                  <div className="item-readonly">{f.nome}</div>
+                  <button className="btn-remove-item" onClick={() => handleRemoveFornecedor(f.id)}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+    </Modal>
+  )
+}

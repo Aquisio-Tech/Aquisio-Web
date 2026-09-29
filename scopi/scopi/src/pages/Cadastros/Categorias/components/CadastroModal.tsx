@@ -1,0 +1,96 @@
+import { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
+import IconeCategorias from '../../../../assets/iconeCategorias.svg'
+import Modal from '../../../../components/Modal'
+import FormField from '../../../../components/FormField'
+
+interface CadastroModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSave: (data: any) => Promise<void>
+  onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
+}
+
+export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }: CadastroModalProps) {
+  const [form, setForm] = useState({
+    codigo: '',
+    nome: '',
+    status: 'Ativo',
+  })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm({ codigo: '', nome: '', status: 'Ativo' })
+      setError('')
+      setFieldErrors({})
+    }
+  }, [isOpen])
+
+  if (!isOpen) return null
+
+  const handleSubmit = async () => {
+    
+    const errors: Record<string, string> = {}
+    if (!form.nome) errors.nome = 'Campo obrigatório'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+try {
+      setLoading(true)
+      setError('')
+      setFieldErrors({})
+      if (!form.nome) {
+        throw new Error('Preencha os campos obrigatórios')
+      }
+      
+      await new Promise(r => setTimeout(r, 300))
+      
+      toast.success('Cadastro efetuado com sucesso!')
+      await onSave({
+        codigo: form.codigo,
+        nome: form.nome,
+        status: form.status,
+      })
+      onClose()
+    } catch (err: any) {
+      setError(err.message || 'Erro ao salvar')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={IconeCategorias} title="Cadastro de Categoria"
+      onPrimary={handleSubmit}
+      primaryLabel="Salvar"
+      secondaryLabel="Fechar"
+      onSecondary={onClose}
+      isLoading={loading}
+    >
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <FormField
+          label="Código"
+          value={form.codigo}
+          onChange={(v) => setForm({ ...form, codigo: v })}
+          placeholder="Gerado automaticamente"
+        disabled />
+        <FormField
+          label="Status"
+          value="Ativo"
+          disabled
+        />
+        <FormField
+          label="Nome" required error={fieldErrors.nome}
+          value={form.nome}
+          onChange={(v) => setForm({ ...form, nome: v })}
+        />
+      </div>
+      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+    </Modal>
+  )
+}

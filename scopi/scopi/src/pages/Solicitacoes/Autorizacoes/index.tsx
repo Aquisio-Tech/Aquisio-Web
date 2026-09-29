@@ -1,0 +1,128 @@
+import { useState, useMemo, useEffect } from 'react'
+import PageHeader from '../../../components/PageHeader'
+import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
+import ActionBar from '../../../components/ActionBar'
+import DataTable, { DataTableRow } from '../../../components/DataTable'
+import LookupModal from '../../../components/LookupModal'
+import HistoryModal from '../../../components/HistoryModal'
+import { SolicitacoesService, Solicitacao } from '../../../services/mockServices'
+import AutorizacaoModal from './components/AutorizacaoModal'
+
+function SolicitacoesAutorizacoes() {
+  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [dbRows, setDbRows] = useState<Solicitacao[]>([])
+
+  const loadData = () => {
+    SolicitacoesService.list().then(setDbRows)
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Modals state
+  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
+  const [authOpen, setAuthOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [selectedSol, setSelectedSol] = useState<Solicitacao | null>(null)
+
+  const filterFields: FilterFieldDef[] = [
+    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL-2026-001' },
+    {
+      type: 'lookup',
+      key: 'departamento',
+      label: 'Departamento',
+      placeholder: 'Buscar departamento...',
+      onLookup: (_v, cb) => {
+        setLookupState({ open: true, entity: 'departamentos', cb })
+      },
+    },
+    { type: 'text', key: 'solicitante', label: 'Solicitante', placeholder: 'Nome do solicitante...' },
+  ]
+
+  const handleEdit = (id: string) => {
+    const s = dbRows.find(row => row.id === id)
+    if (s) {
+      setSelectedSol(s)
+      setAuthOpen(true)
+    }
+  }
+
+  const handleAprovar = async (id: string, obs: string) => {
+    await SolicitacoesService.update(id, { status: 'Autorizado' as any })
+    console.log('Aprovou com obs:', obs)
+    loadData()
+  }
+
+  const handleRejeitar = async (id: string, obs: string) => {
+    await SolicitacoesService.update(id, { status: 'Cancelado' as any })
+    console.log('Rejeitou com obs:', obs)
+    loadData()
+  }
+
+  const filtered = useMemo(() => {
+    // Apenas status aberto e autorizado para mostrar na fila
+    const allRowsAsDataTableRow: DataTableRow[] = dbRows
+      .filter(sol => sol.status === 'Aberto' || sol.status === 'Autorizado')
+      .map(sol => {
+      let variant: any = 'neutral'
+      if (sol.status === 'Aberto') variant = 'warning'
+      if (sol.status === 'Autorizado') variant = 'info'
+
+      return {
+        id: sol.id,
+        cells: [
+          { type: 'link', label: sol.codigo, onClick: () => handleEdit(sol.id) },
+          sol.departamento,
+          sol.solicitante,
+          sol.data,
+          { type: 'status', label: sol.status, variant }
+        ]
+      }
+    })
+
+    return allRowsAsDataTableRow.filter((row) => {
+      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const depto = String(row.cells[1])
+      const solic = String(row.cells[2])
+
+      if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
+      if (filters.departamento && !depto.toLowerCase().includes(filters.departamento.toLowerCase())) return false
+      if (filters.solicitante && !solic.toLowerCase().includes(filters.solicitante.toLowerCase())) return false
+      return true
+    })
+  }, [filters, dbRows])
+
+  return (
+    <div className="page-container">
+      <PageHeader title="Autorização de Solicitações" />
+      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <ActionBar primaryLabel="" onPrimary={() => {}} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
+
+      {/* Global Lookup */}
+      {lookupState.open && (
+        <LookupModal
+          isOpen={lookupState.open}
+          onClose={() => setLookupState({ ...lookupState, open: false })}
+          onSelect={(id, display) => {
+            lookupState.cb?.(id, display)
+            setLookupState({ ...lookupState, open: false })
+          }}
+          entity={lookupState.entity as any}
+        />
+      )}
+
+      {/* Auth Modal */}
+      <AutorizacaoModal
+        isOpen={authOpen}
+        onClose={() => setAuthOpen(false)}
+        solicitacao={selectedSol}
+        onAprovar={handleAprovar}
+        onRejeitar={handleRejeitar}
+      />
+    </div>
+  )
+}
+
+export default SolicitacoesAutorizacoes

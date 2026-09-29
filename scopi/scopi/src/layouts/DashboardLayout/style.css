@@ -1,0 +1,40 @@
+.dashboard-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+  background: var(--color-background);
+}
+
+.dashboard-layout__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dashboard-layout__content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 24px;
+  background-color: #f8faff;
+  background-image: linear-gradient(rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+@media (max-width: 767px) {
+  .sidebar {
+    width: 64px;
+    flex-basis: 64px;
+    overflow: hidden;
+  }
+
+  .sidebar__link {
+    overflow: hidden;
+    white-space: nowrap;
+    text-indent: -9999px;
+  }
+}
