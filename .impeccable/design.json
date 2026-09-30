@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-29T21:23:00Z",
+  "title": "Design System: SCOPI",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Corporate Cobalt",
+        "canonical": "#1e40af",
+        "tonalRamp": ["#0f172a", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Cobalt Hover",
+        "canonical": "#1d4ed8",
+        "tonalRamp": ["#0f172a", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#93c5fd", "#dbeafe", "#f0f7ff"]
+      },
+      "primary-active": {
+        "role": "primary",
+        "displayName": "Cobalt Active",
+        "canonical": "#1e3a8a",
+        "tonalRamp": ["#0c1a40", "#172554", "#1e3a8a", "#1e40af", "#2563eb", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Executive Violet",
+        "canonical": "#6d28d9",
+        "tonalRamp": ["#2e1065", "#4c1d95", "#6d28d9", "#7c3aed", "#8b5cf6", "#c4b5fd", "#ddd6fe", "#f5f3ff"]
+      },
+      "tertiary": {
+        "role": "tertiary",
+        "displayName": "Slate Cyan",
+        "canonical": "#0284c7",
+        "tonalRamp": ["#082f49", "#075985", "#0284c7", "#0ea5e9", "#38bdf8", "#7dd3fc", "#bae6fd", "#f0f9ff"]
+      },
+      "neutral-bg": {
+        "role": "neutral",
+        "displayName": "Cold Paper Background",
+        "canonical": "#f8fafc",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#f8fafc"]
+      },
+      "neutral-surface": {
+        "role": "neutral",
+        "displayName": "Cool Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#0f172a", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#ffffff"]
+      },
+      "neutral-muted-surface": {
+        "role": "neutral",
+        "displayName": "Muted Ledger Surface",
+        "canonical": "#f1f5f9",
+        "tonalRamp": ["#0f172a", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#ffffff"]
+      },
+      "neutral-text": {
+        "role": "neutral",
+        "displayName": "Deep Navy Slate",
+        "canonical": "#0f172a",
+        "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1"]
+      },
+      "neutral-text-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "#64748b",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0"]
+      },
+      "neutral-border": {
+        "role": "neutral",
+        "displayName": "Border Default",
+        "canonical": "#e2e8f0",
+        "tonalRamp": ["#0f172a", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#ffffff"]
+      },
+      "neutral-border-strong": {
+        "role": "neutral",
+        "displayName": "Border Strong",
+        "canonical": "#cbd5e1",
+        "tonalRamp": ["#0f172a", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#ffffff"]
+      },
+      "status-success": {
+        "role": "status",
+        "displayName": "Fiscal Valid",
+        "canonical": "#15803d",
+        "tonalRamp": ["#052e16", "#14532d", "#15803d", "#16a34a", "#22c55e", "#86efac", "#bbf7d0", "#f0fdf4"]
+      },
+      "status-info": {
+        "role": "status",
+        "displayName": "Process Info",
+        "canonical": "#1e40af",
+        "tonalRamp": ["#0f172a", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "status-warning": {
+        "role": "status",
+        "displayName": "Audit Warning",
+        "canonical": "#b45309",
+        "tonalRamp": ["#451a03", "#78350f", "#b45309", "#d97706", "#f59e0b", "#fcd34d", "#fde68a", "#fffbeb"]
+      },
+      "status-error": {
+        "role": "status",
+        "displayName": "Fiscal Error",
+        "canonical": "#dc2626",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fca5a5", "#fef2f2"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Títulos institucionais e de topo de página no PageHeader." },
+      "headline": { "displayName": "Headline", "purpose": "Títulos de painéis, grupos de formulários e cabeçalhos de modais." },
+      "title": { "displayName": "Title", "purpose": "Subtítulos, títulos de KPIs e agrupamentos secundários." },
+      "body": { "displayName": "Body", "purpose": "Texto padrão, células de dados tabulares e descrições operacionais." },
+      "label": { "displayName": "Label", "purpose": "Rótulos de campos, cabeçalhos de tabela e tags de status." }
+    },
+    "shadows": [
+      {
+        "name": "panel-shadow",
+        "value": "0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.05)",
+        "purpose": "Delimitação e acabamento de painéis e tabelas."
+      },
+      {
+        "name": "page-header-shadow",
+        "value": "0 1px 3px rgba(15, 23, 42, 0.04)",
+        "purpose": "Elevação suave do cabeçalho superior de página."
+      },
+      {
+        "name": "sticky-column-shadow",
+        "value": "-4px 0 8px rgba(0, 0, 0, 0.06)",
+        "purpose": "Sombra direcional da coluna de ações fixada à direita da tabela."
+      },
+      {
+        "name": "modal-shadow",
+        "value": "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+        "purpose": "Elevação de destaque para modais e caixas de diálogo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Transição padrão para hovers, cores de borda e seleções."
+      },
+      {
+        "name": "duration-fast",
+        "value": "0.15s",
+        "purpose": "Tempo de transição ágil para controles interativos."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1536px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Botão de ação principal definitivo para salvar, criar ou autorizar.",
+      "html": "<button class=\"ds-btn-primary\">Nova Cotação</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; background-color: #1e40af; border: 1px solid #1e40af; border-radius: 4px; color: #ffffff; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; white-space: nowrap; } .ds-btn-primary:hover { background-color: #1d4ed8; border-color: #1d4ed8; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.2); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Botão de apoio para exportações, cancelamentos e ações neutras.",
+      "html": "<button class=\"ds-btn-secondary\">Exportar Relatório</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #64748b; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; white-space: nowrap; } .ds-btn-secondary:hover { background-color: #f8fafc; color: #0f172a; border-color: #94a3b8; } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2); }"
+    },
+    {
+      "name": "Form Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Campo de entrada padrão com rótulo descritivo e anel de foco cobalto.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\">Código do Produto <span class=\"ds-required\">*</span></label><input type=\"text\" class=\"ds-field-input\" placeholder=\"PRD-00123\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 320px; font-family: 'Inter', sans-serif; } .ds-field-label { font-size: 13px; font-weight: 600; color: #64748b; } .ds-required { color: #dc2626; margin-left: 2px; } .ds-field-input { height: 38px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff; color: #0f172a; font-family: 'Inter', sans-serif; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; box-sizing: border-box; } .ds-field-input:focus { border-color: #1e40af; box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.08); }"
+    },
+    {
+      "name": "Status Pill - Success",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Sinalizador verde discreto para estados aprovados e autorizados.",
+      "html": "<span class=\"ds-pill ds-pill-success\">Aprovada</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; line-height: 1.4; } .ds-pill-success { background-color: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }"
+    },
+    {
+      "name": "Status Pill - Info",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Sinalizador azul cobalto para processos em cotação ou em andamento.",
+      "html": "<span class=\"ds-pill ds-pill-info\">Em Cotação</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; line-height: 1.4; } .ds-pill-info { background-color: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }"
+    },
+    {
+      "name": "Page Header Card",
+      "kind": "card",
+      "refersTo": "page-header",
+      "description": "Cabeçalho padrão do topo de páginas operacionais do SCOPI.",
+      "html": "<div class=\"ds-header-card\"><div class=\"ds-header-info\"><span class=\"ds-header-tag\">Módulo de Compras</span><h1 class=\"ds-header-title\">Ordens de Compra</h1><p class=\"ds-header-desc\">Emissão, conferência e autorizações de ordens de fornecimento</p></div><div class=\"ds-header-actions\"><button class=\"ds-btn-primary\">Nova Ordem</button></div></div>",
+      "css": ".ds-header-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); font-family: 'Inter', sans-serif; box-sizing: border-box; width: 100%; } .ds-header-info { display: flex; flex-direction: column; gap: 4px; } .ds-header-tag { display: inline-block; width: fit-content; padding: 2px 8px; background: rgba(239, 246, 255, 0.85); border: 1px solid #dbeafe; border-radius: 4px; color: #1e40af; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; } .ds-header-title { margin: 0; color: #0f172a; font-family: 'Montserrat', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; } .ds-header-desc { margin: 0; color: #64748b; font-size: 13px; line-height: 1.5; } .ds-header-actions { display: flex; align-items: center; gap: 10px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Corporate Ledger",
+    "overview": "O SCOPI adota a metáfora do \"Livro-Razão Corporativo\": um ambiente de alta fidelidade contábil, precisão cirúrgica e sobriedade executiva. Projetado para profissionais que operam volumes expressivos de cotações, requisições de compras e conferências fiscais, o sistema privilegia a densidade informacional, o ritmo ordenado de leitura tabular e o foco absoluto na integridade dos dados.",
+    "keyCharacteristics": [
+      "Densidade visual orientada a produtividade: base tipográfica nítida de 13px e tabelas fluidas com altura padronizada de 44px por linha.",
+      "Cores de alto contraste e significado estrito: azul cobalto institucional (#1e40af) como cor de confiança e propósito, com superfícies de papel frio em Slate (#f8fafc e #ffffff).",
+      "Disciplina geométrica firme: cantos de 4px para elementos de controle e formulários, evitando bordas arredondadas circenses.",
+      "Feedback de estado imediato: badges tabulares, sinalizadores de status semafóricos contidos e navegação com foco claro."
+    ],
+    "rules": [
+      {
+        "name": "The Surgical Focus Rule",
+        "body": "O Azul Cobalto (#1e40af) e acentos coloridos nunca devem cobrir mais de 10% da área visual de qualquer tela. Seu valor reside na autoridade e no foco cirúrgico; as telas pertencem à clareza serena do branco e do slate neutro.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Audit Rule",
+        "body": "Cores semânticas de status (verde, âmbar, vermelho) são reservadas estritamente a estados de dados e decisões do ciclo de compras. Nunca utilize verde ou vermelho como cores cosméticas em botões ou ícones de navegação.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Baseline Rule",
+        "body": "Toda a aplicação é fundamentada na base métrica de 13px para corpo de texto e dados tabulares. Essa escolha garante alinhamento vertical estrito entre linhas de grade, formulários em linha e listas densas de itens de compras.",
+        "section": "typography"
+      },
+      {
+        "name": "The Numerical Alignment Rule",
+        "body": "Todos os valores financeiros (R$), quantidades, códigos de produto e datas devem utilizar a fonte Inter com formatação tabular (tabular-nums), alinhamento numérico à direita em tabelas e formatação monetária brasileira consistente.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Elementos de interface nascem planos. Bordas sutis de 1px (#e2e8f0 ou #cbd5e1) realizam 90% da diferenciação espacial. Sombras existem apenas para solucionar problemas funcionais de sobreposição (modais, menus flutuantes e colunas congeladas).",
+        "section": "elevation"
+      },
+      {
+        "name": "The Geometric Discipline Rule",
+        "body": "É proibido utilizar bordas ultra-arredondadas (estilo pill) em botões ou cartões do sistema. Todos os controles mantêm 4px de raio, comunicando estabilidade e precisão técnica.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do manter a altura padronizada de controles (36px para botões, 38px para inputs, 44px para linhas de tabela).",
+      "Do formatar todo número monetário ou quantitativo com a propriedade font-variant-numeric: tabular-nums e alinhamento à direita em tabelas.",
+      "Do utilizar os tokens semânticos definidos em :root (--color-primary, --color-border, etc.) para garantir consistência em novas telas.",
+      "Do priorizar a legibilidade dos dados através de alto contraste e separação limpa por bordas de 1px.",
+      "Do fornecer feedback imediato para ações assíncronas (aprovações, rejeições, envios de cotação)."
+    ],
+    "donts": [
+      "Don't aplicar cantos arredondados do tipo pílula (>8px) em botões, campos de texto ou cartões estruturais.",
+      "Don't utilizar gradientes coloridos, fundos escuros pesados ou cores neon em telas do fluxo corporativo.",
+      "Don't quebrar a densidade visual com espaçamentos vazios gigantescos desnecessários em fluxos de cadastro e listagem.",
+      "Don't usar ícones puramente decorativos sem rótulo ou sem função operacional clara.",
+      "Don't misturar famílias tipográficas fora do binômio Montserrat (títulos) e Inter (corpo/dados)."
+    ]
+  }
+}
