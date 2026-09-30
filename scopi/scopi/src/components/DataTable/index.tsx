@@ -124,7 +124,7 @@ const DraggableHeader = ({ header, table }: { header: any, table: any }) => {
     opacity: isDragging ? 0.8 : 1,
     position: 'relative',
     transform: CSS.Translate.toString(transform),
-    transition: 'width transform 0.2s ease-in-out',
+    transition: 'transform 0.2s ease-in-out',
     whiteSpace: 'nowrap',
     width: header.column.getSize(),
     zIndex: isDragging ? 10 : undefined,
@@ -160,7 +160,7 @@ const SortableCell = ({ cell }: { cell: any }) => {
     opacity: isDragging ? 0.8 : 1,
     position: 'relative',
     transform: CSS.Translate.toString(transform),
-    transition: 'width transform 0.2s ease-in-out',
+    transition: 'transform 0.2s ease-in-out',
     width: cell.column.getSize(),
     zIndex: isDragging ? 10 : undefined,
   }

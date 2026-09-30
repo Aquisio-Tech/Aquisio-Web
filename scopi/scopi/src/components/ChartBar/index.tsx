@@ -25,7 +25,7 @@ function ChartBar({ title, items, total }: ChartBarProps) {
                 <div
                   className="chart-bar__fill"
                   style={{
-                    width: `${pct}%`,
+                    transform: `scaleX(${pct / 100})`,
                     backgroundColor: item.color || 'var(--color-primary)',
                   }}
                 />

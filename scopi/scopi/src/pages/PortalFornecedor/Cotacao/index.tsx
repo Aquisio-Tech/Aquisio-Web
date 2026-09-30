@@ -8,7 +8,7 @@ import IconeEditar from '../../../assets/iconeEditar.svg'
 export default function PortalCotacao() {
   const [form, setForm] = useState({
     condicaoPagamento: '',
-    modalidadeFrete: 'CIF',
+    modalidadeFrete: '0-CIF',
     transportadoraNome: '',
     observacoes: '',
   })
@@ -57,39 +57,39 @@ export default function PortalCotacao() {
         secondaryAction={{ label: 'Salvar Rascunho', onClick: handleDraft }}
       />
       
-      <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', marginBottom: '24px' }}>
-        <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#1e293b', margin: '0 0 16px 0' }}>Condições Gerais da Proposta</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
-          <FormField label="Condição de Pagamento" type="select" value={form.condicaoPagamento} onChange={(v) => setForm({ ...form, condicaoPagamento: v })} options={[{ value: '', label: 'Selecione...' }, { value: '30 Dias', label: '30 Dias' }, { value: 'À Vista', label: 'À Vista' }]} />
+      <div style={{ background: 'var(--color-surface)', padding: '24px', borderRadius: 'var(--radius-panel)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-panel)', marginBottom: '20px' }}>
+        <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)', margin: '0 0 16px 0' }}>
+          Condições Gerais da Proposta
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+          <FormField
+            label="Condição de Pagamento"
+            type="select"
+            value={form.condicaoPagamento}
+            onChange={(v) => setForm({ ...form, condicaoPagamento: v })}
+            options={[{ value: '', label: 'Selecione...' }, { value: '30 Dias', label: '30 Dias' }, { value: 'À Vista', label: 'À Vista' }]}
+          />
           <FormField label="Modalidade de Frete">
-            <div style={{ display: 'flex', gap: '16px', alignItems: 'center', minHeight: '38px', fontSize: '14px', flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+            <div style={{ display: 'flex', gap: '14px', alignItems: 'center', minHeight: '38px', fontSize: '13px', flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--color-text)' }}>
                 <input type="radio" value="0-CIF" checked={form.modalidadeFrete === '0-CIF'} onChange={(e) => setForm({ ...form, modalidadeFrete: e.target.value })} />
                 0 - CIF
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--color-text)' }}>
                 <input type="radio" value="1-FOB" checked={form.modalidadeFrete === '1-FOB'} onChange={(e) => setForm({ ...form, modalidadeFrete: e.target.value })} />
                 1 - FOB
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--color-text)' }}>
                 <input type="radio" value="2-Terceiros" checked={form.modalidadeFrete === '2-Terceiros'} onChange={(e) => setForm({ ...form, modalidadeFrete: e.target.value })} />
                 2 - Terceiros
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                <input type="radio" value="3-ProprioRemetente" checked={form.modalidadeFrete === '3-ProprioRemetente'} onChange={(e) => setForm({ ...form, modalidadeFrete: e.target.value })} />
-                3 - Próprio (Remetente)
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                <input type="radio" value="4-ProprioDestinatario" checked={form.modalidadeFrete === '4-ProprioDestinatario'} onChange={(e) => setForm({ ...form, modalidadeFrete: e.target.value })} />
-                4 - Próprio (Destinatário)
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--color-text)' }}>
                 <input type="radio" value="9-SemFrete" checked={form.modalidadeFrete === '9-SemFrete'} onChange={(e) => setForm({ ...form, modalidadeFrete: e.target.value })} />
                 9 - Sem Frete
               </label>
             </div>
           </FormField>
-          {form.modalidadeFrete === 'FOB' && (
+          {form.modalidadeFrete === '1-FOB' && (
             <FormField label="Transportadora (Opcional)" value={form.transportadoraNome} onChange={(v) => setForm({ ...form, transportadoraNome: v })} />
           )}
         </div>
@@ -98,45 +98,68 @@ export default function PortalCotacao() {
         </div>
       </div>
 
-      <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#1e293b', margin: 0 }}>Itens Solicitados</h3>
-          <div style={{ fontSize: '16px', fontWeight: 600, color: '#0ea5e9' }}>Valor Total Previsto: R$ {totals.toFixed(2).replace('.', ',')}</div>
+      <div style={{ background: 'var(--color-surface)', padding: '24px', borderRadius: 'var(--radius-panel)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-panel)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)', margin: 0 }}>
+            Itens Solicitados
+          </h3>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-primary)' }}>
+            Valor Total Previsto: <span className="tabular-nums" style={{ fontWeight: 700 }}>R$ {totals.toFixed(2).replace('.', ',')}</span>
+          </div>
         </div>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
-          <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-            <tr>
-              <th style={{ padding: "12px", fontWeight: 600, color: "#334155", width: "80px" }}>Nº Item</th>
-                    <th style={{ padding: '12px', color: '#475569', fontWeight: 600 }}>Produto</th>
-              <th style={{ padding: '12px', color: '#475569', fontWeight: 600 }}>Qtd</th>
-              <th style={{ padding: '12px', color: '#475569', fontWeight: 600 }}>Disponível?</th>
-              <th style={{ padding: '12px', color: '#475569', fontWeight: 600 }}>Preço Unit.</th>
-              <th style={{ padding: '12px', color: '#475569', fontWeight: 600 }}>Prazo (Dias)</th>
-              <th style={{ padding: '12px', color: '#475569', fontWeight: 600 }}>Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {itens.map((item, idx) => (
-              <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                <td style={{ padding: "12px" }}>{idx + 1}</td>
-                      <td style={{ padding: '12px' }}>{item.produtoNome}</td>
-                <td style={{ padding: '12px' }}>{item.quantidade}</td>
-                <td style={{ padding: '12px' }}>
-                  <span style={{ color: item.disponibilidade === 'Sim' ? '#16a34a' : (item.disponibilidade === 'Não' ? '#dc2626' : '#94a3b8'), fontWeight: 600 }}>
-                    {item.disponibilidade || 'Não Preenchido'}
-                  </span>
-                </td>
-                <td style={{ padding: '12px' }}>{item.precoUnitario ? `R$ ${Number(item.precoUnitario).toFixed(2).replace('.', ',')}` : '—'}</td>
-                <td style={{ padding: '12px' }}>{item.prazoEntrega || '—'}</td>
-                <td style={{ padding: '12px' }}>
-                  <button onClick={() => handleEditItem(item)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}>
-                    <img src={IconeEditar} alt="Preencher" style={{ width: '16px' }} />
-                  </button>
-                </td>
+        <div style={{ overflowX: 'auto', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-control)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+            <thead style={{ background: 'var(--color-muted-surface)', borderBottom: '1px solid var(--color-border-strong)' }}>
+              <tr>
+                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569', width: '70px' }}>Item</th>
+                <th style={{ padding: '10px 14px', color: '#475569', fontWeight: 700 }}>Produto</th>
+                <th style={{ padding: '10px 14px', color: '#475569', fontWeight: 700, textAlign: 'right' }}>Qtd</th>
+                <th style={{ padding: '10px 14px', color: '#475569', fontWeight: 700 }}>Disponível?</th>
+                <th style={{ padding: '10px 14px', color: '#475569', fontWeight: 700, textAlign: 'right' }}>Preço Unit.</th>
+                <th style={{ padding: '10px 14px', color: '#475569', fontWeight: 700, textAlign: 'right' }}>Prazo (Dias)</th>
+                <th style={{ padding: '10px 14px', color: '#475569', fontWeight: 700, textAlign: 'center', width: '60px' }}>Ações</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {itens.map((item, idx) => (
+                <tr key={item.id} style={{ borderBottom: '1px solid var(--color-border)', height: '44px', background: idx % 2 === 1 ? 'var(--color-background)' : '#ffffff' }}>
+                  <td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{idx + 1}</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 500, color: 'var(--color-text)' }}>{item.produtoNome}</td>
+                  <td className="tabular-nums" style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--color-text)' }}>{item.quantidade}</td>
+                  <td style={{ padding: '10px 14px' }}>
+                    <span style={{
+                      display: 'inline-block',
+                      padding: '2px 8px',
+                      borderRadius: 'var(--radius-control)',
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      background: item.disponibilidade === 'Sim' ? 'var(--color-success-surface)' : item.disponibilidade === 'Não' ? 'var(--color-error-surface)' : 'var(--color-muted-surface)',
+                      color: item.disponibilidade === 'Sim' ? 'var(--color-success)' : item.disponibilidade === 'Não' ? 'var(--color-error)' : 'var(--color-text-muted)',
+                      border: `1px solid ${item.disponibilidade === 'Sim' ? 'var(--color-success-border)' : item.disponibilidade === 'Não' ? 'var(--color-error-border)' : 'var(--color-border)'}`
+                    }}>
+                      {item.disponibilidade || 'Pendente'}
+                    </span>
+                  </td>
+                  <td className="tabular-nums" style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--color-text)', fontWeight: 600 }}>
+                    {item.precoUnitario ? `R$ ${Number(item.precoUnitario).toFixed(2).replace('.', ',')}` : '—'}
+                  </td>
+                  <td className="tabular-nums" style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--color-text)' }}>
+                    {item.prazoEntrega || '—'}
+                  </td>
+                  <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                    <button
+                      onClick={() => handleEditItem(item)}
+                      title="Preencher Item"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', borderRadius: 'var(--radius-control)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <img src={IconeEditar} alt="Preencher" style={{ width: '16px', height: '16px', filter: 'var(--filter-muted)' }} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <PreenchimentoItemModal

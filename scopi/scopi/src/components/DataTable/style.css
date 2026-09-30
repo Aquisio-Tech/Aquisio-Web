@@ -61,14 +61,15 @@
   width: 1px;
   height: 60%;
   background-color: #cbd5e1;
-  transition: background-color 0.15s ease, width 0.15s ease;
+  border-radius: 1px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+  transform-origin: center;
 }
 
 .dt__resizer:hover::after,
 .dt__resizer.isResizing::after {
   background-color: var(--color-primary);
-  width: 3px;
-  border-radius: 2px;
+  transform: scaleX(3);
 }
 
 /* Header — navy (system primary dark) */

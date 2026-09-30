@@ -117,31 +117,35 @@ function ImportarNFe() {
         }}
       />
 
-      <div style={{ marginTop: '24px', background: 'var(--surface-primary)', padding: '24px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+      <div style={{ marginTop: '20px', background: 'var(--color-surface)', padding: '24px', borderRadius: 'var(--radius-panel)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-panel)' }}>
         {!selectedFile && !xmlData && (
-          <div style={{ textAlign: 'center', padding: '64px', color: 'var(--text-tertiary)', border: '2px dashed var(--border-color)', borderRadius: '8px' }}>
+          <div style={{ textAlign: 'center', padding: '64px', color: 'var(--color-text-muted)', border: '2px dashed var(--color-border)', borderRadius: 'var(--radius-control)' }}>
             Nenhum arquivo selecionado.<br/><br/>
             Clique em "Selecionar Arquivos XML" no canto superior direito para começar.
           </div>
         )}
 
         {isProcessing && !xmlData && (
-          <div style={{ textAlign: 'center', padding: '64px', color: 'var(--primary-color)' }}>
+          <div style={{ textAlign: 'center', padding: '64px', color: 'var(--color-primary)', fontWeight: 600 }}>
             Lendo e processando arquivo XML... Aguarde...
           </div>
         )}
 
         {xmlData && (
           <div>
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', color: 'var(--text-primary)' }}>Dados Extraídos do XML</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+            <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
+              Dados Extraídos do XML
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
               <FormField label="Número NF-e" value={xmlData.nfe} onChange={() => {}} disabled />
               <FormField label="Fornecedor" value={xmlData.fornecedor} onChange={() => {}} disabled />
               <FormField label="Data de Emissão" value={xmlData.dataEmissao} onChange={() => {}} disabled />
               <FormField label="Valor Total" value={xmlData.valorTotal} onChange={() => {}} disabled />
             </div>
 
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', color: 'var(--text-primary)' }}>Conciliação de Documentos</h3>
+            <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
+              Conciliação de Documentos
+            </h3>
             <div style={{ maxWidth: '400px', marginBottom: '32px' }}>
               <FormField
                 label="Vincular a uma Ordem de Compra (Opcional)"
@@ -156,7 +160,9 @@ function ImportarNFe() {
               />
             </div>
 
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', color: 'var(--text-primary)' }}>Itens Identificados</h3>
+            <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
+              Itens Identificados
+            </h3>
             <DataTable headers={['Descrição', 'Quantidade', 'Valor Unit.', 'Subtotal']} rows={itemRows} onEdit={() => {}} />
 
             <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'flex-end', gap: '16px' }}>
