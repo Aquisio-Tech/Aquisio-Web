@@ -33,6 +33,9 @@
 	overflow: hidden;
 	font-family: var(--font-body, 'Inter', sans-serif);
 	background-color: var(--page-background);
+	background-image: linear-gradient(rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+	background-size: 30px 30px;
 }
 
 .login-body {

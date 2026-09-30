@@ -71,7 +71,7 @@
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--error-color);
+  color: var(--color-error, #dc2626);
   cursor: pointer;
   display: flex;
   align-items: center;

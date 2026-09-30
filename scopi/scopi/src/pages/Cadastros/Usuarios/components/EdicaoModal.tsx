@@ -189,7 +189,7 @@ try {
         isOpen={resetConfirmOpen}
         title="Redefinir Senha"
         message="Tem certeza que deseja redefinir a senha deste usuário para a Senha Padrão (scopi123)? Ele precisará alterá-la no próximo login."
-        confirmLabel="Redefinir"
+        confirmLabel="Confirmar"
         isDestructive={true}
         isLoading={loading}
         onConfirm={async () => {

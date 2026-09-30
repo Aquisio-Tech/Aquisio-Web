@@ -58,7 +58,7 @@ function TopHeader({ variant }: TopHeaderProps = {}) {
             <div className="top-header__divider" aria-hidden="true" />
 
             <span className="top-header__system-name">
-              Sistema Corporativo de Operações e Processos Inteligentes
+              EMPRESA CONTRATANTE LTDA
             </span>
           </div>
         </div>
@@ -86,7 +86,7 @@ function TopHeader({ variant }: TopHeaderProps = {}) {
             <div className="top-header__empresa-texto">
               <span className="top-header__empresa-sub">00.000.000/0001-00</span>
               <div className="top-header__empresa-linha">
-                <p>Razão Social Empresa Contratante</p>
+                <p>EMPRESA CONTRATANTE LTDA</p>
               </div>
             </div>
           </div>

@@ -63,5 +63,7 @@
   --text-tertiary: var(--color-text-muted);
   --color-valid: var(--color-info);
   --color-valid-surface: var(--color-info-surface);
+  --error-color: var(--color-error);
 }
+
 

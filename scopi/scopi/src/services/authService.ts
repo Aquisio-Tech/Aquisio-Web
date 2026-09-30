@@ -54,6 +54,7 @@ export const authService = {
 
     const usuario: UsuarioAutenticado = data.usuario
     localStorage.setItem(STORAGE_KEY, JSON.stringify(usuario))
+    window.dispatchEvent(new Event('scopi:auth-change'))
     return usuario
   },
 
@@ -128,6 +129,7 @@ export const authService = {
       })
     } finally {
       localStorage.removeItem(STORAGE_KEY)
+      window.dispatchEvent(new Event('scopi:auth-change'))
     }
   },
 

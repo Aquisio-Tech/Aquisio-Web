@@ -40,10 +40,9 @@ export default function ConfirmDialog({
       </button>
       <button 
         type="button" 
-        className="btn-primary" 
+        className={isDestructive ? "btn-destructive" : "btn-primary"} 
         onClick={onConfirm}
         disabled={isLoading}
-        style={isDestructive ? { backgroundColor: 'var(--error-color)', borderColor: 'var(--error-color)' } : {}}
       >
         {isLoading ? 'Aguarde...' : confirmLabel}
       </button>
@@ -58,7 +57,7 @@ export default function ConfirmDialog({
       footer={footer}
       width="400px"
     >
-      <div style={{ fontSize: '15px', color: 'var(--text-primary)', marginBottom: children ? '20px' : '0' }}>
+      <div style={{ fontSize: '13px', color: 'var(--color-text)', lineHeight: 1.5, marginBottom: children ? '20px' : '0' }}>
         {message}
       </div>
       {children}

@@ -4,11 +4,11 @@ import { useSession } from './useSession'
 
 export function usePermissions() {
   const { user } = useSession()
-  const permissions = resolvePermissions(user)
+  const permissions = user ? resolvePermissions(user) : []
 
   return {
     user,
-    role: user.perfil,
+    role: user?.perfil ?? null,
     permissions,
     can: (permission: Permission) => permissions.includes(permission),
   }
