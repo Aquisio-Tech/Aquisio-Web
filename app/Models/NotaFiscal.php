@@ -12,6 +12,8 @@ class NotaFiscal extends Model
     protected $table = 'nota_fiscal';
 
     protected $fillable = [
+        'empresa_id',
+        'estabelecimento_id',
         'chave_acesso',
         'serie',
         'numero',
@@ -30,10 +32,15 @@ class NotaFiscal extends Model
         'valor_total',
         'observacao',
         'status',
+        'xml_path',
         'xml_conteudo',
         'xml_hash_sha256',
         'xml_tamanho_bytes',
         'protocolo_autorizacao',
+    ];
+
+    protected $hidden = [
+        'xml_conteudo',
     ];
 
     public $timestamps = true;
@@ -43,6 +50,56 @@ class NotaFiscal extends Model
     const UPDATED_AT = 'modificado_em';
 
     const DELETED_AT = 'deletado_em';
+
+    protected static function booted(): void
+    {
+        static::retrieved(function (NotaFiscal $nota) {
+            if (isset($nota->attributes['xml_hash_sha256']) && is_string($nota->attributes['xml_hash_sha256']) && strlen($nota->attributes['xml_hash_sha256']) === 32) {
+                $nota->attributes['xml_hash_sha256'] = bin2hex($nota->attributes['xml_hash_sha256']);
+            }
+        });
+
+        static::saving(function (NotaFiscal $nota) {
+            if (isset($nota->attributes['xml_hash_sha256']) && is_string($nota->attributes['xml_hash_sha256']) && strlen($nota->attributes['xml_hash_sha256']) === 64 && ctype_xdigit($nota->attributes['xml_hash_sha256'])) {
+                $nota->attributes['xml_hash_sha256'] = hex2bin($nota->attributes['xml_hash_sha256']);
+            }
+        });
+
+        static::saved(function (NotaFiscal $nota) {
+            if (isset($nota->attributes['xml_hash_sha256']) && is_string($nota->attributes['xml_hash_sha256']) && strlen($nota->attributes['xml_hash_sha256']) === 32) {
+                $nota->attributes['xml_hash_sha256'] = bin2hex($nota->attributes['xml_hash_sha256']);
+            }
+        });
+    }
+
+    public function getXmlHashSha256Attribute($value): ?string
+    {
+        if (is_string($value) && strlen($value) === 32) {
+            return bin2hex($value);
+        }
+
+        return is_string($value) ? $value : null;
+    }
+
+    public function setXmlHashSha256Attribute($value): void
+    {
+        if (is_string($value) && strlen($value) === 64 && ctype_xdigit($value)) {
+            $this->attributes['xml_hash_sha256'] = hex2bin($value);
+        } else {
+            $this->attributes['xml_hash_sha256'] = $value;
+        }
+    }
+
+    public function attributesToArray()
+    {
+        $attributes = parent::attributesToArray();
+
+        if (isset($attributes['xml_hash_sha256']) && is_string($attributes['xml_hash_sha256']) && strlen($attributes['xml_hash_sha256']) === 32) {
+            $attributes['xml_hash_sha256'] = bin2hex($attributes['xml_hash_sha256']);
+        }
+
+        return $attributes;
+    }
 
     public function casts(): array
     {

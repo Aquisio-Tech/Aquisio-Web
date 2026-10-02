@@ -4,7 +4,7 @@ import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { Usuario } from '../../../../services/mockServices'
+import type { UsuarioView as Usuario } from '../../../../services/viewMappers'
 
 interface VisualizacaoModalProps {
   isOpen: boolean

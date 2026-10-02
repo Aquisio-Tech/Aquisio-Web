@@ -32,7 +32,7 @@ class RecuperacaoSenhaMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Recuperação de Senha - SCOPi',
+            subject: 'Recuperação de Senha - AQUISIO',
         );
     }
 

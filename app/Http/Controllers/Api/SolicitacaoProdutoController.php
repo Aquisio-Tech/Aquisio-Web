@@ -22,12 +22,22 @@ class SolicitacaoProdutoController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
-        return $this->newQuery()
+        $query = $this->newQuery()
             ->select('solicitacao_produto.*')
             ->selectRaw('d.nome as departamento_nome')
             ->selectRaw('u.nome as solicitante_nome')
             ->leftJoin('departamento as d', 'd.id', '=', 'solicitacao_produto.departamento_solicitante_id')
             ->leftJoin('usuario as u', 'u.id', '=', 'solicitacao_produto.usuario_solicitante_id');
+
+        $user = auth()->user();
+        if ($user && $user->perfil === 'usuario') {
+            $query->where(function ($q) use ($user) {
+                $q->where('solicitacao_produto.usuario_solicitante_id', $user->id)
+                    ->orWhere('solicitacao_produto.departamento_solicitante_id', $user->departamento_id);
+            });
+        }
+
+        return $query;
     }
 
     protected function storeRules(): array

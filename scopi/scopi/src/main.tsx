@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import Routes from './routes/Routes'
+import { TenantProvider } from './context/TenantContext'
 
 const rootElement = document.getElementById('root')
 
@@ -16,7 +17,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <BrowserRouter>
       <Toaster position="top-right" />
-      <Routes />
+      <TenantProvider><Routes /></TenantProvider>
     </BrowserRouter>
   </StrictMode>,
 )

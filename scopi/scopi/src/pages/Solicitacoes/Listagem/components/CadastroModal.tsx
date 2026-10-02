@@ -58,17 +58,14 @@ try {
       if (itens.length === 0) {
         throw new Error('Adicione pelo menos um item à solicitação')
       }
-      
-      await new Promise(r => setTimeout(r, 400))
-      
-      toast.success('Cadastro efetuado com sucesso!')
-      await onSave({
+await onSave({
         codigo: '', // Mock generates
         departamento: form.departamentoNome,
         solicitante: form.solicitanteNome,
         data: form.data,
         status: form.status,
       })
+      toast.success('Cadastro efetuado com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')

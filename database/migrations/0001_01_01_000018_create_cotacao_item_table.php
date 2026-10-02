@@ -48,8 +48,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `cotacao_item` DROP CONSTRAINT `chk_cotacao_item_prazo`');
-        DB::statement('ALTER TABLE `cotacao_item` DROP CONSTRAINT `chk_cotacao_item_quantidade`');
+        DB::statement('ALTER TABLE `cotacao_item` DROP CHECK `chk_cotacao_item_prazo`');
+        DB::statement('ALTER TABLE `cotacao_item` DROP CHECK `chk_cotacao_item_quantidade`');
         Schema::dropIfExists('cotacao_item');
     }
 };

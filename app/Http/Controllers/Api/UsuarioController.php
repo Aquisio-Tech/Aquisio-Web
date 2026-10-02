@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PerfilUsuario;
 use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UsuarioController extends BaseApiController
 {
@@ -46,6 +50,16 @@ class UsuarioController extends BaseApiController
         return $query;
     }
 
+    /**
+     * Regra única de senha: mínimo 12 + maiúscula/minúscula/número/símbolo.
+     *
+     * @return array<int, mixed>
+     */
+    private function senhaRule(): array
+    {
+        return ['string', Password::min(12)->mixedCase()->numbers()->symbols()];
+    }
+
     protected function storeRules(): array
     {
         return [
@@ -53,9 +67,9 @@ class UsuarioController extends BaseApiController
             'departamento_id' => ['required', 'integer', 'exists:departamento,id'],
             'nome' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', 'unique:usuario,email'],
-            'senha' => ['required', 'string', 'min:6'],
+            'senha' => array_merge(['required'], $this->senhaRule()),
             'contato' => ['sometimes', 'nullable', 'string', 'max:30'],
-            'perfil' => ['sometimes', 'string', 'max:50'],
+            'perfil' => ['sometimes', Rule::enum(PerfilUsuario::class)],
             'status' => ['sometimes', 'boolean'],
         ];
     }
@@ -67,9 +81,9 @@ class UsuarioController extends BaseApiController
             'departamento_id' => ['sometimes', 'integer', 'exists:departamento,id'],
             'nome' => ['sometimes', 'string', 'max:150'],
             'email' => ['sometimes', 'email', 'max:255', 'unique:usuario,email,'.$id],
-            'senha' => ['sometimes', 'nullable', 'string', 'min:6'],
+            'senha' => array_merge(['sometimes', 'nullable'], $this->senhaRule()),
             'contato' => ['sometimes', 'nullable', 'string', 'max:30'],
-            'perfil' => ['sometimes', 'string', 'max:50'],
+            'perfil' => ['sometimes', Rule::enum(PerfilUsuario::class)],
             'status' => ['sometimes', 'boolean'],
         ];
     }
@@ -95,6 +109,39 @@ class UsuarioController extends BaseApiController
         }
 
         return parent::persistData($data);
+    }
+
+    protected function afterStore(Model $record, Request $request): void
+    {
+        $this->applyPrivilegedAttributes($record, $request);
+        parent::afterStore($record, $request);
+    }
+
+    protected function afterUpdate(Model $record, Request $request): void
+    {
+        $this->applyPrivilegedAttributes($record, $request);
+        parent::afterUpdate($record, $request);
+    }
+
+    private function applyPrivilegedAttributes(Model $record, Request $request): void
+    {
+        $dirty = false;
+        $user = $request->user();
+        $podeAlterarAtributosPrivilegiados = ! $user || $user->perfil === 'administrador';
+
+        if ($podeAlterarAtributosPrivilegiados && $request->has('perfil')) {
+            $record->perfil = (string) $request->input('perfil');
+            $dirty = true;
+        }
+
+        if ($podeAlterarAtributosPrivilegiados && $request->has('status')) {
+            $record->status = filter_var($request->input('status'), FILTER_VALIDATE_BOOLEAN);
+            $dirty = true;
+        }
+
+        if ($dirty) {
+            $record->save();
+        }
     }
 
     protected function serialize(mixed $record): mixed

@@ -4,7 +4,8 @@ import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import HistoryModal from '../../../components/HistoryModal'
-import { UnidadesMedidaService, UnidadeMedida } from '../../../services/mockServices'
+import { UnidadesMedidaService } from '../../../services/apiServices'
+import { mapUnidadeToView, mapUnidadeFormToPayload, type UnidadeMedidaView as UnidadeMedida } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -17,9 +18,20 @@ const STATUS_OPTIONS = [
 function UnidadesMedida() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<UnidadeMedida[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    UnidadesMedidaService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await UnidadesMedidaService.list()
+      setDbRows(items.map((u, i) => mapUnidadeToView(u, i)))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar unidades de medida.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -88,6 +100,16 @@ function UnidadesMedida() {
       <PageHeader title="Unidades de Medida" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Cadastrar Unidade" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar as unidades: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable headers={['Código', 'Sigla', 'Descrição', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Cadastro Modal */}
@@ -95,7 +117,7 @@ function UnidadesMedida() {
         isOpen={cadastroOpen}
         onClose={() => setCadastroOpen(false)}
         onSave={async (data) => {
-          await UnidadesMedidaService.create(data)
+          await UnidadesMedidaService.create(mapUnidadeFormToPayload(data))
           loadData()
         }}
       />
@@ -107,7 +129,7 @@ function UnidadesMedida() {
         unidade={selectedUnidade}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
-          await UnidadesMedidaService.update(id, data)
+          await UnidadesMedidaService.update(id, mapUnidadeFormToPayload(data))
           loadData()
         }}
       />

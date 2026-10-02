@@ -36,7 +36,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         departamentoNome: '',
         perfil: 'Usuário',
         status: 'Ativo',
-        senha: 'scopi123',
+        senha: '',
       })
       setError('')
       setFieldErrors({})
@@ -46,12 +46,13 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
   if (!isOpen) return null
 
   const handleSubmit = async () => {
-    
+
     const errors: Record<string, string> = {}
     if (!form.nome) errors.nome = 'Campo obrigatório'
     if (!form.email) errors.email = 'Campo obrigatório'
     if (!form.departamentoNome) errors.departamentoNome = 'Campo obrigatório'
     if (!form.perfil) errors.perfil = 'Campo obrigatório'
+    if (!form.senha || form.senha.length < 12) errors.senha = 'Mínimo de 12 caracteres (A-z, 0-9, símbolo)'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
 try {
@@ -62,11 +63,9 @@ try {
       if (!form.nome || !form.email || !form.departamentoId || !form.perfil || !form.senha) {
         throw new Error('Preencha os campos obrigatórios')
       }
-      
-      // Artificial delay to simulate network (200-400ms as requested)
-      await new Promise(r => setTimeout(r, 300))
-      
-      toast.success('Cadastro efetuado com sucesso!')
+
+      // Somente após o backend confirmar é que o sucesso é exibido
+      // (a página faz reload da lista; o modal apenas fecha).
       await onSave({
         matricula: form.matricula,
         nome: form.nome,
@@ -76,6 +75,7 @@ try {
         status: form.status,
         senha: form.senha,
       })
+      toast.success('Cadastro efetuado com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')
@@ -144,10 +144,12 @@ try {
           ]}
         />
         <FormField
-          label="Senha Padrão"
+          label="Senha Inicial"
+          required
+          error={fieldErrors.senha}
           value={form.senha}
-          onChange={() => {}}
-          disabled
+          onChange={(v) => setForm({ ...form, senha: v })}
+          placeholder="Mín. 12 caracteres (A-z, 0-9, símbolo)"
           type="password"
         />
 

@@ -12,6 +12,8 @@ class SolicitacaoProduto extends Model
     protected $table = 'solicitacao_produto';
 
     protected $fillable = [
+        'empresa_id',
+        'estabelecimento_id',
         'numero',
         'departamento_solicitante_id',
         'usuario_solicitante_id',

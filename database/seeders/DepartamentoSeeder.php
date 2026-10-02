@@ -2,13 +2,17 @@
 
 namespace Database\Seeders;
 
+use App\Models\Empresa;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class DepartamentoSeeder extends Seeder
 {
-    public function run(): void
+    public function run(?int $empresaId = null): void
     {
+        $empresa = $empresaId === null
+            ? Empresa::query()->firstOrFail()
+            : Empresa::query()->findOrFail($empresaId);
         $deps = [
             ['codigo' => 'TI',  'nome' => 'Tecnologia da Informação'],
             ['codigo' => 'ADM', 'nome' => 'Administração'],
@@ -21,8 +25,8 @@ class DepartamentoSeeder extends Seeder
 
         foreach ($deps as $d) {
             DB::table('departamento')->updateOrInsert(
-                ['codigo' => $d['codigo']],
-                ['nome' => $d['nome'], 'status' => 1]
+                ['empresa_id' => $empresa->id, 'codigo' => $d['codigo']],
+                ['empresa_id' => $empresa->id, 'nome' => $d['nome'], 'status' => 1]
             );
         }
     }

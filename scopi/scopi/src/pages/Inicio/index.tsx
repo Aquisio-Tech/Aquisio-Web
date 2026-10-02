@@ -1,87 +1,178 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader'
 import KpiCard from '../../components/KpiCard'
 import PipelineStep from '../../components/PipelineStep'
 import ChartBar from '../../components/ChartBar'
-import DataTable from '../../components/DataTable'
+import DataTable, { type DataTableRow } from '../../components/DataTable'
+import { getDashboardResumo, type DashboardResumo } from '../../services/dashboardService'
 import './style.css'
 
-const KPI_DATA = [
-  { label: 'Economia Gerada (Mês)', value: 'R$ 142k', subtext: '+12% vs. mês anterior', trend: 'up' as const, trendValue: '12%' },
-  { label: 'SLA de Compras', value: '94%', subtext: 'Dentro do prazo', trend: 'up' as const, trendValue: '2%' },
-  { label: 'Cotações em Aberto', value: '18', subtext: 'Atenção necessária', trend: 'neutral' as const, trendValue: '=' },
-  { label: 'Gasto Total', value: 'R$ 1.2M', subtext: 'Orçamento consumido', trend: 'down' as const, trendValue: '5%' },
-]
-
-const PIPELINE_DATA = [
-  { label: 'Solicitações', count: 42, value: 'R$ 84k', isActive: false },
-  { label: 'Cotações', count: 18, value: 'R$ 35k', isActive: true },
-  { label: 'Autorizações', count: 8, value: 'R$ 145k', isActive: false },
-  { label: 'Ordens (Pedidos)', count: 12, value: 'R$ 210k', isActive: false },
-  { label: 'Entregas (NFs)', count: 5, value: 'R$ 32k', isActive: false },
-]
-
-const AcoesImediatas = [
-  {
-    id: '1',
-    cells: [
-      { type: 'link', label: 'COT-2026-041', onClick: () => { } },
-      'Aprovação de Cotação',
-      'Diretoria',
-      'R$ 45.000,00',
-      { type: 'status', label: 'Urgente', variant: 'error' },
-    ],
-  },
-  {
-    id: '2',
-    cells: [
-      { type: 'link', label: 'OC-2026-089', onClick: () => { } },
-      'Liberação de Pedido',
-      'Financeiro',
-      'R$ 12.800,00',
-      { type: 'status', label: 'Atenção', variant: 'warning' },
-    ],
-  },
-  {
-    id: '3',
-    cells: [
-      { type: 'link', label: 'NF-000891', onClick: () => { } },
-      'Divergência de Valor',
-      'Fiscal',
-      'R$ 4.380,00',
-      { type: 'status', label: 'Erro', variant: 'error' },
-    ],
-  },
-]
-
-const CHART_CATEGORIAS = [
-  { label: 'Matéria-Prima', value: 450, color: '#3b82f6' },
-  { label: 'TI e Software', value: 280, color: '#0ea5e9' },
-  { label: 'Serviços', value: 150, color: '#6366f1' },
-  { label: 'Manutenção', value: 90, color: '#8b5cf6' },
-]
-
-const CHART_FORNECEDORES = [
-  { label: 'Gerdau S/A', value: 520, color: '#10b981' },
-  { label: 'Dell Computadores', value: 310, color: '#14b8a6' },
-  { label: 'Localiza Frotas', value: 180, color: '#06b6d4' },
-]
-
 function Inicio() {
+  const navigate = useNavigate()
+  const [data, setData] = useState<DashboardResumo | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    async function carregarDashboard() {
+      try {
+        setLoading(true)
+        setError(null)
+        const resumo = await getDashboardResumo()
+        if (isMounted) {
+          setData(resumo)
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setError(err?.message || 'Falha ao carregar indicadores.')
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    carregarDashboard()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  const rowsAcoes: DataTableRow[] = (data?.acoesImediatas || []).map((acao) => ({
+    id: acao.id,
+    cells: [
+      {
+        type: 'link',
+        label: acao.codigo,
+        onClick: () => {
+          if (acao.id.startsWith('COT-')) {
+            navigate('/cotacoes')
+          } else if (acao.id.startsWith('OC-')) {
+            navigate('/ordens-compra')
+          }
+        },
+      },
+      acao.tipo,
+      acao.departamento,
+      acao.valor,
+      {
+        type: 'status',
+        label: acao.status,
+        variant: acao.variant as any,
+      },
+    ],
+  }))
+
+  const kpis = data?.kpis
+  const kpiList = [
+    {
+      label: 'Economia Gerada (Mês)',
+      value: kpis?.economiaMes?.valor ?? 'R$ 0',
+      subtext: kpis?.economiaMes?.detalhe ?? 'Calculado com base em cotações',
+      trend: (kpis?.economiaMes?.direcao === 'down' ? 'down' : 'up') as 'up' | 'down',
+      trendValue: kpis?.economiaMes?.variacao ?? '+0%',
+    },
+    {
+      label: 'SLA de Compras',
+      value: String(kpis?.slaCompras?.valor ?? '100%'),
+      subtext: kpis?.slaCompras?.detalhe ?? 'Pedidos dentro do prazo',
+      trend: 'up' as const,
+      trendValue: kpis?.slaCompras?.variacao ?? '0%',
+    },
+    {
+      label: 'Cotações em Aberto',
+      value: String(kpis?.cotacoesAbertas?.valor ?? 0),
+      subtext: kpis?.cotacoesAbertas?.detalhe ?? 'Aguardando propostas',
+      trend: (kpis?.cotacoesAbertas?.direcao === 'warning' ? 'down' : 'neutral') as any,
+      trendValue: kpis?.cotacoesAbertas?.variacao ?? '=',
+    },
+    {
+      label: 'Gasto Consolidado',
+      value: String(kpis?.gastoTotal?.valor ?? 'R$ 0,00'),
+      subtext: kpis?.gastoTotal?.detalhe ?? 'Total faturado/aprovado',
+      trend: 'down' as const,
+      trendValue: kpis?.gastoTotal?.variacao ?? '0%',
+    },
+  ]
+
   return (
     <div className="page-container dashboard">
       <PageHeader
         title="Página Inicial"
-        description="Demonstrativos e indicadores executivos para acompanhamento do ciclo de compras e faturamento corporativo."
+        description="Demonstrativos e indicadores executivos consolidados para acompanhamento do ciclo de compras e suprimentos."
       />
 
-      {/* KPIs */}
-      <div className="dashboard-grid dashboard-grid--4">
-        {KPI_DATA.map((kpi, i) => (
+      {error && (
+        <div role="alert" style={{ padding: '12px 16px', background: '#fee2e2', color: '#991b1b', borderRadius: 6, marginBottom: 20 }}>
+          {error}
+        </div>
+      )}
+
+      {/* Indicadores Principais (KPIs) */}
+      <div className="dashboard-grid dashboard-grid--4" style={{ marginBottom: 24 }}>
+        {kpiList.map((kpi, i) => (
           <KpiCard key={i} {...kpi} />
         ))}
       </div>
 
+      {/* Ciclo / Funil de Compras */}
+      <div className="dashboard-pipeline-wrap" style={{ marginBottom: 24 }}>
+        <h3 className="dashboard-section-title">Fluxo do Ciclo de Suprimentos</h3>
+        <div className="dashboard-pipeline">
+          {(data?.pipeline || []).map((step, i, arr) => (
+            <PipelineStep
+              key={step.label}
+              label={step.label}
+              count={step.count}
+              value={step.valor}
+              isActive={step.isActive}
+              isLast={i === arr.length - 1}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Grid com Pendências Críticas e Distribuição de Categorias */}
+      <div className="dashboard-grid dashboard-grid--2-1">
+        <div className="dashboard-card">
+          <div className="dashboard-card__header">
+            <h3 className="dashboard-card__title">Ações Imediatas & Pendências</h3>
+          </div>
+          {rowsAcoes.length > 0 ? (
+            <DataTable
+              headers={['Código', 'Operação', 'Setor Responsável', 'Valor', 'Status']}
+              rows={rowsAcoes}
+            />
+          ) : (
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
+              Nenhuma pendência crítica ou cotação aguardando ação imediata.
+            </div>
+          )}
+        </div>
+
+        <div className="dashboard-card">
+          <div className="dashboard-card__header">
+            <h3 className="dashboard-card__title">Distribuição por Categoria</h3>
+          </div>
+          <div style={{ padding: 20 }}>
+            {data?.categorias && data.categorias.length > 0 ? (
+              <ChartBar
+                title="Itens Cadastrados por Categoria"
+                items={data.categorias}
+              />
+            ) : (
+              <div style={{ textAlign: 'center', color: 'var(--color-muted)' }}>
+                Nenhuma categoria cadastrada.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

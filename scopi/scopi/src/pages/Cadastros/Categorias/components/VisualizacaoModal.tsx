@@ -4,7 +4,7 @@ import IconeCategorias from '../../../../assets/iconeCategorias.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
-import { Categoria } from '../../../../services/mockServices'
+import type { CategoriaView as Categoria } from '../../../../services/viewMappers'
 
 interface VisualizacaoModalProps {
   isOpen: boolean

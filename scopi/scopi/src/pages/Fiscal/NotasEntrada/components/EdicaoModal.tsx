@@ -5,7 +5,7 @@ import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
 import NotasEntradaItensTabelaModal from './NotasEntradaItensTabelaModal'
-import { NotaEntrada } from '../../../../services/mockServices'
+import type { NotaEntradaView as NotaEntrada } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
 
 interface EdicaoModalProps {

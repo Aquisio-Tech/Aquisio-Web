@@ -30,7 +30,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `transportadora` DROP CONSTRAINT `chk_transportadora_cnpj`');
+        DB::statement('ALTER TABLE `transportadora` DROP CHECK `chk_transportadora_cnpj`');
         Schema::dropIfExists('transportadora');
     }
 };

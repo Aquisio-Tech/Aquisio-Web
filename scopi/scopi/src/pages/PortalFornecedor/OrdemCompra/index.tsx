@@ -33,7 +33,7 @@ function PortalOrdemCompra() {
       <div style={{ background: 'var(--color-surface)', padding: '24px', borderRadius: 'var(--radius-panel)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-panel)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
           <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text)' }}>Status Atual:</span>
-          <StatusPill label={status} variant={pillVariant} />
+          <StatusPill label={status} type={pillVariant} />
         </div>
         
         {status === 'Pendente' && (

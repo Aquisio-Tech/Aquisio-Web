@@ -78,8 +78,8 @@ function EsqueciSenha() {
         <main className="login-body">
           <div className="login-card">
             <div className="login-heading">
-              <div className="login-brand" aria-label="SCOPi">
-                <img src={IconeScopi} alt="SCOPi" className="login-brand__wordmark" />
+              <div className="login-brand" aria-label="AQUISIO">
+                <img src={IconeScopi} alt="AQUISIO" className="login-brand__wordmark" />
               </div>
               <div className="login-title-row">
                 <h1>Verifique seu e-mail</h1>
@@ -118,8 +118,8 @@ function EsqueciSenha() {
       <main className="login-body">
         <div className="login-card">
           <div className="login-heading">
-            <div className="login-brand" aria-label="SCOPi">
-              <img src={IconeScopi} alt="SCOPi" className="login-brand__wordmark" />
+            <div className="login-brand" aria-label="AQUISIO">
+              <img src={IconeScopi} alt="AQUISIO" className="login-brand__wordmark" />
             </div>
 
             <div className="login-title-row">

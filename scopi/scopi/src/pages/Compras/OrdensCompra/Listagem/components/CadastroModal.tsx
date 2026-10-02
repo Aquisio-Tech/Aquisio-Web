@@ -64,12 +64,8 @@ try {
         throw new Error('Preencha os campos obrigatórios da capa')
       }
       if (itens.length === 0) throw new Error('Adicione pelo menos um item.')
+const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(calcularTotal())
       
-      await new Promise(r => setTimeout(r, 400))
-      
-      const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(calcularTotal())
-      
-      toast.success('Cadastro efetuado com sucesso!')
       await onSave({
         codigo: '',
         fornecedor: form.fornecedorNome,
@@ -77,6 +73,7 @@ try {
         valor: totalFormatado,
         status: form.status,
       })
+      toast.success('Cadastro efetuado com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')

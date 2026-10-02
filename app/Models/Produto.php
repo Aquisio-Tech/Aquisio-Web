@@ -12,6 +12,7 @@ class Produto extends Model
     protected $table = 'produto';
 
     protected $fillable = [
+        'empresa_id',
         'codigo',
         'nome',
         'descricao',

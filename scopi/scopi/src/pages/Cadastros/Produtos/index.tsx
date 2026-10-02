@@ -5,7 +5,8 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
-import { ProdutosService, Produto } from '../../../services/mockServices'
+import { ProdutosService } from '../../../services/apiServices'
+import { mapProdutoToView, mapProdutoFormToPayload, type ProdutoView as Produto } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -20,9 +21,20 @@ const STATUS_OPTIONS = [
 function Produtos() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<Produto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    ProdutosService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await ProdutosService.list()
+      setDbRows(items.map(mapProdutoToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar produtos.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -109,6 +121,16 @@ function Produtos() {
       <PageHeader title="Produtos / Serviços" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Cadastrar Produto" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar os produtos: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable headers={['Código', 'Descrição', 'Categoria', 'Unidade', 'NCM', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Global Lookup inside the page for both the filter and the forms */}
@@ -130,7 +152,7 @@ function Produtos() {
         onClose={() => setCadastroOpen(false)}
         onOpenLookup={handleOpenLookup}
         onSave={async (data) => {
-          await ProdutosService.create(data)
+          await ProdutosService.create(mapProdutoFormToPayload(data))
           loadData()
         }}
       />
@@ -143,7 +165,7 @@ function Produtos() {
         onOpenLookup={handleOpenLookup}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
-          await ProdutosService.update(id, data)
+          await ProdutosService.update(id, mapProdutoFormToPayload(data))
           loadData()
         }}
       />

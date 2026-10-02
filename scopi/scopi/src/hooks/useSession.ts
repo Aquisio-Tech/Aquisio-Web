@@ -35,17 +35,25 @@ function toSessionUser(usuario: UsuarioAutenticado | null): SessionUser | null {
 
 export function useSession() {
   const [user, setUser] = useState<SessionUser | null>(() =>
-    toSessionUser(authService.getUsuario()),
+    authService.isAuthenticated() ? toSessionUser(authService.getUsuario()) : null,
   )
   const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
     const sync = () => {
       setIsLoading(false)
-      setUser(toSessionUser(authService.getUsuario()))
+      setUser(authService.isAuthenticated() ? toSessionUser(authService.getUsuario()) : null)
     }
 
     sync()
+
+    // Valida com o backend de forma assíncrona se houver token
+    if (authService.isAuthenticated()) {
+      authService.fetchMe().catch(() => {
+        // Se der 401 ou token inválido, o apiRequest já limpa e redireciona
+      })
+    }
+
     window.addEventListener('storage', sync)
     window.addEventListener('scopi:auth-change', sync)
     return () => {
@@ -56,7 +64,7 @@ export function useSession() {
 
   return {
     user,
-    isAuthenticated: user !== null,
+    isAuthenticated: user !== null && authService.isAuthenticated(),
     isLoading,
   }
 }

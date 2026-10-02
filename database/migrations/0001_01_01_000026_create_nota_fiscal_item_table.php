@@ -59,13 +59,13 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_cfop`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_cst`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_ncm`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_numero_xml`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_preco`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_quantidade`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CONSTRAINT `chk_nf_item_subtotal`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_cfop`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_cst`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_ncm`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_numero_xml`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_preco`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_quantidade`');
+        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_subtotal`');
         Schema::dropIfExists('nota_fiscal_item');
     }
 };

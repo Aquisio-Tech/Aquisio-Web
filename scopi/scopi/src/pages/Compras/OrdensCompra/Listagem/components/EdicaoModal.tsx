@@ -4,7 +4,7 @@ import IconeOrdensCompra from '../../../../../assets/iconeOrdensCompra.svg'
 import Modal from '../../../../../components/Modal'
 import ConfirmDialog from '../../../../../components/ConfirmDialog'
 import FormField from '../../../../../components/FormField'
-import { OrdemCompra } from '../../../../../services/mockServices'
+import type { OrdemCompraView as OrdemCompra } from '../../../../../services/viewMappers'
 import '../../../../Solicitacoes/Listagem/components/style.css'
 
 interface OCItem {
@@ -18,7 +18,7 @@ interface EdicaoModalProps {
   isOpen: boolean
   onClose: () => void
   ordem: OrdemCompra | null
-  onSave: (id: string, data: Partial<OrdemCompra>) => Promise<void>
+  onSave: (id: string, data: Record<string, unknown>) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
 }
 

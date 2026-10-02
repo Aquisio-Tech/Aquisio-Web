@@ -38,7 +38,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `notificacao` DROP CONSTRAINT `chk_notificacao_categoria`');
+        DB::statement('ALTER TABLE `notificacao` DROP CHECK `chk_notificacao_categoria`');
         Schema::dropIfExists('notificacao');
     }
 };

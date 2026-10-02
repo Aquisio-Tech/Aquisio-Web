@@ -4,14 +4,14 @@ import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { Usuario } from '../../../../services/mockServices'
+import type { UsuarioView as Usuario } from '../../../../services/viewMappers'
 
 interface EdicaoModalProps {
   isOpen: boolean
   onClose: () => void
   usuario: Usuario | null
   departamentoNomeStr: string
-  onSave: (id: string, data: Partial<Usuario>) => Promise<void>
+  onSave: (id: string, data: Record<string, unknown>) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
   onHistory?: () => void
 }

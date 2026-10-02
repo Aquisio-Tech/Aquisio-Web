@@ -78,9 +78,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `ordem_compra` DROP CONSTRAINT `chk_ordem_compra_prazo`');
-        DB::statement('ALTER TABLE `ordem_compra` DROP CONSTRAINT `chk_ordem_compra_status`');
-        DB::statement('ALTER TABLE `ordem_compra` DROP CONSTRAINT `chk_ordem_compra_valor_total`');
+        DB::statement('ALTER TABLE `ordem_compra` DROP CHECK `chk_ordem_compra_prazo`');
+        DB::statement('ALTER TABLE `ordem_compra` DROP CHECK `chk_ordem_compra_status`');
+        DB::statement('ALTER TABLE `ordem_compra` DROP CHECK `chk_ordem_compra_valor_total`');
         Schema::dropIfExists('ordem_compra');
     }
 };

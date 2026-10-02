@@ -9,6 +9,7 @@ use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -23,7 +24,7 @@ class AuthTest extends TestCase
             'status' => true,
         ]);
 
-        return Usuario::create(array_merge([
+        return Usuario::forceCreate(array_merge([
             'matricula' => 'USR-'.uniqid(),
             'departamento_id' => $dep->id,
             'nome' => 'Usuário Teste',
@@ -52,6 +53,7 @@ class AuthTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonStructure([
                 'message',
+                'token',
                 'usuario' => ['id', 'nome', 'email', 'departamento'],
             ]);
 
@@ -72,9 +74,9 @@ class AuthTest extends TestCase
 
         $response->assertStatus(401)
             ->assertJson([
-                'tentativas_restantes' => 4,
                 'bloqueado' => false,
-            ]);
+            ])
+            ->assertJsonMissing(['tentativas_restantes']);
 
         $this->assertEquals(1, $usuario->fresh()->tentativas_falhas);
     }
@@ -133,20 +135,21 @@ class AuthTest extends TestCase
 
         RecuperacaoSenha::create([
             'usuario_id' => $usuario->id,
-            'token' => $token,
+            'token' => hash('sha256', $token),
             'expira_em' => now()->addHour(),
             'criado_em' => now(),
         ]);
 
-        $response = $this->getJson(route('auth.validar-token', ['token' => $token]));
+        // OWASP: validar-token somente via POST com token no body.
+        $response = $this->postJson(route('auth.validar-token'), ['token' => $token]);
 
         $response->assertStatus(200)
             ->assertJson([
                 'valido' => true,
-                'email' => $usuario->email,
-            ]);
+            ])
+            ->assertJsonMissing(['email']);
 
-        $responseInvalido = $this->getJson(route('auth.validar-token', ['token' => 'token-inexistente']));
+        $responseInvalido = $this->postJson(route('auth.validar-token'), ['token' => str_repeat('a', 64)]);
         $responseInvalido->assertStatus(404)
             ->assertJson(['valido' => false]);
     }
@@ -161,7 +164,7 @@ class AuthTest extends TestCase
 
         RecuperacaoSenha::create([
             'usuario_id' => $usuario->id,
-            'token' => $token,
+            'token' => hash('sha256', $token),
             'expira_em' => now()->addHour(),
             'criado_em' => now(),
         ]);
@@ -181,5 +184,21 @@ class AuthTest extends TestCase
         $this->assertDatabaseMissing('recuperacao_senha', [
             'usuario_id' => $usuario->id,
         ]);
+    }
+
+    public function test_auth_me_retorna_usuario_autenticado(): void
+    {
+        $usuario = $this->criarUsuario();
+        Sanctum::actingAs($usuario);
+
+        $response = $this->getJson(route('auth.me'));
+        $response->assertStatus(200)
+            ->assertJsonFragment(['email' => $usuario->email]);
+    }
+
+    public function test_auth_me_sem_token_retorna_401(): void
+    {
+        $response = $this->getJson(route('auth.me'));
+        $response->assertStatus(401);
     }
 }

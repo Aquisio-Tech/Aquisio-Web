@@ -4,7 +4,7 @@ import IconeProdutos from '../../../../assets/iconeProdutos.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { Produto } from '../../../../services/mockServices'
+import type { ProdutoView as Produto } from '../../../../services/viewMappers'
 
 interface EdicaoModalProps {
   isOpen: boolean

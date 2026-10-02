@@ -50,11 +50,7 @@ try {
       if (!form.sigla || !form.descricao) {
         throw new Error('Preencha os campos obrigatórios')
       }
-      
-      await new Promise(r => setTimeout(r, 300))
-      
-      toast.success('Cadastro efetuado com sucesso!')
-      await onSave({
+await onSave({
         codigo: form.codigo,
         sigla: form.sigla,
         descricao: form.descricao,

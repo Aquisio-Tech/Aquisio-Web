@@ -77,10 +77,7 @@ try {
       }
       if (itens.length === 0) throw new Error('Adicione pelo menos um item.')
       if (fornecedores.length === 0) throw new Error('Convide pelo menos um fornecedor.')
-      
-      await new Promise(r => setTimeout(r, 400))
-      
-      await onSave({
+await onSave({
         codigo: '',
         periodo: `${form.periodoInicio} a ${form.periodoFim}`,
         convidados: String(fornecedores.length),
@@ -88,6 +85,7 @@ try {
         vencedor: '—',
         status: form.status,
       })
+      toast.success('Cadastro efetuado com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')

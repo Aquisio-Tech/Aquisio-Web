@@ -4,7 +4,8 @@ import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import HistoryModal from '../../../components/HistoryModal'
-import { CondicoesPagamentoService, CondicaoPagamento } from '../../../services/mockServices'
+import { CondicoesPagamentoService } from '../../../services/apiServices'
+import { mapCondicaoToView, mapCondicaoFormToPayload, type CondicaoPagamentoView as CondicaoPagamento } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -17,9 +18,20 @@ const STATUS_OPTIONS = [
 function CondicoesPagamento() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<CondicaoPagamento[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    CondicoesPagamentoService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await CondicoesPagamentoService.list()
+      setDbRows(items.map(mapCondicaoToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar condições de pagamento.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -86,6 +98,16 @@ function CondicoesPagamento() {
       <PageHeader title="Condições de Pagamento" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Cadastrar Condição" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar as condições: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable headers={['Código', 'Descrição', 'Parcelas', 'Dias', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Cadastro Modal */}
@@ -93,7 +115,7 @@ function CondicoesPagamento() {
         isOpen={cadastroOpen}
         onClose={() => setCadastroOpen(false)}
         onSave={async (data) => {
-          await CondicoesPagamentoService.create(data)
+          await CondicoesPagamentoService.create(mapCondicaoFormToPayload(data))
           loadData()
         }}
       />
@@ -105,7 +127,7 @@ function CondicoesPagamento() {
         condicao={selectedCondicao}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
-          await CondicoesPagamentoService.update(id, data)
+          await CondicoesPagamentoService.update(id, mapCondicaoFormToPayload(data))
           loadData()
         }}
       />

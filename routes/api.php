@@ -4,35 +4,94 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\CondicaoPagamentoController;
 use App\Http\Controllers\Api\CotacaoController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartamentoController;
 use App\Http\Controllers\Api\FornecedorController;
 use App\Http\Controllers\Api\NotaFiscalController;
 use App\Http\Controllers\Api\OrdemCompraController;
+use App\Http\Controllers\Api\PortalCotacaoController;
 use App\Http\Controllers\Api\ProdutoController;
 use App\Http\Controllers\Api\SolicitacaoProdutoController;
+use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\UnidadeMedidaController;
 use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
-// Rotas de Autenticação e Recuperação de Senha
+// Rotas públicas de Autenticação e Recuperação de Senha
+// OWASP: throttle estrito 5 req/min por IP nas rotas sensíveis (brute-force/
+// enumeration). O throttle global 120,1 permanece em bootstrap/app.php.
 Route::prefix('auth')->group(function () {
-    Route::post('login', [AuthController::class, 'login'])->name('auth.login');
-    Route::post('logout', [AuthController::class, 'logout'])->name('auth.logout');
-    Route::post('esqueci-senha', [AuthController::class, 'solicitarRecuperacao'])->name('auth.esqueci-senha');
-    Route::post('recuperar-senha', [AuthController::class, 'solicitarRecuperacao'])->name('auth.recuperar-senha');
-    Route::get('validar-token', [AuthController::class, 'validarToken'])->name('auth.validar-token');
-    Route::post('redefinir-senha', [AuthController::class, 'redefinirSenha'])->name('auth.redefinir-senha');
+    Route::post('login', [AuthController::class, 'login'])
+        ->middleware('throttle:5,1')->name('auth.login');
+    Route::post('logout', [AuthController::class, 'logout'])
+        ->middleware('throttle:30,1')->name('auth.logout');
+    Route::post('esqueci-senha', [AuthController::class, 'solicitarRecuperacao'])
+        ->middleware('throttle:5,1')->name('auth.esqueci-senha');
+    Route::post('recuperar-senha', [AuthController::class, 'solicitarRecuperacao'])
+        ->middleware('throttle:5,1')->name('auth.recuperar-senha');
+    // OWASP: token de reset NUNCA via GET (vaza em logs/proxy/histórico).
+    // Validação wyłącznie via POST com token no body JSON.
+    Route::post('validar-token', [AuthController::class, 'validarToken'])
+        ->middleware('throttle:5,1')->name('auth.validar-token');
+    Route::post('redefinir-senha', [AuthController::class, 'redefinirSenha'])
+        ->middleware('throttle:5,1')->name('auth.redefinir-senha');
 });
 
-// Recursos do Sistema
-Route::apiResource('categorias', CategoriaController::class);
-Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class);
-Route::apiResource('departamentos', DepartamentoController::class);
-Route::apiResource('fornecedores', FornecedorController::class);
-Route::apiResource('produtos', ProdutoController::class);
-Route::apiResource('unidades-medida', UnidadeMedidaController::class);
-Route::apiResource('usuarios', UsuarioController::class);
-Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
-Route::apiResource('cotacoes', CotacaoController::class);
-Route::apiResource('ordens-compra', OrdemCompraController::class);
-Route::apiResource('notas-entrada', NotaFiscalController::class);
+// Portal público do fornecedor: sem Sanctum, acesso via token de convite
+// (sha256 + expiração). Throttle estrito contra brute-force do token.
+Route::prefix('portal')->group(function () {
+    Route::get('cotacao/{token}', [PortalCotacaoController::class, 'show'])
+        ->middleware('throttle:5,1')->name('portal.cotacao.show');
+    Route::post('cotacao/{token}/proposta', [PortalCotacaoController::class, 'enviarProposta'])
+        ->middleware('throttle:5,1')->name('portal.cotacao.proposta');
+});
+
+// Rotas protegidas por autenticação Sanctum (Bearer Token para Web e Mobile)
+Route::middleware(['auth:sanctum', 'perfil', 'tenant'])->group(function () {
+    Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+    Route::get('auth/contextos', [TenantController::class, 'empresas'])->name('auth.contextos');
+    Route::post('auth/contexto', [TenantController::class, 'selecionar'])->name('auth.contexto.selecionar');
+    Route::get('estabelecimentos', [TenantController::class, 'estabelecimentos'])->name('estabelecimentos.index');
+    Route::post('estabelecimentos', [TenantController::class, 'storeEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.store');
+    Route::match(['put', 'patch'], 'estabelecimentos/{id}', [TenantController::class, 'updateEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.update');
+    Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
+    Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
+
+    // Solicitações: todos os perfis autenticados podem solicitar produtos
+    Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
+
+    // Gestão de Usuários: Administrador e Gerente
+    Route::middleware(['perfil:administrador,gerente'])->group(function () {
+        Route::apiResource('usuarios', UsuarioController::class);
+    });
+
+    // Gestão de Departamentos: Administrador, Cadastrador e Gerente
+    Route::middleware(['perfil:administrador,cadastrador,gerente'])->group(function () {
+        Route::apiResource('departamentos', DepartamentoController::class);
+    });
+
+    // Cadastros Base e Suprimentos: Administrador, Cadastrador, Comprador, Gerente, Contabilidade
+    Route::middleware(['perfil:administrador,cadastrador,comprador,gerente,contabilidade'])->group(function () {
+        Route::apiResource('categorias', CategoriaController::class);
+        Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class);
+        Route::apiResource('fornecedores', FornecedorController::class);
+        Route::apiResource('produtos', ProdutoController::class);
+        Route::apiResource('unidades-medida', UnidadeMedidaController::class);
+    });
+
+    // Compras (Cotações e Ordens de Compra): Administrador, Comprador, Gerente e Contabilidade
+    Route::middleware(['perfil:administrador,comprador,gerente,contabilidade'])->group(function () {
+        Route::apiResource('cotacoes', CotacaoController::class);
+        Route::apiResource('ordens-compra', OrdemCompraController::class);
+    });
+
+    // Fiscal (Notas Fiscais de Entrada): Administrador, Contabilidade e Comprador
+    Route::middleware(['perfil:administrador,contabilidade,comprador'])->group(function () {
+        // Importação via XML real deve preceder o resource (evita colisão com {id}).
+        Route::post('notas-entrada/importar-xml', [NotaFiscalController::class, 'importarXml'])->name('notas-entrada.importar-xml');
+        Route::get('notas-entrada/{id}/download-xml', [NotaFiscalController::class, 'downloadXml'])->name('notas-entrada.download-xml');
+        Route::apiResource('notas-entrada', NotaFiscalController::class);
+    });
+});
+
+Route::middleware(['auth:sanctum', 'perfil', 'superadmin'])->apiResource('empresas', TenantController::class);

@@ -1,7 +1,7 @@
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
-import { Cotacao } from '../../../../services/mockServices'
+import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
 import CotacaoItensTabelaModal from './CotacaoItensTabelaModal'
 

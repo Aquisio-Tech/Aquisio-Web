@@ -20,6 +20,7 @@ import IconeSair from '../../assets/iconeSair.svg'
 import IconeSeta from '../../assets/iconeSeta.svg'
 import { authService } from '../../services/authService'
 import './style.css'
+import { useTenant } from '../../context/TenantContext'
 
 // Mapeamento de rotas para os respectivos ícones
 const routeIcons: Record<string, string> = {
@@ -51,12 +52,33 @@ function isActivePath(pathname: string, path: string) {
   return !conflict
 }
 
-function Sidebar() {
+export type SidebarProps = {
+  isOpen?: boolean
+  onClose?: () => void
+}
+
+function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const { can } = usePermissions()
   const { pathname } = useLocation()
+  const { empresas, empresa, estabelecimento, loading, error, selectContext } = useTenant()
 
   return (
-    <aside className="sidebar" aria-label="Navegação principal">
+    <aside
+      id="main-sidebar"
+      className={`sidebar ${isOpen ? 'sidebar--open' : ''}`}
+      aria-label="Navegação principal"
+    >
+      <div className="sidebar__tenant" aria-label="Contexto operacional">
+        <label htmlFor="tenant-company">Empresa</label>
+        <select id="tenant-company" value={empresa?.id ?? ''} disabled={loading} onChange={(event) => void selectContext(Number(event.target.value))}>
+          {empresas.map((item) => <option key={item.id} value={item.id}>{item.nome_fantasia || item.razao_social}</option>)}
+        </select>
+        <label htmlFor="tenant-branch">Filial</label>
+        <select id="tenant-branch" value={estabelecimento?.id ?? ''} disabled={loading || !empresa} onChange={(event) => void selectContext(empresa!.id, Number(event.target.value))}>
+          {empresa?.estabelecimentos.map((item) => <option key={item.id} value={item.id}>{item.codigo} · {item.nome}</option>)}
+        </select>
+        {error && <p className="sidebar__tenant-error" role="alert">{error}</p>}
+      </div>
       <nav className="sidebar__nav">
         {NAVIGATION.map((section) => {
           const items = section.items.filter((item) => can(item.permission))
@@ -66,6 +88,7 @@ function Sidebar() {
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={() => onClose?.()}
               className={() =>
                 `sidebar__link${isActivePath(pathname, item.path) ? ' sidebar__link--active' : ''}`
               }

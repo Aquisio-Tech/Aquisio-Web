@@ -4,7 +4,7 @@ import IconeCondPagamento from '../../../../assets/iconeCondPagamento.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { CondicaoPagamento } from '../../../../services/mockServices'
+import type { CondicaoPagamentoView as CondicaoPagamento } from '../../../../services/viewMappers'
 
 interface VisualizacaoModalProps {
   isOpen: boolean

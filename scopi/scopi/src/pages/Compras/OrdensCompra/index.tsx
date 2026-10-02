@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
@@ -9,18 +9,8 @@ import IconeEmail from '../../../assets/iconeEmail.svg'
 import CadastroModal from './Listagem/components/CadastroModal'
 import EdicaoModal from './Listagem/components/EdicaoModal'
 import VisualizacaoModal from './Listagem/components/VisualizacaoModal'
-
-const FORNECEDOR_LOOKUP: LookupRow[] = [
-  { id: 'F-001', display: 'F-001 - Fornecedor Alpha Ltda', cells: ['F-001', 'Fornecedor Alpha Ltda'] },
-  { id: 'F-002', display: 'F-002 - Fornecedor Beta S/A', cells: ['F-002', 'Fornecedor Beta S/A'] },
-]
-
-const COT_LOOKUP: LookupRow[] = [
-  { id: 'COT-041', display: 'COT-2026-041', cells: ['COT-2026-041', 'Aberta'] },
-  { id: 'COT-040', display: 'COT-2026-040', cells: ['COT-2026-040', 'Concluída'] },
-]
-
-import { OrdensCompraService, OrdemCompra } from '../../../services/mockServices'
+import { OrdensCompraService } from '../../../services/apiServices'
+import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../services/viewMappers'
 
 const STATUS_OPTIONS = [
   { value: 'aberto', label: 'Aberto' },
@@ -34,9 +24,24 @@ const STATUS_OPTIONS = [
 function OrdensCompra() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<OrdemCompra[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  useMemo(() => {
-    OrdensCompraService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await OrdensCompraService.list()
+      setDbRows(items.map(mapOrdemCompraToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar ordens de compra.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
   }, [])
   const [lookupState, setLookupState] = useState<{ open: boolean, type: string, cb: any }>({ open: false, type: '', cb: null })
   const [cadastroOpen, setCadastroOpen] = useState(false)
@@ -97,6 +102,16 @@ function OrdensCompra() {
       <PageHeader title="Ordens de Compra" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Emitir Ordem" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar as ordens de compra: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable
         headers={['Número', 'Fornecedor', 'Cód. Fornecedor', 'Emissão', 'Valor Total', 'Status']}
         rows={filtered}
@@ -123,18 +138,17 @@ function OrdensCompra() {
       <LookupModal
         title={lookupState.type === 'fornecedor' ? 'Buscar Fornecedor' : 'Buscar Cotação'}
         headers={lookupState.type === 'fornecedor' ? ['Código', 'Nome'] : ['Cotação', 'Status']}
-        rows={lookupState.type === 'fornecedor' ? FORNECEDOR_LOOKUP : COT_LOOKUP}
         isOpen={lookupState.open}
         onClose={() => setLookupState(s => ({ ...s, open: false }))}
         onSelect={(id, display) => { lookupState.cb?.(id, display); setLookupState(s => ({ ...s, open: false })) }}
       />
-      
+
       <CadastroModal
         isOpen={cadastroOpen}
         onClose={() => setCadastroOpen(false)}
         onSave={async () => {
           setCadastroOpen(false)
-          OrdensCompraService.list().then(setDbRows)
+          loadData()
         }}
         onOpenLookup={(entity, cb) => setLookupState({ open: true, type: entity, cb })}
       />
@@ -145,7 +159,7 @@ function OrdensCompra() {
         ordem={selectedOc}
         onSave={async () => {
           setEdicaoOpen(false)
-          OrdensCompraService.list().then(setDbRows)
+          loadData()
         }}
         onOpenLookup={(entity, cb) => setLookupState({ open: true, type: entity, cb })}
       />

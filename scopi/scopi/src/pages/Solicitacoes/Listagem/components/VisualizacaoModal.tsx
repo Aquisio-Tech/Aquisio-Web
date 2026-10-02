@@ -1,7 +1,7 @@
 import Modal from '../../../../components/Modal'
 import IconeSolicitacoes from '../../../../assets/iconeSolicitacoes.svg'
 import FormField from '../../../../components/FormField'
-import { Solicitacao } from '../../../../services/mockServices'
+import type { SolicitacaoView as Solicitacao } from '../../../../services/viewMappers'
 import './style.css'
 import SolicitacaoItensTabelaModal from './SolicitacaoItensTabelaModal'
 

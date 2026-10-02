@@ -12,6 +12,7 @@ class CondicaoPagamento extends Model
     protected $table = 'condicao_pagamento';
 
     protected $fillable = [
+        'empresa_id',
         'codigo',
         'descricao',
         'dias_medio',

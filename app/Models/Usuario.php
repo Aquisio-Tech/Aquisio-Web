@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Enums\PerfilUsuario;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
-class Usuario extends Model
+class Usuario extends Authenticatable
 {
-    use SoftDeletes;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     protected $table = 'usuario';
 
@@ -18,6 +22,7 @@ class Usuario extends Model
         'email',
         'senha',
         'contato',
+        'empresa_id',
         'perfil',
         'status',
         'tentativas_falhas',
@@ -65,9 +70,52 @@ class Usuario extends Model
         return max(1, 15 - (int) $passados);
     }
 
+    /**
+     * Retorna a lista de permissões ativas para o usuário baseado em seu perfil.
+     *
+     * @return array<int, string>
+     */
+    public function getPermissoesAttribute(): array
+    {
+        $perfilEnum = PerfilUsuario::tryFrom((string) $this->perfil);
+
+        return $perfilEnum ? $perfilEnum->permissoes() : [];
+    }
+
+    /**
+     * Verifica se o usuário possui algum dos perfis informados.
+     */
+    public function hasPerfil(string|array $perfis): bool
+    {
+        $perfisLista = is_array($perfis) ? $perfis : [$perfis];
+
+        return in_array($this->perfil, $perfisLista, true);
+    }
+
+    public function getAuthPasswordName(): string
+    {
+        return 'senha';
+    }
+
+    public function getRememberTokenName(): string
+    {
+        return '';
+    }
+
     public function departamento()
     {
         return $this->belongsTo(Departamento::class, 'departamento_id', 'id');
+    }
+
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class);
+    }
+
+    public function estabelecimentos()
+    {
+        return $this->belongsToMany(Estabelecimento::class, 'usuario_estabelecimento', 'usuario_id', 'estabelecimento_id')
+            ->withPivot(['departamento_id', 'perfil', 'principal', 'status']);
     }
 
     public function recuperacaoSenha()

@@ -4,15 +4,27 @@ import FilterPanel, { FilterFieldDef } from '../../../../components/FilterPanel'
 import ActionBar from '../../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../../components/DataTable'
 import LookupModal from '../../../../components/LookupModal'
-import { OrdensCompraService, OrdemCompra } from '../../../../services/mockServices'
+import { OrdensCompraService } from '../../../../services/apiServices'
+import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
 
 function OrdensCompraAutorizacoes() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<OrdemCompra[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    OrdensCompraService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await OrdensCompraService.list()
+      setDbRows(items.map(mapOrdemCompraToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar ordens de compra.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -48,13 +60,13 @@ function OrdensCompraAutorizacoes() {
   }
 
   const handleAprovar = async (id: string, obs: string) => {
-    await OrdensCompraService.update(id, { status: 'Autorizado' as any })
+    await OrdensCompraService.update(id, { status: 'autorizado' })
     console.log('Aprovou OC com obs:', obs)
     loadData()
   }
 
   const handleRejeitar = async (id: string, obs: string) => {
-    await OrdensCompraService.update(id, { status: 'Cancelada' as any })
+    await OrdensCompraService.update(id, { status: 'cancelado' })
     console.log('Rejeitou OC com obs:', obs)
     loadData()
   }
@@ -92,6 +104,16 @@ function OrdensCompraAutorizacoes() {
       <PageHeader title="Autorização de Ordens de Compra" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="" onPrimary={() => {}} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar as ordens de compra: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable headers={['Nº Ordem', 'Fornecedor', 'Cód. Fornecedor', 'Data', 'Valor Total', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Global Lookup */}

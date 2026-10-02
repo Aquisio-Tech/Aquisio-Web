@@ -12,6 +12,8 @@ class OrdemCompra extends Model
     protected $table = 'ordem_compra';
 
     protected $fillable = [
+        'empresa_id',
+        'estabelecimento_id',
         'numero',
         'cotacao_id',
         'solicitacao_produto_id',

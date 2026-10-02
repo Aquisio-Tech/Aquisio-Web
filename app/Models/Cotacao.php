@@ -12,6 +12,8 @@ class Cotacao extends Model
     protected $table = 'cotacao';
 
     protected $fillable = [
+        'empresa_id',
+        'estabelecimento_id',
         'numero',
         'solicitacao_produto_id',
         'comprador_responsavel_id',

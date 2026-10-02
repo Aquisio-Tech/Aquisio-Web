@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import IconeAutorizarSol from '../../../../assets/iconeAutorizarSol.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
-import { Solicitacao } from '../../../../services/mockServices'
+import type { SolicitacaoView as Solicitacao } from '../../../../services/viewMappers'
 import '../../Listagem/components/style.css'
 
 interface AutorizacaoModalProps {

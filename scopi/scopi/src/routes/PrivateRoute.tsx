@@ -6,8 +6,34 @@ import type { Permission } from '../types/permissions'
 
 type PrivateRouteProps = {
   children?: ReactNode
+  /** Permissão obrigatória. Ausente = nega (deny-by-default) e redireciona para /403. */
   requiredPermission?: Permission
   permissions?: Permission[]
+}
+
+/**
+ * Guarda de rota com deny-by-default.
+ * - Sempre exige autenticação.
+ * - Exige `requiredPermission` (ou `permissions`) explícito; se ausente, nega para /403.
+ * - Falha de permissão redireciona para /403 (antes: /inicio, que mascarava 403).
+ */
+export function RequireAuth({ children }: { children?: ReactNode }) {
+  const { isAuthenticated, isLoading } = useSession()
+  const location = useLocation()
+
+  if (isLoading) {
+    return (
+      <div role="status" aria-live="polite" style={{ padding: 24 }}>
+        Carregando...
+      </div>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/" replace state={{ from: location.pathname }} />
+  }
+
+  return children ?? <Outlet />
 }
 
 export default function PrivateRoute({ children, requiredPermission, permissions }: PrivateRouteProps) {
@@ -16,7 +42,11 @@ export default function PrivateRoute({ children, requiredPermission, permissions
   const location = useLocation()
 
   if (isLoading) {
-    return <div>Carregando...</div>
+    return (
+      <div role="status" aria-live="polite" style={{ padding: 24 }}>
+        Carregando...
+      </div>
+    )
   }
 
   if (!isAuthenticated) {
@@ -28,10 +58,13 @@ export default function PrivateRoute({ children, requiredPermission, permissions
     ...(permissions ?? []),
   ]
 
-  // TODO(futuro): para exigir permissão por tela, passe requiredPermission na rota.
-  // Permissão ausente = permite (não quebra rotas atuais).
-  if (required.length > 0 && !required.every((permission) => can(permission))) {
-    return <Navigate to="/inicio" replace />
+  // Deny-by-default: rota sem permissão explícita não pode "permitir por omissão".
+  if (required.length === 0) {
+    return <Navigate to="/403" replace state={{ from: location.pathname }} />
+  }
+
+  if (!required.every((permission) => can(permission))) {
+    return <Navigate to="/403" replace state={{ from: location.pathname }} />
   }
 
   return children ?? <Outlet />

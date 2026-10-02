@@ -5,7 +5,8 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
-import { SolicitacoesService, Solicitacao } from '../../../services/mockServices'
+import { SolicitacoesService } from '../../../services/apiServices'
+import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -20,9 +21,20 @@ const STATUS_OPTIONS = [
 function SolicitacoesListagem() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<Solicitacao[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    SolicitacoesService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await SolicitacoesService.list()
+      setDbRows(items.map(mapSolicitacaoToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar solicitações.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -115,6 +127,16 @@ function SolicitacoesListagem() {
       <PageHeader title="Solicitações de Compra" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Nova Solicitação" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar as solicitações: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Global Lookup */}

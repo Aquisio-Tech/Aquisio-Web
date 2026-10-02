@@ -28,7 +28,7 @@
   margin: 0;
 }
 
-/* ─── Bloco Esquerdo (SCOPi bem no canto esquerdo) ─── */
+/* ─── Bloco Esquerdo ─── */
 .top-header__left {
   display: flex;
   align-items: center;
@@ -53,7 +53,7 @@
   white-space: nowrap;
 }
 
-/* 1. Logos da Marca SCOPi */
+/* 1. Logos da Marca */
 .top-header__brand {
   display: flex;
   align-items: center;
@@ -388,9 +388,35 @@
   }
 }
 
+.top-header__hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: space-around;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 8px 6px;
+  flex-shrink: 0;
+}
+
+.top-header__hamburger .hamburger-line {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background-color: #334155;
+  border-radius: 2px;
+  transition: all 0.2s ease;
+}
+
 @media (max-width: 768px) {
   .top-header {
     padding: 0 12px;
+  }
+  .top-header__hamburger {
+    display: flex;
   }
   .top-header__left {
     gap: 10px;
@@ -404,8 +430,11 @@
   .top-header__caminho {
     display: none;
   }
+  .top-header__empresa {
+    display: none;
+  }
   .top-header__search {
-    width: 140px;
+    display: none;
   }
   .top-header__usuario-texto {
     display: none;

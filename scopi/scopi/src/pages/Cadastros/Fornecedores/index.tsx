@@ -5,7 +5,8 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
-import { FornecedoresService, Fornecedor } from '../../../services/mockServices'
+import { FornecedoresService } from '../../../services/apiServices'
+import { mapFornecedorToView, mapFornecedorFormToPayload, type FornecedorView as Fornecedor } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -18,9 +19,20 @@ const STATUS_OPTIONS = [
 function Fornecedores() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<Fornecedor[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    FornecedoresService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await FornecedoresService.list()
+      setDbRows(items.map(mapFornecedorToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar fornecedores.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -112,6 +124,16 @@ function Fornecedores() {
       <PageHeader title="Fornecedores" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Cadastrar Fornecedor" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar os fornecedores: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable headers={['Código', 'CNPJ/CPF', 'Razão Social', 'Nome Fantasia', 'Cidade/UF', 'Categoria', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Global Lookup inside the page for both the filter and the forms */}
@@ -133,7 +155,7 @@ function Fornecedores() {
         onClose={() => setCadastroOpen(false)}
         onOpenLookup={handleOpenLookup}
         onSave={async (data) => {
-          await FornecedoresService.create(data)
+          await FornecedoresService.create(mapFornecedorFormToPayload(data))
           loadData()
         }}
       />
@@ -146,7 +168,7 @@ function Fornecedores() {
         onOpenLookup={handleOpenLookup}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
-          await FornecedoresService.update(id, data)
+          await FornecedoresService.update(id, mapFornecedorFormToPayload(data))
           loadData()
         }}
       />

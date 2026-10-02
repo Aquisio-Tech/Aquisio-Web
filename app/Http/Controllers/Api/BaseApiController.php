@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\NumeracaoDocumento;
+use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 abstract class BaseApiController extends Controller
 {
@@ -44,7 +49,17 @@ abstract class BaseApiController extends Controller
     {
         // Todos os models usam SoftDeletes (DELETED_AT = deletado_em),
         // portanto o escopo global ja exclui os registros removidos.
-        return $this->model()::query();
+        $query = $this->model()::query();
+        $context = app(EmpresaContext::class);
+        $table = $query->getModel()->getTable();
+        if ($context->empresaId() !== null && in_array($table, ['usuario', 'departamento', 'categoria', 'produto', 'fornecedor', 'condicao_pagamento', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+            $query->where($table.'.empresa_id', $context->empresaId());
+        }
+        if ($context->estabelecimentoId() !== null && in_array($table, ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+            $query->where($table.'.estabelecimento_id', $context->estabelecimentoId());
+        }
+
+        return $query;
     }
 
     protected function prepareData(array $data, bool $isUpdate = false): array
@@ -84,39 +99,55 @@ abstract class BaseApiController extends Controller
         return $record;
     }
 
+    protected function authorizeAction(string $ability, mixed $arguments = null): void
+    {
+        $modelClass = $this->model();
+        if (Gate::getPolicyFor($modelClass) !== null) {
+            $target = $arguments ?? $modelClass;
+            Gate::authorize($ability, $target);
+        }
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $perPage = (int) $request->query('per_page', 0);
+        $this->authorizeAction('viewAny');
 
-        if ($perPage > 0) {
-            $perPage = min(500, max(1, $perPage));
-            $paginator = $this->indexQuery()->orderBy($this->orderColumn())->paginate($perPage);
+        $perPageRaw = $request->query('per_page');
 
-            return response()->json([
-                'data' => collect($paginator->items())
-                    ->map(fn ($item) => $this->serialize($item))
-                    ->values(),
-                'meta' => [
-                    'current_page' => $paginator->currentPage(),
-                    'last_page' => $paginator->lastPage(),
-                    'per_page' => $paginator->perPage(),
-                    'total' => $paginator->total(),
-                ],
-            ]);
+        if ($perPageRaw === '0' || $perPageRaw === 'all' || $perPageRaw === 'false') {
+            $items = $this->indexQuery()
+                ->orderBy($this->orderColumn())
+                ->get()
+                ->map(fn ($item) => $this->serialize($item))
+                ->values();
+
+            return response()->json(['data' => $items]);
         }
 
-        $items = $this->indexQuery()
-            ->orderBy($this->orderColumn())
-            ->get()
-            ->map(fn ($item) => $this->serialize($item))
-            ->values();
+        $perPage = (int) ($perPageRaw ?? 15);
+        $perPage = min(500, max(1, $perPage));
 
-        return response()->json(['data' => $items]);
+        $paginator = $this->indexQuery()->orderBy($this->orderColumn())->paginate($perPage);
+
+        return response()->json([
+            'data' => collect($paginator->items())
+                ->map(fn ($item) => $this->serialize($item))
+                ->values(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
     }
 
     public function store(Request $request): JsonResponse
     {
+        $this->authorizeAction('create');
+
         $data = $this->validated($this->prepareData($request->all()), $this->storeRules());
+        $this->assertTenantRelations($data);
 
         $record = DB::transaction(function () use ($data, $request) {
             $record = $this->model()::make();
@@ -132,6 +163,7 @@ abstract class BaseApiController extends Controller
     public function show($id): JsonResponse
     {
         $record = $this->findOrFailById($id);
+        $this->authorizeAction('view', $record);
 
         return response()->json(['data' => $this->serialize($this->loadRelations($record))]);
     }
@@ -139,8 +171,10 @@ abstract class BaseApiController extends Controller
     public function update(Request $request, $id): JsonResponse
     {
         $record = $this->findOrFailById($id);
+        $this->authorizeAction('update', $record);
 
         $data = $this->validated($this->prepareData($request->all(), true), $this->updateRules((int) $record->id));
+        $this->assertTenantRelations($data);
 
         DB::transaction(function () use ($record, $data, $request) {
             $this->fillAndSave($record, $this->persistData($data));
@@ -153,6 +187,7 @@ abstract class BaseApiController extends Controller
     public function destroy($id): Response
     {
         $record = $this->findOrFailById($id);
+        $this->authorizeAction('delete', $record);
 
         DB::transaction(function () use ($record) {
             // SoftDeletes com DELETED_AT = deletado_em grava o soft delete
@@ -177,8 +212,94 @@ abstract class BaseApiController extends Controller
         return Validator::make($data, $rules)->validate();
     }
 
+    /**
+     * Existence validation is not tenant validation. Reject foreign keys that
+     * point to records owned by another company before persisting relationships.
+     */
+    protected function assertTenantRelations(array $data, bool $requireContext = true): void
+    {
+        $empresaId = app(EmpresaContext::class)->empresaId();
+        if ($requireContext && $empresaId === null) {
+            throw ValidationException::withMessages(['empresa_id' => ['O contexto da empresa é obrigatório.']]);
+        }
+
+        if ($empresaId === null) {
+            return;
+        }
+
+        $relations = [
+            'usuario_id' => 'usuario',
+            'usuario_responsavel_id' => 'usuario',
+            'comprador_responsavel_id' => 'usuario',
+            'aprovador_id' => 'usuario',
+            'departamento_id' => 'departamento',
+            'categoria_id' => 'categoria',
+            'produto_id' => 'produto',
+            'fornecedor_id' => 'fornecedor',
+            'condicao_pagamento_id' => 'condicao_pagamento',
+            'condicao_pagamento_confirmada_id' => 'condicao_pagamento',
+            'condicao_pagamento_sugerida_id' => 'condicao_pagamento',
+            'condicao_pagamento_ofertada_id' => 'condicao_pagamento',
+            'modalidade_frete_id' => 'modalidade_frete',
+            'transportadora_id' => 'transportadora',
+            'solicitacao_produto_id' => 'solicitacao_produto',
+            'cotacao_id' => 'cotacao',
+            'ordem_compra_id' => 'ordem_compra',
+        ];
+
+        foreach ($relations as $field => $table) {
+            if (array_key_exists($field, $data) && $data[$field] !== null && ! $this->belongsToEmpresa($table, $data[$field], $empresaId)) {
+                throw ValidationException::withMessages([$field => ['O registro informado não pertence à empresa selecionada.']]);
+            }
+        }
+
+        foreach (['fornecedores' => 'fornecedor', 'ordens_compra' => 'ordem_compra'] as $field => $table) {
+            foreach ((array) ($data[$field] ?? []) as $id) {
+                if (! $this->belongsToEmpresa($table, $id, $empresaId)) {
+                    throw ValidationException::withMessages([$field => ['Um dos registros informados não pertence à empresa selecionada.']]);
+                }
+            }
+        }
+
+        foreach ((array) ($data['itens'] ?? []) as $item) {
+            $this->assertTenantRelations($item, false);
+
+            foreach (['solicitacao_produto_item_id' => 'solicitacao_produto_item', 'ordem_compra_item_id' => 'ordem_compra_item'] as $field => $table) {
+                if (isset($item[$field]) && ! $this->childBelongsToEmpresa($table, $item[$field], $empresaId)) {
+                    throw ValidationException::withMessages([$field => ['O item informado não pertence à empresa selecionada.']]);
+                }
+            }
+        }
+    }
+
+    private function belongsToEmpresa(string $table, mixed $id, int $empresaId): bool
+    {
+        return DB::table($table)->where('id', $id)->where('empresa_id', $empresaId)->exists();
+    }
+
+    private function childBelongsToEmpresa(string $table, mixed $id, int $empresaId): bool
+    {
+        $parentTable = $table === 'ordem_compra_item' ? 'ordem_compra' : 'solicitacao_produto';
+        $foreignKey = $table === 'ordem_compra_item' ? 'ordem_compra_id' : 'solicitacao_produto_id';
+
+        return DB::table($table)
+            ->join($parentTable, $parentTable.'.id', '=', $table.'.'.$foreignKey)
+            ->where($table.'.id', $id)
+            ->where($parentTable.'.empresa_id', $empresaId)
+            ->exists();
+    }
+
     protected function fillAndSave(Model $record, array $data): Model
     {
+        $user = Auth::user();
+        $context = app(EmpresaContext::class);
+        if ($user !== null && in_array($record->getTable(), ['usuario', 'departamento', 'categoria', 'produto', 'fornecedor', 'condicao_pagamento', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+            $ownership = ['empresa_id' => $context->empresaId() ?? $user->empresa_id];
+            if (in_array($record->getTable(), ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+                $ownership['estabelecimento_id'] = $context->estabelecimentoId();
+            }
+            $record->forceFill(array_filter($ownership, static fn ($value): bool => $value !== null));
+        }
         // PK nativa 'id' + timestamps criado_em/modificado_em via consts
         // dos models: Eloquent gerencia chaves e datas sem workarounds.
         $record->fill($data)->save();
@@ -189,7 +310,41 @@ abstract class BaseApiController extends Controller
 
     protected function nextNumero(string $table): int
     {
-        return (int) DB::table($table)->max('numero') + 1;
+        $user = Auth::user();
+        if ($user === null || $user->empresa_id === null) {
+            throw new \LogicException('Não foi possível determinar o tenant para gerar a numeração.');
+        }
+
+        $context = app(EmpresaContext::class);
+        $estabelecimentoId = $context->estabelecimentoId();
+        $tipo = match ($table) {
+            'solicitacao_produto' => 'solicitacao',
+            'cotacao' => 'cotacao',
+            'ordem_compra' => 'ordem_compra',
+            'nota_fiscal' => 'nota_fiscal',
+            default => throw new \InvalidArgumentException('Tabela sem numeração configurada: '.$table),
+        };
+
+        return DB::transaction(function () use ($context, $estabelecimentoId, $tipo): int {
+            DB::table('numeracao_documento')->insertOrIgnore([
+                'empresa_id' => $context->empresaId(),
+                'estabelecimento_id' => $estabelecimentoId,
+                'tipo' => $tipo,
+                'exercicio' => now()->year,
+                'proximo_numero' => 1,
+            ]);
+            $sequence = NumeracaoDocumento::query()
+                ->where('empresa_id', $context->empresaId())
+                ->where('estabelecimento_id', $estabelecimentoId)
+                ->where('tipo', $tipo)
+                ->where('exercicio', now()->year)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $number = $sequence->proximo_numero;
+            $sequence->increment('proximo_numero');
+
+            return $number;
+        });
     }
 
     /**

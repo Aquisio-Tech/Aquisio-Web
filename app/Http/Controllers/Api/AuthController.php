@@ -8,9 +8,11 @@ use App\Models\RecuperacaoSenha;
 use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
@@ -31,44 +33,38 @@ class AuthController extends Controller
             $minutos = $usuario->minutosRestantesBloqueio();
 
             return response()->json([
-                'message' => "Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente em {$minutos} minuto(s).",
+                'message' => 'Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente mais tarde.',
                 'bloqueado' => true,
-                'minutos_restantes' => $minutos,
-                'tentativas_restantes' => 0,
             ], 423);
         }
 
         if (! $usuario || ! Hash::check($validated['senha'], $usuario->senha)) {
-            $restantes = 5;
-
             if ($usuario) {
                 $usuario->increment('tentativas_falhas');
                 $usuario->update(['ultima_tentativa' => now()]);
-                $restantes = max(0, 5 - (int) $usuario->tentativas_falhas);
 
                 if ($usuario->isBloqueado()) {
                     return response()->json([
-                        'message' => 'Limite de tentativas excedido. Seu acesso foi temporariamente bloqueado por 15 minutos.',
+                        'message' => 'Limite de tentativas excedido. Seu acesso foi temporariamente bloqueado.',
                         'bloqueado' => true,
-                        'minutos_restantes' => 15,
-                        'tentativas_restantes' => 0,
                     ], 423);
                 }
             }
 
+            // OWASP: resposta genérica — não revela se o e-mail existe,
+            // status da conta ou tentativas restantes (anti-enumeração).
             return response()->json([
                 'message' => 'E-mail ou senha inválidos.',
                 'bloqueado' => false,
-                'tentativas_restantes' => $restantes,
             ], 401);
         }
 
         if (! $usuario->status) {
+            // Conta inativa: mesma mensagem genérica para não enumerar.
             return response()->json([
-                'message' => 'Usuário inativo no sistema. Entre em contato com o administrador.',
+                'message' => 'E-mail ou senha inválidos.',
                 'bloqueado' => false,
-                'tentativas_restantes' => 5,
-            ], 403);
+            ], 401);
         }
 
         // Sucesso: reseta tentativas falhas
@@ -77,19 +73,55 @@ class AuthController extends Controller
             'ultima_tentativa' => null,
         ]);
 
+        $token = $usuario->createToken('auth-token')->plainTextToken;
+
         return response()->json([
             'message' => 'Login realizado com sucesso.',
+            'token' => $token,
+            'token_type' => 'Bearer',
             'usuario' => $usuario->makeHidden('senha'),
-        ]);
+            'permissions' => $usuario->permissoes,
+        ])->cookie(
+            'scopi_token',
+            $token,
+            120,
+            '/',
+            null,
+            request()->isSecure(),
+            true,
+            false,
+            'Lax'
+        );
     }
 
     /**
-     * Encerra a sessão do usuário.
+     * Encerra a sessão do usuário revogando o token ativo.
      */
     public function logout(Request $request): JsonResponse
     {
+        if ($request->user()) {
+            $request->user()->currentAccessToken()?->delete();
+        }
+
         return response()->json([
             'message' => 'Sessão encerrada com sucesso.',
+        ])->withoutCookie('scopi_token');
+    }
+
+    /**
+     * Retorna os dados do usuário autenticado atual.
+     */
+    public function me(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+
+        if (! $usuario) {
+            return response()->json(['message' => 'Não autenticado.'], 401);
+        }
+
+        return response()->json([
+            'usuario' => $usuario->load('departamento')->makeHidden('senha'),
+            'permissions' => $usuario->permissoes,
         ]);
     }
 
@@ -107,12 +139,14 @@ class AuthController extends Controller
 
         if ($usuario && $usuario->status) {
             try {
+                // OWASP: token aleatório de 256 bits. Apenas o HASH (sha256)
+                // é persistido — o plaintext circula somente no e-mail.
                 $token = bin2hex(random_bytes(32));
 
                 RecuperacaoSenha::updateOrCreate(
                     ['usuario_id' => $usuario->id],
                     [
-                        'token' => $token,
+                        'token' => hash('sha256', $token),
                         'expira_em' => now()->addHour(),
                         'criado_em' => now(),
                     ]
@@ -120,9 +154,9 @@ class AuthController extends Controller
 
                 Mail::to($usuario->email)->send(new RecuperacaoSenhaMail($usuario, $token));
             } catch (\Throwable $e) {
+                // OWASP: sem PII (e-mail) nos logs — apenas id interno.
                 Log::error('Falha ao enviar e-mail de recuperação: '.$e->getMessage(), [
                     'usuario_id' => $usuario->id,
-                    'email' => $usuario->email,
                 ]);
 
                 return response()->json([
@@ -138,19 +172,19 @@ class AuthController extends Controller
 
     /**
      * Valida se um token de recuperação de senha existe e não expirou.
+     *
+     * OWASP: token recebido APENAS no body JSON via POST (nunca via GET —
+     * query string vaza em logs de acesso, proxy, histórico e referer).
+     * Comparação por hash_equals sobre sha256. Resposta genérica: não
+     * retorna e-mail/nome (anti-enumeração).
      */
     public function validarToken(Request $request): JsonResponse
     {
-        $token = trim((string) $request->query('token', $request->input('token', '')));
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'size:64'],
+        ]);
 
-        if ($token === '') {
-            return response()->json([
-                'valido' => false,
-                'motivo' => 'Token não informado.',
-            ], 400);
-        }
-
-        $registro = RecuperacaoSenha::with('usuario')->where('token', $token)->first();
+        $registro = RecuperacaoSenha::where('token', hash('sha256', $validated['token']))->first();
 
         if (! $registro) {
             return response()->json([
@@ -170,8 +204,6 @@ class AuthController extends Controller
 
         return response()->json([
             'valido' => true,
-            'email' => $registro->usuario->email ?? null,
-            'nome' => $registro->usuario->nome ?? null,
         ]);
     }
 
@@ -181,55 +213,78 @@ class AuthController extends Controller
     public function redefinirSenha(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'token' => ['required', 'string'],
+            'token' => ['required', 'string', 'size:64'],
             'senha' => [
                 'required',
                 'string',
-                'min:8',
-                'regex:/[A-Z]/',      // Ao menos uma maiúscula
-                'regex:/[a-z]/',      // Ao menos uma minúscula
-                'regex:/[0-9]/',      // Ao menos um número
-                'regex:/[^A-Za-z0-9]/', // Ao menos um caractere especial
+                Password::min(12)->mixedCase()->numbers()->symbols(),
             ],
             'senha_confirmacao' => ['required', 'same:senha'],
         ], [
-            'senha.min' => 'A senha deve possuir pelo menos 8 caracteres.',
-            'senha.regex' => 'A senha não atende a todos os requisitos de segurança.',
+            'senha.min' => 'A senha deve possuir pelo menos 12 caracteres.',
             'senha_confirmacao.same' => 'As senhas informadas não conferem.',
         ]);
 
-        $registro = RecuperacaoSenha::with('usuario')->where('token', $validated['token'])->first();
+        $tokenHash = hash('sha256', $validated['token']);
+        $result = [
+            'success' => false,
+            'message' => '',
+            'status' => 400,
+        ];
 
-        if (! $registro || $registro->isExpirado()) {
-            if ($registro) {
-                $registro->delete();
+        DB::transaction(function () use ($tokenHash, $validated, &$result) {
+            $registro = RecuperacaoSenha::where('token', $tokenHash)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $registro || $registro->isExpirado()) {
+                if ($registro) {
+                    $registro->delete();
+                }
+
+                $result = [
+                    'success' => false,
+                    'message' => 'Este link expirou ou foi substituído por uma solicitação mais recente.',
+                    'status' => 400,
+                ];
+
+                return;
             }
 
-            return response()->json([
-                'message' => 'Este link expirou ou foi substituído por uma solicitação mais recente.',
-            ], 400);
-        }
+            $usuario = Usuario::where('id', $registro->usuario_id)
+                ->lockForUpdate()
+                ->first();
 
-        $usuario = $registro->usuario;
+            if (! $usuario) {
+                $registro->delete();
 
-        if (! $usuario) {
+                $result = [
+                    'success' => false,
+                    'message' => 'Usuário associado ao token não foi encontrado.',
+                    'status' => 404,
+                ];
+
+                return;
+            }
+
+            $usuario->update([
+                'senha' => Hash::make($validated['senha']),
+                'tentativas_falhas' => 0,
+                'ultima_tentativa' => null,
+            ]);
+
+            // Consumo imediato (single-use) dentro da transação sob lock
             $registro->delete();
 
-            return response()->json([
-                'message' => 'Usuário associado ao token não foi encontrado.',
-            ], 404);
-        }
-
-        $usuario->update([
-            'senha' => Hash::make($validated['senha']),
-            'tentativas_falhas' => 0,
-            'ultima_tentativa' => null,
-        ]);
-
-        $registro->delete();
+            $result = [
+                'success' => true,
+                'message' => 'Sua senha foi redefinida com sucesso. Agora você já pode acessar sua conta.',
+                'status' => 200,
+            ];
+        });
 
         return response()->json([
-            'message' => 'Sua senha foi redefinida com sucesso. Agora você já pode acessar sua conta.',
-        ]);
+            'message' => $result['message'],
+        ], $result['status']);
     }
 }

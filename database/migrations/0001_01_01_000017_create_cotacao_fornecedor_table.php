@@ -57,7 +57,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `cotacao_fornecedor` DROP CONSTRAINT `chk_cotacao_fornecedor_status`');
+        DB::statement('ALTER TABLE `cotacao_fornecedor` DROP CHECK `chk_cotacao_fornecedor_status`');
         Schema::dropIfExists('cotacao_fornecedor');
     }
 };

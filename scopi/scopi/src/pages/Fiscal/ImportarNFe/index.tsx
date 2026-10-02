@@ -4,33 +4,39 @@ import IconeInserir from '../../../assets/iconeInserir.svg'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import FormField from '../../../components/FormField'
 import LookupModal from '../../../components/LookupModal'
-import { NotasEntradaService } from '../../../services/mockServices'
 import VisualizacaoModal from '../NotasEntrada/components/VisualizacaoModal'
 import { useNavigate } from 'react-router-dom'
+import { useSession } from '../../../hooks/useSession'
 import ConfirmDialog from '../../../components/ConfirmDialog'
-import HistoryModal from '../../../components/HistoryModal'
+import { lerXmlNFe, importarXmlNFe, type NFeExtraida } from '../../../services/nfeService'
 
 function ImportarNFe() {
   const navigate = useNavigate()
+  const { user } = useSession()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
-  const [xmlData, setXmlData] = useState<any>(null)
-  
+  const [xmlTexto, setXmlTexto] = useState<string | null>(null)
+  const [xmlData, setXmlData] = useState<NFeExtraida | null>(null)
+  const [parseError, setParseError] = useState<string | null>(null)
+
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
-  
+
+  const [fornecedorId, setFornecedorId] = useState('')
+  const [fornecedorNome, setFornecedorNome] = useState('')
+  const [ordemCompraId, setOrdemCompraId] = useState('')
   const [ordemCompraVinculada, setOrdemCompraVinculada] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
-  
+  const [divergencias, setDivergencias] = useState<string[]>([])
+
   const [viewModalOpen, setViewModalOpen] = useState(false)
   const [savedNota, setSavedNota] = useState<any>(null)
 
   const handleFileSelect = () => {
-    // Mocking a file upload click
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = '.xml'
-    input.onchange = (e: any) => {
-      const file = e.target.files[0]
+    input.onchange = (e: Event) => {
+      const file = (e.target as HTMLInputElement).files?.[0]
       if (file) {
         setSelectedFile(file)
         processFile(file)
@@ -39,23 +45,21 @@ function ImportarNFe() {
     input.click()
   }
 
-  const processFile = (file: File) => {
+  // Parse REAL do XML (FileReader + DOMParser, anti-XXE) — sem setTimeout mock.
+  const processFile = async (file: File) => {
     setIsProcessing(true)
-    setTimeout(() => {
-      // Mocked XML data extraction
-      setXmlData({
-        nfe: Math.floor(100000 + Math.random() * 900000).toString(),
-        serie: '55',
-        fornecedor: 'Fornecedor XML S/A',
-        dataEmissao: new Date().toLocaleDateString('pt-BR'),
-        valorTotal: 'R$ 15.400,00',
-        itens: [
-          { id: '1', nome: 'Item Importado 1', qtd: 5, vlrUnit: 2000 },
-          { id: '2', nome: 'Item Importado 2', qtd: 10, vlrUnit: 540 }
-        ]
-      })
+    setParseError(null)
+    setXmlData(null)
+    setXmlTexto(null)
+    try {
+      const { xml, dados } = await lerXmlNFe(file)
+      setXmlTexto(xml)
+      setXmlData(dados)
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Falha ao ler o XML.')
+    } finally {
       setIsProcessing(false)
-    }, 1500)
+    }
   }
 
   const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
@@ -63,71 +67,89 @@ function ImportarNFe() {
   }
 
   const handleConfirmImport = async () => {
+    if (!xmlTexto || !xmlData) return
+    if (!fornecedorId) {
+      setParseError('Selecione o fornecedor (lookup) antes de gravar a NF-e.')
+      return
+    }
+    if (!user) {
+      setParseError('Sessão expirada. Autentique-se novamente.')
+      return
+    }
     try {
       setIsProcessing(true)
-      const data = {
-        nfe: xmlData.nfe,
-        serie: xmlData.serie,
-        fornecedor: xmlData.fornecedor,
-        ordemCompra: ordemCompraVinculada || 'Sem OC Vinculada',
-        dataEmissao: xmlData.dataEmissao,
-        valor: xmlData.valorTotal,
-        status: 'Registrada',
-      }
-      
-      await new Promise(r => setTimeout(r, 600)) // mock API delay
-      const notaSalva = await NotasEntradaService.create(data)
-      
+      setParseError(null)
+      // Envia o XML real ao backend: parse + validação + conciliação com OC.
+      const res = await importarXmlNFe({
+        xml: xmlTexto,
+        fornecedor_id: Number(fornecedorId),
+        usuario_responsavel_id: user.id,
+        ordem_compra_id: ordemCompraId ? Number(ordemCompraId) : undefined,
+      })
+      setDivergencias(res.divergencias)
       setConfirmOpen(false)
-      setSavedNota(notaSalva)
+      setSavedNota(res.data)
       setViewModalOpen(true)
     } catch (e) {
-      console.error(e)
+      setParseError(e instanceof Error ? e.message : 'Falha ao importar a NF-e.')
     } finally {
       setIsProcessing(false)
     }
   }
 
-  // Prepara itens da NFe para o DataTable
-  const itemRows: DataTableRow[] = xmlData ? xmlData.itens.map((item: any) => ({
-    id: item.id,
+  // Prepara itens reais da NFe para o DataTable
+  const itemRows: DataTableRow[] = xmlData ? xmlData.itens.map((item, idx) => ({
+    id: String(item.numero || idx + 1),
     cells: [
-      item.nome,
-      item.qtd,
-      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.vlrUnit),
-      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.qtd * item.vlrUnit)
+      item.descricao,
+      String(item.quantidade),
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.preco_unitario),
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.subtotal)
     ]
   })) : []
+
+  const valorTotalBR = xmlData
+    ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(xmlData.valor_total)
+    : ''
 
   return (
     <div className="page-container">
       <PageHeader
         title="Importação de NF-e"
-        description="Importação via arquivo XML ou consulta direta à SEFAZ com validação automática contra as ordens de compra."
+        description="Importação via arquivo XML com validação automática contra as ordens de compra."
         primaryAction={{
           icon: IconeInserir,
-          label: 'Selecionar Arquivos XML',
+          label: 'Selecionar Arquivo XML',
           onClick: handleFileSelect,
-        }}
-        secondaryAction={{
-          label: 'Consultar SEFAZ',
-          onClick: () => {
-            alert('A integração com a SEFAZ está em desenvolvimento.')
-          },
         }}
       />
 
       <div style={{ marginTop: '20px', background: 'var(--color-surface)', padding: '24px', borderRadius: 'var(--radius-panel)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-panel)' }}>
         {!selectedFile && !xmlData && (
           <div style={{ textAlign: 'center', padding: '64px', color: 'var(--color-text-muted)', border: '2px dashed var(--color-border)', borderRadius: 'var(--radius-control)' }}>
-            Nenhum arquivo selecionado.<br/><br/>
-            Clique em "Selecionar Arquivos XML" no canto superior direito para começar.
+            Nenhum arquivo selecionado.<br /><br />
+            Clique em "Selecionar Arquivo XML" no canto superior direito para começar. Limite de 2 MB.
           </div>
         )}
 
         {isProcessing && !xmlData && (
-          <div style={{ textAlign: 'center', padding: '64px', color: 'var(--color-primary)', fontWeight: 600 }}>
+          <div role="status" style={{ textAlign: 'center', padding: '64px', color: 'var(--color-primary)', fontWeight: 600 }}>
             Lendo e processando arquivo XML... Aguarde...
+          </div>
+        )}
+
+        {parseError && (
+          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px' }}>
+            {parseError}
+          </div>
+        )}
+
+        {divergencias.length > 0 && (
+          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', border: '1px solid var(--color-warning-border, #f59e0b)', borderRadius: 'var(--radius-control)', background: 'var(--color-warning-surface, #fffbeb)', color: 'var(--color-text)', fontSize: '13px' }}>
+            <strong>Divergências contra a OC vinculada:</strong>
+            <ul style={{ margin: '8px 0 0', paddingLeft: '18px' }}>
+              {divergencias.map((d, i) => <li key={i}>{d}</li>)}
+            </ul>
           </div>
         )}
 
@@ -137,23 +159,38 @@ function ImportarNFe() {
               Dados Extraídos do XML
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-              <FormField label="Número NF-e" value={xmlData.nfe} onChange={() => {}} disabled />
-              <FormField label="Fornecedor" value={xmlData.fornecedor} onChange={() => {}} disabled />
-              <FormField label="Data de Emissão" value={xmlData.dataEmissao} onChange={() => {}} disabled />
-              <FormField label="Valor Total" value={xmlData.valorTotal} onChange={() => {}} disabled />
+              <FormField label="Chave de Acesso" value={xmlData.chave_acesso} onChange={() => { }} disabled />
+              <FormField label="Número NF-e" value={xmlData.numero} onChange={() => { }} disabled />
+              <FormField label="Série" value={xmlData.serie} onChange={() => { }} disabled />
+              <FormField label="CNPJ Emitente" value={xmlData.cnpj_emitente} onChange={() => { }} disabled />
+              <FormField label="Data de Emissão" value={xmlData.data_emissao} onChange={() => { }} disabled />
+              <FormField label="Valor Total" value={valorTotalBR} onChange={() => { }} disabled />
             </div>
 
             <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
               Conciliação de Documentos
             </h3>
-            <div style={{ maxWidth: '400px', marginBottom: '32px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+              <FormField
+                label="Fornecedor (obrigatório)"
+                type="lookup"
+                value={fornecedorNome}
+                placeholder="Buscar fornecedor..."
+                onLookup={() => {
+                  handleOpenLookup('fornecedores', (id, display) => {
+                    setFornecedorId(id)
+                    setFornecedorNome(display)
+                  })
+                }}
+              />
               <FormField
                 label="Vincular a uma Ordem de Compra (Opcional)"
                 type="lookup"
                 value={ordemCompraVinculada}
                 placeholder="Buscar OC pendente..."
                 onLookup={() => {
-                  handleOpenLookup('ordensCompra', (_id, display) => {
+                  handleOpenLookup('ordens', (id, display) => {
+                    setOrdemCompraId(id)
                     setOrdemCompraVinculada(display)
                   })
                 }}
@@ -163,10 +200,10 @@ function ImportarNFe() {
             <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
               Itens Identificados
             </h3>
-            <DataTable headers={['Descrição', 'Quantidade', 'Valor Unit.', 'Subtotal']} rows={itemRows} onEdit={() => {}} />
+            <DataTable headers={['Descrição', 'Quantidade', 'Valor Unit.', 'Subtotal']} rows={itemRows} onEdit={() => { }} />
 
             <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'flex-end', gap: '16px' }}>
-              <button className="btn-secondary" onClick={() => { setXmlData(null); setSelectedFile(null); }}>Cancelar</button>
+              <button className="btn-secondary" onClick={() => { setXmlData(null); setXmlTexto(null); setSelectedFile(null); }}>Cancelar</button>
               <button className="btn-primary" onClick={() => setConfirmOpen(true)}>Confirmar Importação e Gravar NF-e</button>
             </div>
           </div>
@@ -182,7 +219,7 @@ function ImportarNFe() {
             lookupState.cb?.(id, display)
             setLookupState({ ...lookupState, open: false })
           }}
-          entity={lookupState.entity as any}
+          entity={lookupState.entity as string}
         />
       )}
 
@@ -190,7 +227,7 @@ function ImportarNFe() {
       <ConfirmDialog
         isOpen={confirmOpen}
         title="Confirmar Importação"
-        message={`Deseja gravar a NF-e ${xmlData?.nfe} no sistema?`}
+        message={`Deseja gravar a NF-e ${xmlData?.numero} (chave ${xmlData?.chave_acesso.slice(0, 12)}...) no sistema?`}
         confirmLabel="Gravar"
         isLoading={isProcessing}
         onConfirm={handleConfirmImport}
@@ -202,10 +239,10 @@ function ImportarNFe() {
         isOpen={viewModalOpen}
         onClose={() => {
           setViewModalOpen(false)
-          navigate('/fiscal/notas-entrada')
+          navigate('/notas-fiscais')
         }}
         nota={savedNota}
-        onShowHistory={() => {}}
+        onShowHistory={() => { }}
       />
     </div>
   )

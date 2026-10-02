@@ -53,11 +53,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CONSTRAINT `chk_cotacao_proposta_historico_envio`');
-        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CONSTRAINT `chk_cotacao_proposta_historico_impostos`');
-        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CONSTRAINT `chk_cotacao_proposta_historico_preco`');
-        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CONSTRAINT `chk_cotacao_proposta_historico_quantidade`');
-        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CONSTRAINT `chk_cotacao_proposta_historico_taxas`');
+        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CHECK `chk_cotacao_proposta_historico_envio`');
+        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CHECK `chk_cotacao_proposta_historico_impostos`');
+        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CHECK `chk_cotacao_proposta_historico_preco`');
+        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CHECK `chk_cotacao_proposta_historico_quantidade`');
+        DB::statement('ALTER TABLE `cotacao_proposta_historico` DROP CHECK `chk_cotacao_proposta_historico_taxas`');
         Schema::dropIfExists('cotacao_proposta_historico');
     }
 };

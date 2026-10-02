@@ -5,7 +5,8 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
-import { UsuariosService, Usuario, DepartamentosService, Departamento } from '../../../services/mockServices'
+import { UsuariosService, DepartamentosService } from '../../../services/apiServices'
+import { mapUsuarioToView, mapDepartamentoToView, mapUsuarioFormToPayload, type UsuarioView, type DepartamentoView } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -26,12 +27,27 @@ const STATUS_OPTIONS = [
 
 function Usuarios() {
   const [filters, setFilters] = useState<Record<string, string>>({})
-  const [dbRows, setDbRows] = useState<Usuario[]>([])
-  const [deps, setDeps] = useState<Departamento[]>([])
+  const [dbRows, setDbRows] = useState<UsuarioView[]>([])
+  const [deps, setDeps] = useState<DepartamentoView[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    UsuariosService.list().then(setDbRows)
-    DepartamentosService.list().then(setDeps)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const [usuarios, departamentos] = await Promise.all([
+        UsuariosService.list(),
+        DepartamentosService.list(),
+      ])
+      setDbRows(usuarios.map(mapUsuarioToView))
+      setDeps(departamentos.map(mapDepartamentoToView))
+    } catch (err) {
+      // Erro propaga para a UI com Retry — nunca fallback silencioso para mock.
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar usuários.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -44,7 +60,7 @@ function Usuarios() {
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [selectedUsuario, setSelectedUsuario] = useState<Usuario | null>(null)
+  const [selectedUsuario, setSelectedUsuario] = useState<UsuarioView | null>(null)
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'matricula', label: 'Matrícula', placeholder: 'Ex: 10001' },
@@ -62,7 +78,7 @@ function Usuarios() {
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
 
-  const handleView = (u: Usuario) => {
+  const handleView = (u: UsuarioView) => {
     setSelectedUsuario(u)
     setViewOpen(true)
   }
@@ -135,6 +151,15 @@ function Usuarios() {
         count={filtered.length}
       />
 
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar os usuários: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable
         headers={['Matrícula', 'Nome', 'E-mail Corporativo', 'Departamento', 'Perfil', 'Status']}
         rows={filtered}
@@ -160,7 +185,7 @@ function Usuarios() {
         onClose={() => setCadastroOpen(false)}
         onOpenLookup={handleOpenLookup}
         onSave={async (data) => {
-          await UsuariosService.create(data)
+          await UsuariosService.create(mapUsuarioFormToPayload(data))
           loadData() // Refresh list
         }}
       />
@@ -174,7 +199,7 @@ function Usuarios() {
         onOpenLookup={handleOpenLookup}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
-          await UsuariosService.update(id, data)
+          await UsuariosService.update(id, mapUsuarioFormToPayload(data))
           loadData() // Refresh list
         }}
       />

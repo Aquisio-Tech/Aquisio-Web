@@ -53,10 +53,7 @@ try {
       if (!form.descricao || !form.qtdParcelas || !form.diasParcelas) {
         throw new Error('Preencha os campos obrigatórios')
       }
-      
-      await new Promise(r => setTimeout(r, 300))
-      
-      await onSave({
+await onSave({
         codigo: form.codigo,
         descricao: form.descricao,
         qtdParcelas: Number(form.qtdParcelas),

@@ -4,7 +4,7 @@ import IconeDepartamentos from '../../../../assets/iconeDepartamentos.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { Departamento } from '../../../../services/mockServices'
+import type { DepartamentoView as Departamento } from '../../../../services/viewMappers'
 
 interface VisualizacaoModalProps {
   isOpen: boolean

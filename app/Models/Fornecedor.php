@@ -12,6 +12,7 @@ class Fornecedor extends Model
     protected $table = 'fornecedor';
 
     protected $fillable = [
+        'empresa_id',
         'razao_social',
         'nome_fantasia',
         'cnpj',

@@ -12,6 +12,7 @@ class Transportadora extends Model
     protected $table = 'transportadora';
 
     protected $fillable = [
+        'empresa_id',
         'razao_social',
         'nome_fantasia',
         'cnpj',

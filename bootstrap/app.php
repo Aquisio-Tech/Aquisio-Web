@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\CheckPerfil;
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\ResolveTenantContext;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,6 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias([
+            'perfil' => CheckPerfil::class,
+            'superadmin' => EnsureSuperAdmin::class,
+            'tenant' => ResolveTenantContext::class,
+        ]);
+
         // Rate limit simples por IP (120 req/min) em todas as rotas /api.
         // Limiter numerico: nao depende de RateLimiter::for('api') registrado.
         $middleware->api(append: [

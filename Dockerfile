@@ -1,11 +1,7 @@
-# PHP 8.4 FPM — exigido pelas dependências instaladas (symfony/* v8 usa
-# property hooks, sintaxe disponível apenas no PHP 8.4+).
-FROM php:8.4-fpm
+FROM php:8.4-cli AS vendor
 
-# Instalador de extensões PHP (mlocati/docker-php-extension-installer)
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
-# Extensões exigidas pelo Laravel 13 + MySQL (equivalente ao container de referência)
 RUN install-php-extensions \
         pdo_mysql \
         mysqli \
@@ -17,18 +13,67 @@ RUN install-php-extensions \
         pcntl \
         exif
 
-# Overrides de PHP.ini (upload de XML de nota fiscal, etc.)
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+ENV COMPOSER_ALLOW_SUPERUSER=1
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --optimize-autoloader
+
+COPY . .
+
+RUN composer dump-autoload --optimize --no-dev --no-scripts
+
+FROM node:22-alpine AS frontend
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+
+COPY scopi/scopi/package.json scopi/scopi/package-lock.json ./scopi/scopi/
+
+RUN npm ci --no-audit --no-fund
+
+RUN cd scopi/scopi && npm ci --no-audit --no-fund
+
+COPY . .
+
+RUN npm run build
+
+FROM php:8.4-fpm
+
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+
+RUN install-php-extensions \
+        pdo_mysql \
+        mysqli \
+        bcmath \
+        gd \
+        intl \
+        zip \
+        opcache \
+        pcntl \
+        exif
+
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 
-# Composer 2 (disponível no container para deploys: `composer install`)
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www
 
-# vendor/ NÃO é instalado no build: o código (incluindo vendor/) vem do bind mount.
-# Para deploy real, rode: docker compose exec app composer install --no-dev --optimize-autoloader
+COPY . .
+
+COPY --from=vendor /app/vendor ./vendor
+
+COPY --from=frontend /app/public/build ./public/build
+
+RUN mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
 
 EXPOSE 9000
 
-# CMD padrão da imagem php-fpm
 CMD ["php-fpm"]

@@ -44,11 +44,7 @@ try {
       if (!form.nome) {
         throw new Error('Preencha os campos obrigatórios')
       }
-      
-      await new Promise(r => setTimeout(r, 300))
-      
-      toast.success('Cadastro efetuado com sucesso!')
-      await onSave({
+await onSave({
         codigo: form.codigo,
         nome: form.nome,
         status: form.status,

@@ -36,7 +36,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `historico_alteracao` DROP CONSTRAINT `chk_historico_evento`');
+        DB::statement('ALTER TABLE `historico_alteracao` DROP CHECK `chk_historico_evento`');
         Schema::dropIfExists('historico_alteracao');
     }
 };

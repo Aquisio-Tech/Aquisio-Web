@@ -1,0 +1,454 @@
+import type {
+  Categoria,
+  CondicaoPagamento,
+  Cotacao,
+  Departamento,
+  Fornecedor,
+  NotaFiscal,
+  OrdemCompra,
+  Produto,
+  SolicitacaoProduto,
+  UnidadeMedida,
+  Usuario,
+} from './apiServices'
+
+// ---------------------------------------------------------------------------
+// Mapeamento API (snake_case) -> View (camelCase usado pelas telas/modais).
+// As telas consomem estes tipos; os payloads de escrita convertem de volta
+// para snake_case via *FormToPayload. Erros de API propagam (throw) — nunca
+// há fallback silencioso para mock.
+// ---------------------------------------------------------------------------
+
+export type UsuarioView = {
+  id: string
+  matricula: string
+  nome: string
+  email: string
+  departamentoId: string
+  departamentoNome?: string
+  perfil: string
+  telefone?: string
+  status: 'Ativo' | 'Inativo'
+  dataCadastro: string
+}
+
+export type DepartamentoView = {
+  id: string
+  codigo: string
+  nome: string
+  gerenteResponsavel: string
+  status: 'Ativo' | 'Inativo'
+}
+
+export type FornecedorView = {
+  id: string
+  codigo: string
+  razaoSocial: string
+  nomeFantasia?: string
+  documento: string
+  cnpj: string
+  email?: string
+  telefone?: string
+  cidadeUF: string
+  cidade?: string
+  estado?: string
+  categorias: { id: string; nome: string }[]
+  categoria?: string
+  responsavel: string
+  status: 'Ativo' | 'Inativo'
+  dataCadastro?: string
+}
+
+export type ProdutoView = {
+  id: string
+  codigo: string
+  descricao: string
+  unidade: string
+  categoria: string
+  categoriaId?: string
+  ncm?: string
+  precoEstimado?: string
+  status: 'Ativo' | 'Inativo'
+}
+
+export type CategoriaView = {
+  id: string
+  codigo: string
+  nome: string
+  produtosVinculados?: number
+  status: 'Ativo' | 'Inativo'
+}
+
+export type CondicaoPagamentoView = {
+  id: string
+  codigo: string
+  descricao: string
+  prazoMedio?: number
+  qtdParcelas?: number
+  diasParcelas?: string
+  status: 'Ativo' | 'Inativo'
+}
+
+export type UnidadeMedidaView = {
+  id: string
+  codigo: string
+  nome: string
+  descricao: string
+  simbolo: string
+  sigla?: string
+  tipo?: string
+  status: 'Ativo' | 'Inativo'
+}
+
+function statusLabel(status: boolean): 'Ativo' | 'Inativo' {
+  return status ? 'Ativo' : 'Inativo'
+}
+
+function dataBR(iso?: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR')
+}
+
+export function perfilLabel(perfil?: string | null): string {
+  if (!perfil) return 'Usuário'
+  return perfil.charAt(0).toUpperCase() + perfil.slice(1)
+}
+
+function soDigitos(v?: string | null): string {
+  return (v ?? '').replace(/\D/g, '')
+}
+
+export function formatarCnpj(cnpj: string): string {
+  const d = soDigitos(cnpj).padStart(14, '0')
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`
+}
+
+// --- Usuários --------------------------------------------------------
+
+export function mapUsuarioToView(u: Usuario): UsuarioView {
+  return {
+    id: String(u.id),
+    matricula: u.matricula || `100${String(u.id).padStart(2, '0')}`,
+    nome: u.nome,
+    email: u.email,
+    departamentoId: String(u.departamento_id),
+    departamentoNome: u.departamento?.nome,
+    perfil: perfilLabel(u.perfil),
+    telefone: u.contato ?? undefined,
+    status: statusLabel(u.status),
+    dataCadastro: dataBR(u.criado_em),
+  }
+}
+
+export function mapUsuarioFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (data.matricula) payload.matricula = data.matricula
+  if (data.nome) payload.nome = data.nome
+  if (data.email) payload.email = data.email
+  if (data.senha) payload.senha = data.senha
+  if (data.departamentoId) payload.departamento_id = Number(data.departamentoId)
+  if (data.telefone) payload.contato = data.telefone
+  if (typeof data.perfil === 'string') payload.perfil = data.perfil.toLowerCase()
+  if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  else if (typeof data.status === 'boolean') payload.status = data.status
+  return payload
+}
+
+// --- Departamentos ----------------------------------------------------
+
+export function mapDepartamentoToView(d: Departamento): DepartamentoView {
+  return {
+    id: String(d.id),
+    codigo: d.codigo,
+    nome: d.nome,
+    gerenteResponsavel: '—',
+    status: statusLabel(d.status),
+  }
+}
+
+export function mapDepartamentoFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (data.codigo) payload.codigo = data.codigo
+  if (data.nome) payload.nome = data.nome
+  if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  return payload
+}
+
+// --- Fornecedores ------------------------------------------------------
+
+export function mapFornecedorToView(f: Fornecedor): FornecedorView {
+  return {
+    id: String(f.id),
+    codigo: `F-${String(f.id).padStart(3, '0')}`,
+    razaoSocial: f.razao_social,
+    nomeFantasia: f.nome_fantasia ?? undefined,
+    documento: formatarCnpj(f.cnpj),
+    cnpj: formatarCnpj(f.cnpj),
+    email: f.email ?? undefined,
+    telefone: f.telefone ?? undefined,
+    cidadeUF: '—',
+    categorias: [],
+    categoria: '',
+    responsavel: '—',
+    status: statusLabel(f.status),
+  }
+}
+
+export function mapFornecedorFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const doc = String(data.documento ?? data.cnpj ?? '')
+  return {
+    razao_social: data.razaoSocial ?? data.razao_social,
+    nome_fantasia: (data.nomeFantasia as string) || null,
+    cnpj: soDigitos(doc),
+    email: (data.email as string) || null,
+    telefone: (data.telefone as string) || null,
+    status: data.status === 'Inativo' ? false : true,
+  }
+}
+
+// --- Produtos ----------------------------------------------------------
+
+export function mapProdutoToView(p: Produto): ProdutoView {
+  return {
+    id: String(p.id),
+    codigo: p.codigo,
+    descricao: p.nome,
+    unidade: 'UN',
+    categoria: p.categoria?.nome ?? '',
+    categoriaId: p.categoria_id ? String(p.categoria_id) : undefined,
+    ncm: p.ncm ?? undefined,
+    status: statusLabel(p.status),
+  }
+}
+
+export function mapProdutoFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (data.codigo) payload.codigo = data.codigo
+  if (data.descricao) {
+    payload.nome = data.descricao
+    payload.descricao = data.descricao
+  }
+  if (data.categoriaId) payload.categoria_id = Number(data.categoriaId)
+  else if (data.categoria_id) payload.categoria_id = Number(data.categoria_id)
+  if (data.ncm) payload.ncm = soDigitos(String(data.ncm))
+  if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  return payload
+}
+
+// --- Categorias --------------------------------------------------------
+
+export function mapCategoriaToView(c: Categoria, index = 0): CategoriaView {
+  return {
+    id: String(c.id),
+    codigo: `CAT-${String(index + 1).padStart(2, '0')}`,
+    nome: c.nome,
+    produtosVinculados: c.produtos_vinculados ?? 0,
+    status: statusLabel(c.status),
+  }
+}
+
+export function mapCategoriaFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (data.nome) payload.nome = data.nome
+  if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  return payload
+}
+
+// --- Condições de pagamento --------------------------------------------
+
+export function mapCondicaoToView(c: CondicaoPagamento): CondicaoPagamentoView {
+  return {
+    id: String(c.id),
+    codigo: c.codigo,
+    descricao: c.descricao,
+    prazoMedio: c.dias_medio ?? undefined,
+    status: statusLabel(c.status),
+  }
+}
+
+export function mapCondicaoFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (data.codigo) payload.codigo = data.codigo
+  if (data.descricao) payload.descricao = data.descricao
+  if (data.qtdParcelas !== undefined || data.dias_medio !== undefined) {
+    payload.dias_medio = Number(data.qtdParcelas ?? data.dias_medio ?? 0)
+  }
+  if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  return payload
+}
+
+// --- Unidades de medida -------------------------------------------------
+
+export function mapUnidadeToView(u: UnidadeMedida, index = 0): UnidadeMedidaView {
+  return {
+    id: String(u.id),
+    codigo: `UM-${String(index + 1).padStart(3, '0')}`,
+    nome: u.descricao ?? u.sigla,
+    descricao: u.descricao ?? u.sigla,
+    simbolo: u.sigla,
+    sigla: u.sigla,
+    tipo: u.tipo ?? undefined,
+    status: statusLabel(u.status),
+  }
+}
+
+export function mapUnidadeFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  const sigla = String(data.sigla ?? data.simbolo ?? '')
+  if (sigla) payload.sigla = sigla
+  if (data.descricao ?? data.nome) payload.descricao = String(data.descricao ?? data.nome)
+  payload.tipo = String(data.tipo ?? 'unidade')
+  if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  return payload
+}
+
+// --- Documentos (solicitações / cotações / OC / NF-e) -------------------
+// Views compatíveis com o formato legado das telas (mockServices).
+
+export type SolicitacaoView = {
+  id: string
+  codigo: string
+  departamento: string
+  solicitante: string
+  data: string
+  status: 'Aberto' | 'Autorizado' | 'Em Cotação' | 'Concluído' | 'Cancelado'
+  itens?: unknown[]
+}
+
+export type CotacaoView = {
+  id: string
+  codigo: string
+  comprador?: string
+  periodo: string
+  convidados: string
+  respostas: string
+  vencedor: string
+  status: 'Aberta' | 'Fechada' | 'Concluída' | 'Cancelada'
+}
+
+export type OrdemCompraView = {
+  id: string
+  codigo: string
+  comprador?: string
+  fornecedor: string
+  fornecedorCodigo: string
+  data: string
+  valor: string
+  status: 'Aberto' | 'Autorizado' | 'Enviado' | 'Parcialmente Atendido' | 'Concluído' | 'Cancelado'
+  aceiteFornecedor?: 'Pendente' | 'Aceita' | 'Recusada'
+  motivoRecusa?: string
+}
+
+export type NotaEntradaView = {
+  id: string
+  nfe: string
+  numero?: string
+  serie: string
+  ordemCompra: string
+  fornecedor: string
+  chaveAcesso?: string
+  dataEntrada?: string
+  naturezaOperacao?: string
+  modalidadeFrete?: string
+  transportadora?: string
+  totais?: { produtos: string; frete: string; impostos: string; total: string }
+  dataEmissao: string
+  valor: string
+  status: 'Não Lançada' | 'Lançada' | 'Registrada' | 'Conferida' | 'Aguardando Pagamento' | 'Paga' | 'Cancelada'
+}
+
+function moedaBR(valor: number | string | null | undefined): string {
+  const n = typeof valor === 'string' ? Number(valor) : Number(valor ?? 0)
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number.isNaN(n) ? 0 : n)
+}
+
+function numeroBR(valor: number | string | null | undefined, digitos = 6): string {
+  const n = typeof valor === 'string' ? Number(valor) : Number(valor ?? 0)
+  return String(Number.isNaN(n) ? 0 : n).padStart(digitos, '0')
+}
+
+const STATUS_SOL: Record<string, SolicitacaoView['status']> = {
+  aberto: 'Aberto',
+  autorizado: 'Autorizado',
+  em_cotacao: 'Em Cotação',
+  concluido: 'Concluído',
+  cancelado: 'Cancelado',
+}
+
+const STATUS_COT: Record<string, CotacaoView['status']> = {
+  aberto: 'Aberta',
+  fechado: 'Fechada',
+  concluido: 'Concluída',
+  cancelado: 'Cancelada',
+}
+
+const STATUS_OC: Record<string, OrdemCompraView['status']> = {
+  aberto: 'Aberto',
+  autorizado: 'Autorizado',
+  enviado: 'Enviado',
+  parcialmente_atendido: 'Parcialmente Atendido',
+  concluido: 'Concluído',
+  cancelado: 'Cancelado',
+}
+
+const STATUS_NFE: Record<string, NotaEntradaView['status']> = {
+  nao_lancada: 'Não Lançada',
+  lancada: 'Lançada',
+  cancelada: 'Cancelada',
+}
+
+export function mapSolicitacaoToView(s: SolicitacaoProduto): SolicitacaoView {
+  return {
+    id: String(s.id),
+    codigo: `SOL-${new Date().getFullYear()}-${numeroBR(s.numero, 3)}`,
+    departamento: s.departamento_nome ?? '',
+    solicitante: s.solicitante_nome ?? '',
+    data: dataBR(s.criado_em),
+    status: STATUS_SOL[s.status] ?? 'Aberto',
+    itens: s.itens,
+  }
+}
+
+export function mapCotacaoToView(c: Cotacao): CotacaoView {
+  return {
+    id: String(c.id),
+    codigo: `COT-${new Date().getFullYear()}-${numeroBR(c.numero, 3)}`,
+    comprador: c.comprador_nome,
+    periodo: [c.data_abertura ? dataBR(c.data_abertura) : '', c.data_encerramento ? dataBR(c.data_encerramento) : '']
+      .filter(Boolean)
+      .join(' – '),
+    convidados: String(c.total_convidados ?? 0),
+    respostas: String(c.total_respostas ?? 0),
+    vencedor: '—',
+    status: STATUS_COT[c.status] ?? 'Aberta',
+  }
+}
+
+export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
+  return {
+    id: String(o.id),
+    codigo: `OC-${new Date().getFullYear()}-${numeroBR(o.numero, 3)}`,
+    fornecedor: o.fornecedor?.razao_social ?? '',
+    fornecedorCodigo: o.fornecedor_id ? `F-${String(o.fornecedor_id).padStart(3, '0')}` : '—',
+    data: dataBR(o.criado_em),
+    valor: moedaBR(o.valor_total),
+    status: STATUS_OC[o.status] ?? 'Aberto',
+  }
+}
+
+export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
+  return {
+    id: String(n.id),
+    nfe: numeroBR(n.numero),
+    numero: numeroBR(n.numero),
+    serie: n.serie,
+    ordemCompra: '—',
+    fornecedor: n.fornecedor?.razao_social ?? '',
+    chaveAcesso: n.chave_acesso,
+    dataEmissao: dataBR(n.data_emissao),
+    dataEntrada: dataBR(n.criado_em),
+    valor: moedaBR(n.valor_total),
+    status: STATUS_NFE[n.status] ?? 'Não Lançada',
+  }
+}

@@ -153,12 +153,13 @@ class CotacaoController extends BaseApiController
                 continue;
             }
 
-            $token = bin2hex(random_bytes(16));
+            $token = bin2hex(random_bytes(32));
 
             DB::table('cotacao_fornecedor')->insert([
                 'cotacao_id' => $record->id,
                 'fornecedor_id' => $fornecedorId,
                 'token_acesso_hash' => hash('sha256', $token, true),
+                'token_expira_em' => $record->data_encerramento?->copy()->endOfDay() ?? now()->addDays(7),
                 'status_convite' => 'pendente',
                 'data_envio' => now(),
                 'numero_envios' => 0,

@@ -4,7 +4,7 @@ import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { Cotacao } from '../../../../services/mockServices'
+import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
 
 interface FornecedorConvidado { id: string, nome: string }

@@ -110,11 +110,8 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
     try {
       setLoading(true)
       setError('')
-      
-      await new Promise(r => setTimeout(r, 300))
-      
-      toast.success('Cadastro efetuado com sucesso!')
       await onSave(form)
+      toast.success('Cadastro efetuado com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')

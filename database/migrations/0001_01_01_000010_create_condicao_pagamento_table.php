@@ -29,7 +29,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `condicao_pagamento` DROP CONSTRAINT `chk_condicao_pagamento_dias_medio`');
+        DB::statement('ALTER TABLE `condicao_pagamento` DROP CHECK `chk_condicao_pagamento_dias_medio`');
         Schema::dropIfExists('condicao_pagamento');
     }
 };

@@ -1,4 +1,4 @@
-import { apiRequest } from './api'
+import { API_URL, apiRequest, getAuthToken, setAuthToken } from './api'
 
 export interface UsuarioAutenticado {
   id: number
@@ -17,6 +17,7 @@ export interface UsuarioAutenticado {
 
 export interface LoginResponse {
   message: string
+  token: string
   usuario: UsuarioAutenticado
 }
 
@@ -31,8 +32,9 @@ const STORAGE_KEY = 'scopi_usuario_autenticado'
 
 export const authService = {
   async login(email: string, senha: string): Promise<UsuarioAutenticado> {
-    const response = await fetch('/api/auth/login', {
+    const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -52,6 +54,10 @@ export const authService = {
       throw err
     }
 
+    if (data.token) {
+      setAuthToken(data.token)
+    }
+
     const usuario: UsuarioAutenticado = data.usuario
     localStorage.setItem(STORAGE_KEY, JSON.stringify(usuario))
     window.dispatchEvent(new Event('scopi:auth-change'))
@@ -59,7 +65,7 @@ export const authService = {
   },
 
   async solicitarRecuperacao(email: string): Promise<{ message: string }> {
-    const response = await fetch('/api/auth/esqueci-senha', {
+    const response = await fetch(`${API_URL}/auth/esqueci-senha`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -76,19 +82,24 @@ export const authService = {
     return data
   },
 
-  async validarToken(token: string): Promise<{ valido: boolean; email?: string; motivo?: string }> {
+  async validarToken(token: string): Promise<{ valido: boolean; motivo?: string }> {
     if (!token) {
       return { valido: false, motivo: 'Token não fornecido.' }
     }
 
     try {
-      const response = await fetch(`/api/auth/validar-token?token=${encodeURIComponent(token)}`, {
-        headers: { Accept: 'application/json' },
+      // OWASP: token NUNCA via GET — somente POST com token no body JSON.
+      const response = await fetch(`${API_URL}/auth/validar-token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ token }),
       })
       const data = await response.json()
       return {
         valido: Boolean(data.valido),
-        email: data.email,
         motivo: data.motivo,
       }
     } catch {
@@ -97,7 +108,7 @@ export const authService = {
   },
 
   async redefinirSenha(token: string, senha: string, confirmacao: string): Promise<{ message: string }> {
-    const response = await fetch('/api/auth/redefinir-senha', {
+    const response = await fetch(`${API_URL}/auth/redefinir-senha`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -118,16 +129,27 @@ export const authService = {
     return data
   },
 
+  async fetchMe(): Promise<UsuarioAutenticado | null> {
+    try {
+      const res = await apiRequest<{ usuario: UsuarioAutenticado }>('/auth/me')
+      if (res?.usuario) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(res.usuario))
+        window.dispatchEvent(new Event('scopi:auth-change'))
+        return res.usuario
+      }
+      return null
+    } catch {
+      return null
+    }
+  },
+
   async logout(): Promise<void> {
     try {
-      await fetch('/api/auth/logout', {
+      await apiRequest('/auth/logout', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-      })
+      }).catch(() => null)
     } finally {
+      setAuthToken(null)
       localStorage.removeItem(STORAGE_KEY)
       window.dispatchEvent(new Event('scopi:auth-change'))
     }
@@ -143,6 +165,6 @@ export const authService = {
   },
 
   isAuthenticated(): boolean {
-    return this.getUsuario() !== null
+    return Boolean(getAuthToken() && this.getUsuario() !== null)
   },
 }

@@ -60,8 +60,10 @@ return new class extends Migration
                 ->onDelete('restrict')->onUpdate('restrict');
         });
 
-        // BINARY(32) exato (igual ao DDL original): ->binary() do Laravel gera VARBINARY no MySQL
-        DB::statement('ALTER TABLE `nota_fiscal` ADD COLUMN `xml_hash_sha256` BINARY(32) NOT NULL AFTER `xml_conteudo`');
+        // BINARY(32) exato (igual ao DDL original): ->binary() do Laravel gera VARBINARY no MySQL.
+        // Criado como NULL aqui por seguranca (ALTER NOT NULL trava com dados);
+        // a migration 2026_10_01_010518 faz backfill e promove para NOT NULL.
+        DB::statement('ALTER TABLE `nota_fiscal` ADD COLUMN `xml_hash_sha256` BINARY(32) NULL AFTER `xml_conteudo`');
 
         DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_chave` CHECK ((regexp_like(`chave_acesso`, '^[0-9]{44}$')))");
         DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_peso` CHECK (((`peso` is null) or (`peso` >= 0)))');
@@ -72,11 +74,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CONSTRAINT `chk_nota_fiscal_chave`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CONSTRAINT `chk_nota_fiscal_peso`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CONSTRAINT `chk_nota_fiscal_status`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CONSTRAINT `chk_nota_fiscal_valores`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CONSTRAINT `chk_nota_fiscal_xml_tamanho`');
+        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_chave`');
+        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_peso`');
+        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_status`');
+        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_valores`');
+        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_xml_tamanho`');
         Schema::dropIfExists('nota_fiscal');
     }
 };

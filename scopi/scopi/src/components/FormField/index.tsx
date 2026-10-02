@@ -1,4 +1,4 @@
-import { ComponentProps, ReactNode } from 'react'
+import { ComponentProps, ReactNode, useId } from 'react'
 import IconeLupa from '../../assets/iconeLupa.svg'
 import { ENTITY_REGISTRY } from '../LookupModal/entityRegistry'
 import './style.css'
@@ -21,6 +21,7 @@ export interface FormFieldProps extends Omit<ComponentProps<'input'>, 'type' | '
   onChange?: (value: string) => void
   onLookup?: () => void
   lookupEntity?: string
+  id?: string
   // Allow passing raw children for complex fields (like custom lookups)
   children?: ReactNode
 }
@@ -38,8 +39,12 @@ export default function FormField({
   onLookup,
   onChange,
   lookupEntity,
+  id: providedId,
   ...rest
 }: FormFieldProps) {
+  const generatedId = useId()
+  const fieldId = providedId ?? `field-${generatedId}`
+  const errorId = `${fieldId}-error`
   const isReadOnly = readonly || rest.readOnly
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -76,7 +81,7 @@ export default function FormField({
   return (
     <div className={`ff-container ${error ? 'has-error' : ''} ${className}`}>
       {label && (
-        <label className="ff-label">
+        <label className="ff-label" htmlFor={fieldId}>
           {label}
           {required && <span className="ff-required">*</span>}
         </label>
@@ -87,6 +92,9 @@ export default function FormField({
       ) : type === 'textarea' ? (
         <textarea
           className="ff-input ff-textarea"
+          id={fieldId}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           readOnly={isReadOnly}
           value={value}
           onChange={handleChange}
@@ -95,6 +103,9 @@ export default function FormField({
       ) : type === 'select' ? (
         <select
           className="ff-input ff-select"
+          id={fieldId}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           disabled={isReadOnly}
           value={value}
           onChange={handleChange}
@@ -112,6 +123,9 @@ export default function FormField({
             <input
               type="text"
               className="ff-input ff-input--lookup"
+              id={fieldId}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
               readOnly={isReadOnly}
               value={inputValue}
               onChange={handleChange}
@@ -137,6 +151,9 @@ export default function FormField({
         <input
           type={type}
           className="ff-input"
+          id={fieldId}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           readOnly={isReadOnly}
           value={value}
           onChange={handleChange}
@@ -144,7 +161,7 @@ export default function FormField({
         />
       )}
 
-      {error && <span className="ff-error">{error}</span>}
+      {error && <span className="ff-error" id={errorId} role="alert">{error}</span>}
     </div>
   )
 }

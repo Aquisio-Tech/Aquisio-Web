@@ -1,7 +1,7 @@
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import IconeNotas from '../../../../assets/iconeNotas.svg'
-import { NotaEntrada } from '../../../../services/mockServices'
+import type { NotaEntradaView as NotaEntrada } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
 
 interface VisualizacaoModalProps {

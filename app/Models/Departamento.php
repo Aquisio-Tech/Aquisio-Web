@@ -13,6 +13,7 @@ class Departamento extends Model
 
     protected $fillable = [
         'codigo',
+        'empresa_id',
         'nome',
         'status',
     ];

@@ -13,7 +13,7 @@ import '../style.css'
 type ResetStatus = 'loading' | 'form' | 'success' | 'invalid'
 
 const passwordRules = [
-  { label: 'Pelo menos 8 caracteres', test: (value: string) => value.length >= 8 },
+  { label: 'Pelo menos 12 caracteres', test: (value: string) => value.length >= 12 },
   { label: 'Uma letra maiúscula', test: (value: string) => /[A-Z]/.test(value) },
   { label: 'Uma letra minúscula', test: (value: string) => /[a-z]/.test(value) },
   { label: 'Um número', test: (value: string) => /\d/.test(value) },
@@ -84,8 +84,8 @@ function RedefinirSenha() {
         <main className="login-body">
           <div className="login-card">
             <div className="login-heading">
-              <div className="login-brand" aria-label="SCOPi">
-                <img src={IconeScopi} alt="SCOPi" className="login-brand__wordmark" />
+              <div className="login-brand" aria-label="AQUISIO">
+                <img src={IconeScopi} alt="AQUISIO" className="login-brand__wordmark" />
               </div>
               <div className="login-title-row">
                 <h1>Validando link...</h1>
@@ -108,8 +108,8 @@ function RedefinirSenha() {
         <main className="login-body">
           <div className="login-card">
             <div className="login-heading">
-              <div className="login-brand" aria-label="SCOPi">
-                <img src={IconeScopi} alt="SCOPi" className="login-brand__wordmark" />
+              <div className="login-brand" aria-label="AQUISIO">
+                <img src={IconeScopi} alt="AQUISIO" className="login-brand__wordmark" />
               </div>
               <div className="login-title-row">
                 <h1>Link indisponível</h1>
@@ -141,8 +141,8 @@ function RedefinirSenha() {
         <main className="login-body">
           <div className="login-card">
             <div className="login-heading">
-              <div className="login-brand" aria-label="SCOPi">
-                <img src={IconeScopi} alt="SCOPi" className="login-brand__wordmark" />
+              <div className="login-brand" aria-label="AQUISIO">
+                <img src={IconeScopi} alt="AQUISIO" className="login-brand__wordmark" />
               </div>
               <div className="login-title-row">
                 <h1>Senha redefinida</h1>
@@ -170,8 +170,8 @@ function RedefinirSenha() {
       <main className="login-body">
         <div className="login-card">
           <div className="login-heading">
-            <div className="login-brand" aria-label="SCOPi">
-              <img src={IconeScopi} alt="SCOPi" className="login-brand__wordmark" />
+            <div className="login-brand" aria-label="AQUISIO">
+              <img src={IconeScopi} alt="AQUISIO" className="login-brand__wordmark" />
             </div>
             <div className="login-title-row">
               <h1>Nova senha</h1>
@@ -205,7 +205,7 @@ function RedefinirSenha() {
                   value={password}
                   disabled={loading}
                   onChange={(event) => setPassword(event.target.value)}
-                  minLength={8}
+                  minLength={12}
                   aria-invalid={hasSubmitted && !passwordIsValid}
                   required
                 />
@@ -248,7 +248,7 @@ function RedefinirSenha() {
                   value={confirmation}
                   disabled={loading}
                   onChange={(event) => setConfirmation(event.target.value)}
-                  minLength={8}
+                  minLength={12}
                   aria-invalid={hasSubmitted && !passwordsMatch}
                   required
                 />

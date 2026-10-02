@@ -55,11 +55,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `cotacao_proposta` DROP CONSTRAINT `chk_cotacao_proposta_impostos`');
-        DB::statement('ALTER TABLE `cotacao_proposta` DROP CONSTRAINT `chk_cotacao_proposta_prazo`');
-        DB::statement('ALTER TABLE `cotacao_proposta` DROP CONSTRAINT `chk_cotacao_proposta_preco`');
-        DB::statement('ALTER TABLE `cotacao_proposta` DROP CONSTRAINT `chk_cotacao_proposta_quantidade`');
-        DB::statement('ALTER TABLE `cotacao_proposta` DROP CONSTRAINT `chk_cotacao_proposta_taxas`');
+        DB::statement('ALTER TABLE `cotacao_proposta` DROP CHECK `chk_cotacao_proposta_impostos`');
+        DB::statement('ALTER TABLE `cotacao_proposta` DROP CHECK `chk_cotacao_proposta_prazo`');
+        DB::statement('ALTER TABLE `cotacao_proposta` DROP CHECK `chk_cotacao_proposta_preco`');
+        DB::statement('ALTER TABLE `cotacao_proposta` DROP CHECK `chk_cotacao_proposta_quantidade`');
+        DB::statement('ALTER TABLE `cotacao_proposta` DROP CHECK `chk_cotacao_proposta_taxas`');
         Schema::dropIfExists('cotacao_proposta');
     }
 };

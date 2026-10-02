@@ -8,7 +8,8 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
-import { NotasEntradaService, NotaEntrada } from '../../../services/mockServices'
+import { NotasEntradaService } from '../../../services/apiServices'
+import { mapNotaToView, type NotaEntradaView as NotaEntrada } from '../../../services/viewMappers'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 
@@ -22,9 +23,20 @@ function NotasEntrada() {
   const navigate = useNavigate()
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<NotaEntrada[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadData = () => {
-    NotasEntradaService.list().then(setDbRows)
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const items = await NotasEntradaService.list()
+      setDbRows(items.map(mapNotaToView))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Falha ao carregar notas de entrada.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -127,6 +139,16 @@ function NotasEntrada() {
       <PageHeader title="Notas de Entrada" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar primaryLabel="Importar XML" onPrimary={() => navigate('/notas-fiscais/importar')} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>Não foi possível carregar as notas: {loadError}</span>
+          <button type="button" className="btn-secondary" onClick={loadData} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
       <DataTable 
         headers={['Número NF', 'Modelo', 'Ordem de Compra', 'Fornecedor', 'Data de Emissão', 'Valor', 'Status']} 
         rows={filtered} 

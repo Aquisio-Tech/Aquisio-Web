@@ -4,7 +4,7 @@ import IconeUnidade from '../../../../assets/iconeUniMedida.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { UnidadeMedida } from '../../../../services/mockServices'
+import type { UnidadeMedidaView as UnidadeMedida } from '../../../../services/viewMappers'
 
 interface VisualizacaoModalProps {
   isOpen: boolean

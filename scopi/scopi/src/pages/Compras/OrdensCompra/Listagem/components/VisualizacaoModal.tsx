@@ -1,7 +1,7 @@
 import Modal from '../../../../../components/Modal'
 import FormField from '../../../../../components/FormField'
 import IconeOrdensCompra from '../../../../../assets/iconeOrdensCompra.svg'
-import { OrdemCompra } from '../../../../../services/mockServices'
+import type { OrdemCompraView as OrdemCompra } from '../../../../../services/viewMappers'
 import '../../../../Solicitacoes/Listagem/components/style.css'
 import OrdemCompraItensTabelaModal from './OrdemCompraItensTabelaModal'
 

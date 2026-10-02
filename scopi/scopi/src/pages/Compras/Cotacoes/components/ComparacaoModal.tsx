@@ -1,5 +1,5 @@
 import Modal from '../../../../components/Modal'
-import { Cotacao } from '../../../../services/mockServices'
+import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
 import toast from 'react-hot-toast'
 

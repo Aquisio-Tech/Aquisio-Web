@@ -4,13 +4,13 @@ import IconeDepartamentos from '../../../../assets/iconeDepartamentos.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import { Departamento } from '../../../../services/mockServices'
+import type { DepartamentoView as Departamento } from '../../../../services/viewMappers'
 
 interface EdicaoModalProps {
   isOpen: boolean
   onClose: () => void
   departamento: Departamento | null
-  onSave: (id: string, data: Partial<Departamento>) => Promise<void>
+  onSave: (id: string, data: Record<string, unknown>) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
   onHistory?: () => void
 }

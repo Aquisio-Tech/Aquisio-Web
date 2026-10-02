@@ -9,6 +9,7 @@ import Usuario from '../../assets/iconeUsuario.svg'
 import NotificationPanel from '../NotificationPanel'
 import { authService } from '../../services/authService'
 import './style.css'
+import { useTenant } from '../../context/TenantContext'
 
 const UNREAD_COUNT = 3
 
@@ -38,11 +39,14 @@ const rotas: Record<string, BreadcrumbInfo> = {
 
 export type TopHeaderProps = {
   variant?: 'app' | 'auth'
+  onToggleSidebar?: () => void
+  isSidebarOpen?: boolean
 }
 
-function TopHeader({ variant }: TopHeaderProps = {}) {
+function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
   const [notifOpen, setNotifOpen] = useState(false)
   const location = useLocation()
+  const { empresa, estabelecimento } = useTenant()
   const isAuthPage = variant === 'auth' || ['/', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
 
   if (isAuthPage) {
@@ -52,13 +56,13 @@ function TopHeader({ variant }: TopHeaderProps = {}) {
           <div className="top-header__left">
             <div className="top-header__brand">
               <img src={Logo} alt="Logo" className="top-header__logo" />
-              <img src={SCOPi} alt="SCOPi" className="top-header__wordmark" />
+              <img src={SCOPi} alt="AQUISIO" className="top-header__wordmark" />
             </div>
 
             <div className="top-header__divider" aria-hidden="true" />
 
             <span className="top-header__system-name">
-              EMPRESA CONTRATANTE LTDA
+              {empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'}
             </span>
           </div>
         </div>
@@ -73,9 +77,23 @@ function TopHeader({ variant }: TopHeaderProps = {}) {
       <div className="top-header__content">
         {/* Bloco Esquerdo: Logos, Empresa suave e Caminho */}
         <div className="top-header__left">
+          {onToggleSidebar && (
+            <button
+              type="button"
+              className="top-header__hamburger"
+              onClick={onToggleSidebar}
+              aria-label={isSidebarOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'}
+              aria-expanded={isSidebarOpen}
+              aria-controls="main-sidebar"
+            >
+              <span className="hamburger-line" />
+              <span className="hamburger-line" />
+              <span className="hamburger-line" />
+            </button>
+          )}
           <div className="top-header__brand">
             <img src={Logo} alt="Logo" className="top-header__logo" />
-            <img src={SCOPi} alt="SCOPi" className="top-header__wordmark" />
+            <img src={SCOPi} alt="AQUISIO" className="top-header__wordmark" />
           </div>
 
           <div className="top-header__divider" aria-hidden="true" />
@@ -84,16 +102,16 @@ function TopHeader({ variant }: TopHeaderProps = {}) {
           <div className="top-header__empresa">
             <img src={Empresa} alt="Empresa" />
             <div className="top-header__empresa-texto">
-              <span className="top-header__empresa-sub">00.000.000/0001-00</span>
+              <span className="top-header__empresa-sub">{empresa?.cnpj || 'CNPJ não informado'}</span>
               <div className="top-header__empresa-linha">
-                <p>EMPRESA CONTRATANTE LTDA</p>
+                <p>{empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'} · {estabelecimento?.nome || 'Filial'}</p>
               </div>
             </div>
           </div>
 
           {/* Caminho bem espaçado igual à imagem de referência */}
           <div className="top-header__caminho">
-            <span className="raiz">SCOPi</span>
+            <span className="raiz">AQUISIO</span>
             <span className="separador">›</span>
             {infoAtual.section && (
               <>

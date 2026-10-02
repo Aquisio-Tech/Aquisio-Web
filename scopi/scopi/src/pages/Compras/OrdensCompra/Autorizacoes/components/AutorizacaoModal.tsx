@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import IconeAutorizarOC from '../../../../../assets/iconeAutorizarOC.svg'
 import Modal from '../../../../../components/Modal'
 import FormField from '../../../../../components/FormField'
-import { OrdemCompra } from '../../../../../services/mockServices'
+import type { OrdemCompraView as OrdemCompra } from '../../../../../services/viewMappers'
 import '../../../../Solicitacoes/Listagem/components/style.css'
 
 interface AutorizacaoModalProps {

@@ -1,13 +1,20 @@
 import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import { Route, Routes as ReactRoutes } from 'react-router-dom'
 import DashboardLayout from '../layouts/DashboardLayout'
+import ErrorBoundary from '../components/ErrorBoundary'
 import type { Permission } from '../types/permissions'
-import PrivateRoute from './PrivateRoute'
+import PrivateRoute, { RequireAuth } from './PrivateRoute'
 
 const LoginUsuario = lazy(() => import('../pages/LoginUsuario'))
 const EsqueciSenha = lazy(() => import('../pages/RecuperarSenha/Solicitar'))
 const RedefinirSenha = lazy(() => import('../pages/RecuperarSenha/Redefinir'))
 const Inicio = lazy(() => import('../pages/Inicio'))
+
+// Páginas de Erro
+const Erro403 = lazy(() => import('../pages/Erros/Erro403'))
+const Erro404 = lazy(() => import('../pages/Erros/Erro404'))
+const Erro503 = lazy(() => import('../pages/Erros/Erro503'))
+import Erro500 from '../pages/Erros/Erro500'
 
 // Cadastros
 const Usuarios = lazy(() => import('../pages/Cadastros/Usuarios'))
@@ -41,9 +48,8 @@ type ProtectedRouteConfig = {
   permission: Permission
 }
 
-// TODO(futuro): para exigir permissão por tela, basta preencher/descomentar o
-// `requiredPermission` de cada rota — o chunk lazy correspondente só é baixado
-// após passar no PrivateRoute. Permissão ausente = permite (não quebra rotas atuais).
+// Cada rota protegida DECLARA sua permissão (deny-by-default no PrivateRoute).
+// Sem `permission` aqui o acesso é negado para /403 — nunca "permite por omissão".
 const PROTECTED_ROUTES: ProtectedRouteConfig[] = [
   { path: '/inicio', component: Inicio, permission: 'dashboard.view' },
   { path: '/cadastros/usuarios', component: Usuarios, permission: 'usuarios.view' },
@@ -64,31 +70,45 @@ const PROTECTED_ROUTES: ProtectedRouteConfig[] = [
 
 function Routes() {
   return (
-    <Suspense fallback={<div>Carregando...</div>}>
-      <ReactRoutes>
-        <Route path="/" element={<LoginUsuario />} />
-        <Route path="/esqueci-senha" element={<EsqueciSenha />} />
-        <Route path="/redefinir-senha" element={<RedefinirSenha />} />
-        <Route path="/fornecedor/cotacao/:token" element={<PortalCotacao />} />
-        <Route path="/fornecedor/ordem/:token" element={<PortalOrdemCompra />} />
+    <ErrorBoundary>
+      <Suspense fallback={<div role="status" style={{ padding: 24 }}>Carregando...</div>}>
+        <ReactRoutes>
+          {/* Rotas Públicas */}
+          <Route path="/" element={<LoginUsuario />} />
+          <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
+          <Route path="/fornecedor/cotacao/:token" element={<PortalCotacao />} />
+          <Route path="/fornecedor/ordem/:token" element={<PortalOrdemCompra />} />
 
-        <Route element={<PrivateRoute />}>
-          <Route element={<DashboardLayout />}>
-            {PROTECTED_ROUTES.map(({ path, component: Component, permission }) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  <PrivateRoute requiredPermission={permission}>
-                    <Component />
-                  </PrivateRoute>
-                }
-              />
-            ))}
+          {/* Páginas de Erro Públicas ou Diretas */}
+          <Route path="/500" element={<Erro500 />} />
+          <Route path="/503" element={<Erro503 />} />
+
+          {/* Rotas Protegidas no Layout Principal */}
+          <Route element={<RequireAuth />}>
+            <Route element={<DashboardLayout />}>
+              <Route path="/403" element={<Erro403 />} />
+              <Route path="/404" element={<Erro404 />} />
+
+              {PROTECTED_ROUTES.map(({ path, component: Component, permission }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    <PrivateRoute requiredPermission={permission}>
+                      <Component />
+                    </PrivateRoute>
+                  }
+                />
+              ))}
+            </Route>
           </Route>
-        </Route>
-      </ReactRoutes>
-    </Suspense>
+
+          {/* Rota Coringa 404 (Não Encontrado) */}
+          <Route path="*" element={<Erro404 />} />
+        </ReactRoutes>
+      </Suspense>
+    </ErrorBoundary>
   )
 }
 

@@ -12,6 +12,7 @@ class ModalidadeFrete extends Model
     protected $table = 'modalidade_frete';
 
     protected $fillable = [
+        'empresa_id',
         'codigo',
         'descricao',
         'status',
