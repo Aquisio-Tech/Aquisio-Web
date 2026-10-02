@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
+use App\Http\Controllers\Api\ClienteSaasController;
 use App\Http\Controllers\Api\CondicaoPagamentoController;
 use App\Http\Controllers\Api\CotacaoController;
 use App\Http\Controllers\Api\DashboardController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Api\NotaFiscalController;
 use App\Http\Controllers\Api\OrdemCompraController;
 use App\Http\Controllers\Api\PortalCotacaoController;
 use App\Http\Controllers\Api\ProdutoController;
+use App\Http\Controllers\Api\RootAdminController;
 use App\Http\Controllers\Api\SolicitacaoProdutoController;
 use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\UnidadeMedidaController;
@@ -47,51 +49,69 @@ Route::prefix('portal')->group(function () {
 });
 
 // Rotas protegidas por autenticação Sanctum (Bearer Token para Web e Mobile)
-Route::middleware(['auth:sanctum', 'perfil', 'tenant'])->group(function () {
+Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
     Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
     Route::get('auth/contextos', [TenantController::class, 'empresas'])->name('auth.contextos');
     Route::post('auth/contexto', [TenantController::class, 'selecionar'])->name('auth.contexto.selecionar');
-    Route::get('estabelecimentos', [TenantController::class, 'estabelecimentos'])->name('estabelecimentos.index');
-    Route::post('estabelecimentos', [TenantController::class, 'storeEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.store');
-    Route::match(['put', 'patch'], 'estabelecimentos/{id}', [TenantController::class, 'updateEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.update');
-    Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
-    Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
+    Route::middleware('tenant')->group(function () {
+        Route::get('estabelecimentos', [TenantController::class, 'estabelecimentos'])->name('estabelecimentos.index');
+        Route::post('estabelecimentos', [TenantController::class, 'storeEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.store');
+        Route::match(['put', 'patch'], 'estabelecimentos/{id}', [TenantController::class, 'updateEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.update');
+        Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
+        Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
 
-    // Solicitações: todos os perfis autenticados podem solicitar produtos
-    Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
+        // Solicitações: todos os perfis autenticados podem solicitar produtos
+        Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
 
-    // Gestão de Usuários: Administrador e Gerente
-    Route::middleware(['perfil:administrador,gerente'])->group(function () {
-        Route::apiResource('usuarios', UsuarioController::class);
-    });
+        // Gestão de Usuários: Administrador e Gerente
+        Route::middleware(['perfil:administrador,gerente,superadmin'])->group(function () {
+            Route::apiResource('usuarios', UsuarioController::class);
+        });
 
-    // Gestão de Departamentos: Administrador, Cadastrador e Gerente
-    Route::middleware(['perfil:administrador,cadastrador,gerente'])->group(function () {
-        Route::apiResource('departamentos', DepartamentoController::class);
-    });
+        // Gestão de Departamentos: Administrador, Cadastrador e Gerente
+        Route::middleware(['perfil:administrador,cadastrador,gerente'])->group(function () {
+            Route::apiResource('departamentos', DepartamentoController::class);
+        });
 
-    // Cadastros Base e Suprimentos: Administrador, Cadastrador, Comprador, Gerente, Contabilidade
-    Route::middleware(['perfil:administrador,cadastrador,comprador,gerente,contabilidade'])->group(function () {
-        Route::apiResource('categorias', CategoriaController::class);
-        Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class);
-        Route::apiResource('fornecedores', FornecedorController::class);
-        Route::apiResource('produtos', ProdutoController::class);
-        Route::apiResource('unidades-medida', UnidadeMedidaController::class);
-    });
+        // Cadastros Base e Suprimentos: Administrador, Cadastrador, Comprador, Gerente, Contabilidade
+        Route::middleware(['perfil:administrador,cadastrador,comprador,gerente,contabilidade'])->group(function () {
+            Route::apiResource('categorias', CategoriaController::class);
+            Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class);
+            Route::apiResource('fornecedores', FornecedorController::class);
+            Route::apiResource('produtos', ProdutoController::class);
+            Route::apiResource('unidades-medida', UnidadeMedidaController::class);
+        });
 
-    // Compras (Cotações e Ordens de Compra): Administrador, Comprador, Gerente e Contabilidade
-    Route::middleware(['perfil:administrador,comprador,gerente,contabilidade'])->group(function () {
-        Route::apiResource('cotacoes', CotacaoController::class);
-        Route::apiResource('ordens-compra', OrdemCompraController::class);
-    });
+        // Compras (Cotações e Ordens de Compra): Administrador, Comprador, Gerente e Contabilidade
+        Route::middleware(['perfil:administrador,comprador,gerente,contabilidade'])->group(function () {
+            Route::apiResource('cotacoes', CotacaoController::class);
+            Route::apiResource('ordens-compra', OrdemCompraController::class);
+        });
 
-    // Fiscal (Notas Fiscais de Entrada): Administrador, Contabilidade e Comprador
-    Route::middleware(['perfil:administrador,contabilidade,comprador'])->group(function () {
-        // Importação via XML real deve preceder o resource (evita colisão com {id}).
-        Route::post('notas-entrada/importar-xml', [NotaFiscalController::class, 'importarXml'])->name('notas-entrada.importar-xml');
-        Route::get('notas-entrada/{id}/download-xml', [NotaFiscalController::class, 'downloadXml'])->name('notas-entrada.download-xml');
-        Route::apiResource('notas-entrada', NotaFiscalController::class);
+        // Fiscal (Notas Fiscais de Entrada): Administrador, Contabilidade e Comprador
+        Route::middleware(['perfil:administrador,contabilidade,comprador'])->group(function () {
+            // Importação via XML real deve preceder o resource (evita colisão com {id}).
+            Route::post('notas-entrada/importar-xml', [NotaFiscalController::class, 'importarXml'])->name('notas-entrada.importar-xml');
+            Route::get('notas-entrada/{id}/download-xml', [NotaFiscalController::class, 'downloadXml'])->name('notas-entrada.download-xml');
+            Route::apiResource('notas-entrada', NotaFiscalController::class);
+        });
     });
 });
 
-Route::middleware(['auth:sanctum', 'perfil', 'superadmin'])->apiResource('empresas', TenantController::class);
+Route::middleware(['auth:sanctum', 'perfil', 'superadmin'])->prefix('admin')->group(function () {
+    Route::apiResource('clientes-saas', ClienteSaasController::class)->parameters(['clientes-saas' => 'clienteSaas'])->middleware('superadmin');
+    Route::apiResource('empresas', RootAdminController::class);
+    Route::get('empresas/{empresa}/estabelecimentos', [RootAdminController::class, 'estabelecimentos'])->name('admin.empresas.estabelecimentos.index');
+    Route::post('empresas/{empresa}/estabelecimentos', [RootAdminController::class, 'storeEstabelecimento'])->name('admin.empresas.estabelecimentos.store');
+    Route::match(['put', 'patch'], 'empresas/{empresa}/estabelecimentos/{estabelecimento}', [RootAdminController::class, 'updateEstabelecimento'])->name('admin.empresas.estabelecimentos.update');
+    Route::delete('empresas/{empresa}/estabelecimentos/{estabelecimento}', [RootAdminController::class, 'destroyEstabelecimento'])->name('admin.empresas.estabelecimentos.destroy');
+    Route::get('visao-global', [RootAdminController::class, 'globalView'])->name('admin.global-view');
+    Route::get('configuracoes', [RootAdminController::class, 'configurations'])->name('admin.configurations.index');
+    Route::put('configuracoes/{chave}', [RootAdminController::class, 'updateConfiguration'])->name('admin.configurations.update');
+    Route::get('auditoria', [RootAdminController::class, 'audit'])->name('admin.audit.index');
+    Route::get('usuarios', [RootAdminController::class, 'users'])->name('admin.usuarios.index');
+    Route::get('usuarios/{usuario}/estabelecimentos', [RootAdminController::class, 'userEstablishments'])->name('admin.usuarios.estabelecimentos.index');
+    Route::post('usuarios/{usuario}/estabelecimentos', [RootAdminController::class, 'attachUserEstablishment'])->name('admin.usuarios.estabelecimentos.store');
+    Route::delete('usuarios/{usuario}/estabelecimentos/{estabelecimento}', [RootAdminController::class, 'detachUserEstablishment'])->name('admin.usuarios.estabelecimentos.destroy');
+    Route::post('migracoes', [RootAdminController::class, 'migrateData'])->name('admin.migrations.store');
+});

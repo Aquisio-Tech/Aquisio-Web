@@ -84,6 +84,7 @@
 
 /* 2. Empresa: Fundo azul suave idêntico ao HTML (bg-blue-50/70), borda delicada e cantos sóbrios (4px) */
 .top-header__empresa {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -97,6 +98,16 @@
   transform: none !important;
   box-shadow: none !important;
 }
+
+.top-header__empresa-summary { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; }
+.top-header__empresa-summary::-webkit-details-marker { display: none; }
+.top-header__empresa summary { list-style: none; }
+.top-header__empresa summary::-webkit-details-marker { display: none; }
+.top-header__context-chevron { color: var(--color-primary); font-size: 15px; margin-left: 4px; }
+.top-header__context-menu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; display: grid; gap: 6px; width: 260px; padding: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-control); box-shadow: var(--shadow-modal); }
+.top-header__context-menu label { color: var(--color-text-muted); font-size: 11px; font-weight: 700; }
+.top-header__context-menu select { height: 34px; min-width: 0; padding: 0 8px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); }
+.top-header__context-menu select:focus-visible { outline: 2px solid rgba(30,64,175,.3); outline-offset: 2px; }
 
 .top-header__empresa:hover {
   background: rgba(239, 246, 255, 0.95);

@@ -4,6 +4,7 @@ import type { UserRole } from '../types/permissions'
 import type { SessionUser } from '../types/session'
 
 const VALID_ROLES: UserRole[] = [
+  'superadmin',
   'administrador',
   'cadastrador',
   'comprador',

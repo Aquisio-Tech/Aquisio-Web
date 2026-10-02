@@ -10,6 +10,7 @@ import { mapUsuarioToView, mapDepartamentoToView, mapUsuarioFormToPayload, type 
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
+import { usePermissions } from '../../../hooks/usePermissions'
 
 const PERFIL_OPTIONS = [
   { value: 'administrador', label: 'Administrador' },
@@ -26,6 +27,10 @@ const STATUS_OPTIONS = [
 ]
 
 function Usuarios() {
+  const { role } = usePermissions()
+  const perfilOptions = role === 'superadmin'
+    ? [{ value: 'superadmin', label: 'Superadmin' }, ...PERFIL_OPTIONS]
+    : PERFIL_OPTIONS
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<UsuarioView[]>([])
   const [deps, setDeps] = useState<DepartamentoView[]>([])
@@ -184,6 +189,7 @@ function Usuarios() {
         isOpen={cadastroOpen}
         onClose={() => setCadastroOpen(false)}
         onOpenLookup={handleOpenLookup}
+        perfilOptions={perfilOptions}
         onSave={async (data) => {
           await UsuariosService.create(mapUsuarioFormToPayload(data))
           loadData() // Refresh list
@@ -197,6 +203,7 @@ function Usuarios() {
         usuario={selectedUsuario}
         departamentoNomeStr={deps.find(d => d.id === selectedUsuario?.departamentoId)?.nome || ''}
         onOpenLookup={handleOpenLookup}
+        perfilOptions={perfilOptions}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
           await UsuariosService.update(id, mapUsuarioFormToPayload(data))

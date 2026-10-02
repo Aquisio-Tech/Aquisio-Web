@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Empresa extends Model
@@ -12,7 +14,9 @@ class Empresa extends Model
 
     protected $table = 'empresa';
 
-    protected $fillable = ['razao_social', 'nome_fantasia', 'cnpj', 'status'];
+    protected $fillable = ['cliente_saas_id', 'razao_social', 'nome_fantasia', 'cnpj', 'status'];
+
+    protected $hidden = ['cnpj'];
 
     public const CREATED_AT = 'criado_em';
 
@@ -25,17 +29,22 @@ class Empresa extends Model
         return ['status' => 'boolean'];
     }
 
-    public function estabelecimentos()
+    public function estabelecimentos(): HasMany
     {
         return $this->hasMany(Estabelecimento::class);
     }
 
-    public function usuarios()
+    public function clienteSaas(): BelongsTo
+    {
+        return $this->belongsTo(ClienteSaas::class, 'cliente_saas_id');
+    }
+
+    public function usuarios(): HasMany
     {
         return $this->hasMany(Usuario::class);
     }
 
-    public function departamentos()
+    public function departamentos(): HasMany
     {
         return $this->hasMany(Departamento::class);
     }

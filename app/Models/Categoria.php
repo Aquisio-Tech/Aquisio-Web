@@ -14,6 +14,7 @@ class Categoria extends Model
     protected $fillable = [
         'empresa_id',
         'nome',
+        'reservada',  // true = categoria reservada (ex: Transportadora)
         'status',
     ];
 
@@ -28,6 +29,7 @@ class Categoria extends Model
     protected function casts(): array
     {
         return [
+            'reservada' => 'boolean',
             'status' => 'boolean',
         ];
     }
@@ -35,5 +37,13 @@ class Categoria extends Model
     public function produtos()
     {
         return $this->hasMany(Produto::class);
+    }
+
+    /**
+     * Fornecedores que possuem esta categoria (RF05/RF08).
+     */
+    public function fornecedores()
+    {
+        return $this->belongsToMany(Fornecedor::class, 'fornecedor_categoria', 'categoria_id', 'fornecedor_id');
     }
 }

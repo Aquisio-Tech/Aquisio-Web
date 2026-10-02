@@ -22,6 +22,8 @@ enum PerfilUsuario: string
         return match ($this) {
             self::Superadmin => [
                 'dashboard.view',
+                'admin.global-view', 'admin.configuration', 'admin.audit', 'admin.data-migration',
+                'empresas.view', 'empresas.manage',
                 'usuarios.view', 'usuarios.manage',
                 'departamentos.view', 'departamentos.manage',
                 'fornecedores.view', 'fornecedores.manage',

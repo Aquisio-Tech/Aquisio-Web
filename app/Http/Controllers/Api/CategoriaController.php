@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Categoria;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 
 class CategoriaController extends BaseApiController
 {
@@ -25,7 +26,7 @@ class CategoriaController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'nome' => ['required', 'string', 'max:100', 'unique:categoria,nome'],
+            'nome' => ['required', 'string', 'max:100', Rule::unique('categoria', 'nome')->whereNull('deletado_em')],
             'status' => ['sometimes', 'boolean'],
         ];
     }
@@ -33,7 +34,7 @@ class CategoriaController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'nome' => ['sometimes', 'string', 'max:100', 'unique:categoria,nome,'.$id],
+            'nome' => ['sometimes', 'string', 'max:100', Rule::unique('categoria', 'nome')->ignore($id)->whereNull('deletado_em')],
             'status' => ['sometimes', 'boolean'],
         ];
     }

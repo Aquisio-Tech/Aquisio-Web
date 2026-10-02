@@ -65,7 +65,8 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null)
-    const message = errorData?.message || `API error: ${response.status}`
+    const validationMessages = errorData?.errors ? Object.values(errorData.errors).flat().join(' ') : ''
+    const message = validationMessages || errorData?.message || `API error: ${response.status}`
     throw new Error(message)
   }
 

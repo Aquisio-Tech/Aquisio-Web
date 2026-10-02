@@ -2,6 +2,15 @@ import type { Permission, UserRole } from '../types/permissions'
 import { isGerenteDeCompras, type SessionUser } from '../types/session'
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+  superadmin: [
+    'superadmin.view', 'dashboard.view', 'usuarios.view', 'usuarios.manage',
+    'departamentos.view', 'departamentos.manage', 'fornecedores.view', 'fornecedores.manage',
+    'produtos.view', 'produtos.manage', 'categorias.view', 'categorias.manage',
+    'condicoes.view', 'condicoes.manage', 'unidades.view', 'unidades.manage',
+    'solicitacoes.view', 'solicitacoes.create', 'solicitacoes.authorize', 'cotacoes.view',
+    'cotacoes.manage', 'ordens.view', 'ordens.manage', 'ordens.authorize', 'notas.view',
+    'notas.manage', 'notas.import',
+  ],
   administrador: [
     'dashboard.view',
     'usuarios.view', 'usuarios.manage',

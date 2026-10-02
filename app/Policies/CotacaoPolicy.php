@@ -9,17 +9,17 @@ class CotacaoPolicy
 {
     public function viewAny(Usuario $user): bool
     {
-        return $user->status && in_array($user->perfil, ['administrador', 'comprador', 'gerente', 'contabilidade'], true);
+        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'comprador', 'gerente', 'contabilidade'], true);
     }
 
     public function view(Usuario $user, Cotacao $cotacao): bool
     {
-        return $user->status && in_array($user->perfil, ['administrador', 'comprador', 'gerente', 'contabilidade'], true);
+        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'comprador', 'gerente', 'contabilidade'], true);
     }
 
     public function create(Usuario $user): bool
     {
-        return $user->status && in_array($user->perfil, ['administrador', 'comprador', 'gerente'], true);
+        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'comprador', 'gerente'], true);
     }
 
     public function update(Usuario $user, Cotacao $cotacao): bool
@@ -28,7 +28,7 @@ class CotacaoPolicy
             return false;
         }
 
-        if (in_array($user->perfil, ['administrador', 'gerente'], true)) {
+        if (in_array($user->perfil, ['superadmin', 'administrador', 'gerente'], true)) {
             return true;
         }
 
@@ -41,6 +41,6 @@ class CotacaoPolicy
 
     public function delete(Usuario $user, Cotacao $cotacao): bool
     {
-        return $user->status && in_array($user->perfil, ['administrador', 'gerente'], true);
+        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'gerente'], true);
     }
 }

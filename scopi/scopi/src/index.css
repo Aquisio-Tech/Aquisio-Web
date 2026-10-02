@@ -17,7 +17,7 @@ body,
 
 body {
 	overflow: hidden;
-	caret-color: transparent;
+	 caret-color: #0f172a;
 	user-select: none;
 }
 

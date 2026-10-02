@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\SolicitacaoProduto;
+use App\Models\SolicitacaoProdutoItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class SolicitacaoProdutoController extends BaseApiController
 {
@@ -43,7 +45,7 @@ class SolicitacaoProdutoController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'numero' => ['sometimes', 'nullable', 'integer', 'unique:solicitacao_produto,numero'],
+            'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('solicitacao_produto', 'numero')->whereNull('deletado_em')],
             'departamento_solicitante_id' => ['required', 'integer', 'exists:departamento,id'],
             'usuario_solicitante_id' => ['required', 'integer', 'exists:usuario,id'],
             'gerente_responsavel_id' => ['nullable', 'integer', 'exists:usuario,id'],
@@ -106,8 +108,8 @@ class SolicitacaoProdutoController extends BaseApiController
 
     protected function replaceItens(Model $record, array $itens): void
     {
-        $this->syncChildren(
-            'solicitacao_produto_item',
+        $this->syncChildrenWithModel(
+            SolicitacaoProdutoItem::class,
             'solicitacao_produto_id',
             (int) $record->id,
             collect($itens)

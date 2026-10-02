@@ -92,6 +92,15 @@ class Usuario extends Authenticatable
         return in_array($this->perfil, $perfisLista, true);
     }
 
+    /**
+     * Identifica a conta root canônica sem substituir autenticação ou o status da conta.
+     */
+    public function isRoot(): bool
+    {
+        return $this->perfil === PerfilUsuario::Superadmin->value
+            && mb_strtolower(trim((string) $this->email)) === 'root@scopi.com';
+    }
+
     public function getAuthPasswordName(): string
     {
         return 'senha';

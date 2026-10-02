@@ -1,0 +1,121 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { tenantService, type Empresa, type AdminOverview, type Estabelecimento } from '../../services/tenantService'
+import { apiRequest } from '../../services/api'
+import PageHeader from '../../components/PageHeader'
+import StatusPill from '../../components/StatusPill'
+import './style.css'
+
+type UserRecord = { id: number; nome: string; email: string; perfil: string; status?: boolean; empresa_id?: number; estabelecimentos?: Estabelecimento[] }
+type ConfigRecord = { id: number; chave: string; valor: Record<string, unknown>; descricao?: string }
+type Tab = 'overview' | 'empresas' | 'usuarios' | 'configuracoes' | 'transferencias'
+type PaginatedResponse<T> = { data: T[] } | { data: { data: T[] } }
+
+const tabs: Array<{ id: Tab; label: string }> = [
+  { id: 'overview', label: 'Visão geral' },
+  { id: 'empresas', label: 'Empresas e filiais' },
+  { id: 'usuarios', label: 'Usuários e contextos' },
+  { id: 'configuracoes', label: 'Configurações globais' },
+  { id: 'transferencias', label: 'Migração e transferência' },
+]
+
+function Superadmin() {
+  const [tab, setTab] = useState<Tab>('overview')
+  const [empresas, setEmpresas] = useState<Empresa[]>([])
+  const [usuarios, setUsuarios] = useState<UserRecord[]>([])
+  const [overview, setOverview] = useState<AdminOverview | null>(null)
+  const [configuracoes, setConfiguracoes] = useState<ConfigRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [form, setForm] = useState({ razao_social: '', nome_fantasia: '', cnpj: '' })
+  const [sourceId, setSourceId] = useState('')
+  const [destinationId, setDestinationId] = useState('')
+  const [acknowledged, setAcknowledged] = useState(false)
+
+  async function load() {
+    setLoading(true)
+    setError(null)
+    try {
+      const [companyData, userResponse, overviewData, configResponse] = await Promise.all([
+        tenantService.listAdmin(),
+        apiRequest<PaginatedResponse<UserRecord>>('/admin/usuarios'),
+        tenantService.overview(),
+        apiRequest<{ data: ConfigRecord[] }>('/admin/configuracoes'),
+      ])
+      setEmpresas(companyData)
+       setUsuarios(Array.isArray(userResponse.data) ? userResponse.data : userResponse.data.data)
+      setOverview(overviewData)
+      setConfiguracoes(configResponse.data)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar a governança global.')
+    } finally { setLoading(false) }
+  }
+
+  useEffect(() => { void load() }, [])
+
+  const establishmentFallback = useMemo(() => empresas.reduce((total, empresa) => total + empresa.estabelecimentos.length, 0), [empresas])
+  const establishments = overview?.estabelecimentos ?? establishmentFallback
+  const activeUsers = usuarios.filter((user) => user.status !== false).length
+
+  async function createCompany(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setNotice(null)
+    try {
+      await tenantService.createEmpresa(form)
+      setForm({ razao_social: '', nome_fantasia: '', cnpj: '' })
+      setNotice('Empresa criada. A matriz deve ser cadastrada antes de liberar o contexto operacional.')
+      await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível criar a empresa.') }
+  }
+
+  return (
+    <main className="page-container superadmin-page">
+      <PageHeader tag="ACESSO RESTRITO · SUPERADMIN" title="Console de governança global" description="Administre empresas, contextos e acessos sem misturar dados entre tenants." />
+      <div className="superadmin-warning" role="note"><strong>Modo global.</strong> Todas as ações destrutivas exigem confirmação e ficam condicionadas às permissões do backend.</div>
+      <nav className="superadmin-tabs" aria-label="Módulos de governança">
+        {tabs.map((item) => <button key={item.id} type="button" className={tab === item.id ? 'is-active' : ''} onClick={() => setTab(item.id)} aria-current={tab === item.id ? 'page' : undefined}>{item.label}</button>)}
+      </nav>
+      {error && <div className="superadmin-alert" role="alert">{error}<button type="button" onClick={() => void load()}>Tentar novamente</button></div>}
+      {notice && <div className="superadmin-success" role="status">{notice}</div>}
+      {loading ? <div className="superadmin-loading" role="status" aria-live="polite">Carregando dados globais…</div> : (
+        <>
+          {tab === 'overview' && <Overview empresas={empresas} users={activeUsers} establishments={establishments} onNavigate={setTab} />}
+          {tab === 'empresas' && <Companies empresas={empresas} form={form} setForm={setForm} onSubmit={createCompany} onAccess={(id) => void tenantService.select(id)} onReload={load} />}
+          {tab === 'usuarios' && <Users usuarios={usuarios} empresas={empresas} />}
+          {tab === 'configuracoes' && <Configurations configuracoes={configuracoes} onSaved={load} />}
+          {tab === 'transferencias' && <Transfer empresas={empresas} sourceId={sourceId} destinationId={destinationId} setSourceId={setSourceId} setDestinationId={setDestinationId} acknowledged={acknowledged} setAcknowledged={setAcknowledged} />}
+        </>
+      )}
+    </main>
+  )
+}
+
+function Overview({ empresas, users, establishments, onNavigate }: { empresas: Empresa[]; users: number; establishments: number; onNavigate: (tab: Tab) => void }) {
+  return <>
+    <section className="superadmin-kpis" aria-label="Indicadores globais">
+      <article><span>Empresas ativas</span><strong>{empresas.length}</strong><small>Contextos corporativos</small></article>
+      <article><span>Estabelecimentos</span><strong>{establishments}</strong><small>Matrizes e filiais</small></article>
+      <article><span>Usuários ativos</span><strong>{users}</strong><small>Identidades no ambiente</small></article>
+      <article><span>Proteção</span><strong>RBAC</strong><small>Backend como autoridade</small></article>
+    </section>
+    <section className="superadmin-grid">
+      <article className="superadmin-panel"><div className="panel-heading"><div><span className="eyebrow">CONTROLE</span><h2>Ações de governança</h2></div></div><div className="quick-actions"><button type="button" onClick={() => onNavigate('empresas')}>Cadastrar empresa</button><button type="button" onClick={() => onNavigate('usuarios')}>Revisar acessos</button><button type="button" onClick={() => onNavigate('transferencias')}>Planejar transferência</button></div></article>
+      <article className="superadmin-panel"><div className="panel-heading"><div><span className="eyebrow">INTEGRIDADE</span><h2>Postura operacional</h2></div><StatusPill type="success" label="Protegido" /></div><ul className="audit-list"><li><span>Rotas globais</span><strong>Sanctum + superadmin</strong></li><li><span>Troca de contexto</span><strong>Explícita</strong></li><li><span>Migração</span><strong>Revisão obrigatória</strong></li></ul></article>
+    </section>
+  </>
+}
+
+function Companies({ empresas, form, setForm, onSubmit, onAccess, onReload }: { empresas: Empresa[]; form: { razao_social: string; nome_fantasia: string; cnpj: string }; setForm: (value: { razao_social: string; nome_fantasia: string; cnpj: string }) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onAccess: (id: number) => void; onReload: () => Promise<void> }) {
+  const [selected, setSelected] = useState<Empresa | null>(null)
+  const [branch, setBranch] = useState({ codigo: '', nome: '', cnpj: '', matriz: false, status: true })
+  async function addBranch(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!selected) return; await tenantService.createAdminEstabelecimento(selected.id, branch); setBranch({ codigo: '', nome: '', cnpj: '', matriz: false, status: true }); await onReload() }
+  return <section className="superadmin-grid companies-layout"><article className="superadmin-panel"><div className="panel-heading"><div><span className="eyebrow">NOVO TENANT</span><h2>Empresa matriz</h2></div></div><form className="admin-form" onSubmit={onSubmit}><label htmlFor="razao-social">Razão social<input id="razao-social" required value={form.razao_social} onChange={(event) => setForm({ ...form, razao_social: event.target.value })} /></label><label htmlFor="nome-fantasia">Nome fantasia<input id="nome-fantasia" value={form.nome_fantasia} onChange={(event) => setForm({ ...form, nome_fantasia: event.target.value })} /></label><label htmlFor="cnpj">CNPJ<input id="cnpj" required inputMode="numeric" minLength={14} maxLength={14} value={form.cnpj} onChange={(event) => setForm({ ...form, cnpj: event.target.value.replace(/\D/g, '') })} /></label><button className="btn-primary" type="submit">Criar empresa</button></form>{selected && <form className="admin-form branch-form" onSubmit={addBranch}><h3>Nova filial em {selected.nome_fantasia || selected.razao_social}</h3><label htmlFor="branch-code">Código<input id="branch-code" required value={branch.codigo} onChange={(event) => setBranch({ ...branch, codigo: event.target.value })} /></label><label htmlFor="branch-name">Nome<input id="branch-name" required value={branch.nome} onChange={(event) => setBranch({ ...branch, nome: event.target.value })} /></label><label htmlFor="branch-cnpj">CNPJ<input id="branch-cnpj" required inputMode="numeric" maxLength={14} value={branch.cnpj} onChange={(event) => setBranch({ ...branch, cnpj: event.target.value.replace(/\D/g, '') })} /></label><button className="btn-secondary" type="submit">Cadastrar filial</button></form>}</article><article className="superadmin-panel table-panel"><div className="panel-heading"><div><span className="eyebrow">LISTAGEM GLOBAL</span><h2>Empresas e filiais</h2></div><span className="table-count">{empresas.length} registros</span></div><div className="table-scroll"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th>Filiais</th><th>Status</th><th>Ações</th></tr></thead><tbody>{empresas.map((empresa) => <tr key={empresa.id}><td><strong>{empresa.nome_fantasia || empresa.razao_social}</strong><small>{empresa.razao_social}</small></td><td className="tabular-nums">{empresa.cnpj}</td><td>{empresa.estabelecimentos.length}</td><td><StatusPill type="success" label="Ativa" /></td><td><button className="table-action" type="button" onClick={() => setSelected(empresa)}>Adicionar filial</button><button className="table-action" type="button" onClick={() => onAccess(empresa.id)}>Acessar contexto</button></td></tr>)}</tbody></table></div></article></section>
+}
+
+function Configurations({ configuracoes, onSaved }: { configuracoes: ConfigRecord[]; onSaved: () => Promise<void> }) { const [draft, setDraft] = useState<Record<string, string>>({}); async function save(config: ConfigRecord) { await apiRequest(`/admin/configuracoes/${encodeURIComponent(config.chave)}`, { method: 'PUT', body: JSON.stringify({ valor: { value: draft[config.chave] ?? JSON.stringify(config.valor) }, descricao: config.descricao }) }); await onSaved() } return <section className="superadmin-panel"><div className="panel-heading"><div><span className="eyebrow">POLÍTICAS DO AMBIENTE</span><h2>Configurações globais</h2><p>Alterações são salvas pelo endpoint protegido e registradas no histórico.</p></div></div><div className="config-list">{configuracoes.length === 0 ? <p>Nenhuma configuração cadastrada.</p> : configuracoes.map((config) => <div className="config-row" key={config.chave}><label htmlFor={`config-${config.id}`}>{config.chave}<small>{config.descricao}</small></label><input id={`config-${config.id}`} value={draft[config.chave] ?? JSON.stringify(config.valor)} onChange={(event) => setDraft({ ...draft, [config.chave]: event.target.value })} /><button className="btn-secondary" type="button" onClick={() => void save(config)}>Salvar</button></div>)}</div></section> }
+
+function Users({ usuarios, empresas }: { usuarios: UserRecord[]; empresas: Empresa[] }) { return <section className="superadmin-panel table-panel"><div className="panel-heading"><div><span className="eyebrow">IDENTIDADES</span><h2>Usuários e contextos</h2><p>Lista global para revisão. A associação a uma empresa deve ser confirmada no contexto autorizado.</p></div><span className="table-count">{usuarios.length} usuários</span></div><div className="table-scroll"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Empresa</th><th>Status</th><th>Privilégio</th></tr></thead><tbody>{usuarios.map((user) => <tr key={user.id}><td><strong>{user.nome}</strong><small>{user.email}</small></td><td>{user.perfil}</td><td>{empresas.find((empresa) => empresa.id === user.empresa_id)?.nome_fantasia || 'Contexto não informado'}</td><td><StatusPill type={user.status === false ? 'error' : 'success'} label={user.status === false ? 'Inativo' : 'Ativo'} /></td><td>{user.perfil === 'superadmin' ? <StatusPill type="warning" label="Global" /> : <StatusPill type="neutral" label="Tenant" />}</td></tr>)}</tbody></table></div></section> }
+
+function Transfer({ empresas, sourceId, destinationId, setSourceId, setDestinationId, acknowledged, setAcknowledged }: { empresas: Empresa[]; sourceId: string; destinationId: string; setSourceId: (value: string) => void; setDestinationId: (value: string) => void; acknowledged: boolean; setAcknowledged: (value: boolean) => void }) { const valid = sourceId !== '' && destinationId !== '' && sourceId !== destinationId && acknowledged; return <section className="superadmin-grid"><article className="superadmin-panel"><div className="panel-heading"><div><span className="eyebrow">OPERAÇÃO SENSÍVEL</span><h2>Transferir dados entre contextos</h2><p>Fluxo preparado para revisão. Nenhuma transferência é executada sem endpoint de backend com auditoria, idempotência e autorização.</p></div></div><div className="transfer-steps"><span className="done">1 · Origem e destino</span><span>2 · Prévia e validação</span><span>3 · Confirmação forte</span><span>4 · Log de auditoria</span></div><div className="admin-form"><label>Contexto de origem<select value={sourceId} onChange={(event) => setSourceId(event.target.value)}><option value="">Selecione</option>{empresas.map((empresa) => <option key={empresa.id} value={empresa.id}>{empresa.nome_fantasia || empresa.razao_social}</option>)}</select></label><label>Contexto de destino<select value={destinationId} onChange={(event) => setDestinationId(event.target.value)}><option value="">Selecione</option>{empresas.map((empresa) => <option key={empresa.id} value={empresa.id}>{empresa.nome_fantasia || empresa.razao_social}</option>)}</select></label><label className="check-row"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /> Confirmo que a operação exige validação de escopo e registro auditável.</label><button className="btn-primary" type="button" disabled={!valid} title="Disponível quando o endpoint seguro de transferência estiver habilitado">Solicitar prévia segura</button></div></article><aside className="superadmin-panel safety-panel"><span className="eyebrow">GUARDRAILS</span><h2>Não destrua dados por engano</h2><ul><li>Sem exclusão física durante a prévia</li><li>Bloqueio de origem e destino iguais</li><li>Confirmação explícita antes da execução</li><li>Registro do solicitante, escopo e resultado</li></ul></aside></section> }
+
+export default Superadmin

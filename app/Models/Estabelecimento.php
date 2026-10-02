@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Traits\HasEndereco;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Estabelecimento extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasEndereco, HasFactory, SoftDeletes;
 
     protected $table = 'estabelecimento';
 
@@ -34,5 +35,13 @@ class Estabelecimento extends Model
     {
         return $this->belongsToMany(Usuario::class, 'usuario_estabelecimento', 'estabelecimento_id', 'usuario_id')
             ->withPivot(['departamento_id', 'perfil', 'principal', 'status']);
+    }
+
+    /**
+     * Endereço polimórfico (RF06) — reutiliza o mesmo bloco do fornecedor.
+     */
+    public function departamentos()
+    {
+        return $this->hasMany(Departamento::class, 'empresa_id', 'empresa_id');
     }
 }

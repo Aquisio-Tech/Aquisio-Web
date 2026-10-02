@@ -7,6 +7,7 @@ use App\Models\NumeracaoDocumento;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -43,6 +44,49 @@ abstract class BaseApiController extends Controller
     protected function indexQuery(): Builder
     {
         return $this->newQuery();
+    }
+
+    protected function applyIndexFilters(Builder $query): Builder
+    {
+        $table = $query->getModel()->getTable();
+        $search = trim((string) request()->query('search', request()->query('q', '')));
+
+        if ($search !== '') {
+            $columns = match ($table) {
+                'usuario' => ['nome', 'email', 'matricula'],
+                'fornecedor' => ['razao_social', 'nome_fantasia', 'cnpj', 'codigo'],
+                'produto' => ['codigo', 'nome', 'ncm'],
+                'categoria' => ['nome'],
+                'departamento' => ['codigo', 'nome'],
+                'nota_fiscal' => ['chave_acesso', 'numero', 'serie'],
+                'solicitacao_produto', 'cotacao', 'ordem_compra' => ['numero', 'status'],
+                'condicao_pagamento' => ['codigo', 'nome'],
+                'unidade_medida' => ['sigla', 'descricao'],
+                'modalidade_frete' => ['codigo', 'descricao'],
+                'transportadora' => ['codigo', 'razao_social', 'nome_fantasia', 'cnpj'],
+                default => [],
+            };
+
+            if ($columns !== []) {
+                $query->where(function (Builder $searchQuery) use ($columns, $search, $table): void {
+                    foreach ($columns as $column) {
+                        $searchQuery->orWhere($table.'.'.$column, 'like', '%'.$search.'%');
+                    }
+                });
+            }
+        }
+
+        if (($status = request()->query('status')) !== null && $status !== '') {
+            $query->where($table.'.status', filter_var($status, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $status);
+        }
+
+        foreach (['from' => '>=', 'to' => '<='] as $suffix => $operator) {
+            if ($date = request()->query('date_'.$suffix)) {
+                $query->whereDate($table.'.criado_em', $operator, $date);
+            }
+        }
+
+        return $query;
     }
 
     protected function newQuery(): Builder
@@ -113,9 +157,10 @@ abstract class BaseApiController extends Controller
         $this->authorizeAction('viewAny');
 
         $perPageRaw = $request->query('per_page');
+        $query = $this->applyIndexFilters($this->indexQuery());
 
         if ($perPageRaw === '0' || $perPageRaw === 'all' || $perPageRaw === 'false') {
-            $items = $this->indexQuery()
+            $items = $query
                 ->orderBy($this->orderColumn())
                 ->get()
                 ->map(fn ($item) => $this->serialize($item))
@@ -127,7 +172,7 @@ abstract class BaseApiController extends Controller
         $perPage = (int) ($perPageRaw ?? 15);
         $perPage = min(500, max(1, $perPage));
 
-        $paginator = $this->indexQuery()->orderBy($this->orderColumn())->paginate($perPage);
+        $paginator = $query->orderBy($this->orderColumn())->paginate($perPage);
 
         return response()->json([
             'data' => collect($paginator->items())
@@ -369,16 +414,23 @@ abstract class BaseApiController extends Controller
         return $data;
     }
 
-    protected function syncChildren(string $table, string $foreignKey, int $parentId, array $rows, ?string $matchKey = null): void
+    protected function syncChildrenWithModel(string $modelClass, string $foreignKey, int $parentId, array $rows, ?string $matchKey = null): void
     {
+        $model = new $modelClass;
+        $query = $modelClass::query();
+
+        if (in_array(SoftDeletes::class, class_uses_recursive($model), true)) {
+            $query->withTrashed();
+        }
+
         if ($matchKey === null) {
-            DB::table($table)
-                ->where($foreignKey, $parentId)
-                ->whereNull('deletado_em')
-                ->update(['deletado_em' => now(), 'modificado_em' => now()]);
+            $query->where($foreignKey, $parentId)->get()->each->delete();
 
             foreach ($rows as $row) {
-                DB::table($table)->insert($this->childData($foreignKey, $parentId, $row));
+                $child = new $modelClass;
+                $child->fill($row);
+                $child->setAttribute($foreignKey, $parentId);
+                $child->save();
             }
 
             return;
@@ -386,48 +438,32 @@ abstract class BaseApiController extends Controller
 
         $incoming = collect($rows)->keyBy($matchKey);
 
-        $existentes = DB::table($table)
+        $existentes = $query
             ->where($foreignKey, $parentId)
             ->whereIn($matchKey, $incoming->keys()->all())
             ->get()
-            ->keyBy(fn ($row) => $row->{$matchKey});
+            ->keyBy($matchKey);
 
         foreach ($incoming as $key => $row) {
-            $data = $this->childData($foreignKey, $parentId, $row);
-
             if (isset($existentes[$key])) {
-                unset($data['criado_em']);
-                $data['modificado_em'] = now();
-
-                if ($existentes[$key]->deletado_em !== null) {
-                    $data['deletado_em'] = null;
-                }
-
-                DB::table($table)->where('id', $existentes[$key]->id)->update($data);
+                $child = $existentes[$key];
+                $child->fill($row);
+                $child->setAttribute($foreignKey, $parentId);
+                $child->restore();
+                $child->save();
             } else {
-                DB::table($table)->insert($data);
+                $child = new $modelClass;
+                $child->fill($row);
+                $child->setAttribute($foreignKey, $parentId);
+                $child->save();
             }
         }
 
-        $removidos = DB::table($table)
+        $removidos = $modelClass::query()
             ->where($foreignKey, $parentId)
-            ->whereNull('deletado_em')
             ->whereNotIn($matchKey, $incoming->keys()->all())
-            ->pluck('id');
+            ->get();
 
-        if ($removidos->isNotEmpty()) {
-            DB::table($table)
-                ->whereIn('id', $removidos)
-                ->update(['deletado_em' => now(), 'modificado_em' => now()]);
-        }
-    }
-
-    protected function childData(string $foreignKey, int $parentId, array $row): array
-    {
-        return array_merge($row, [
-            $foreignKey => $parentId,
-            'criado_em' => now(),
-            'modificado_em' => now(),
-        ]);
+        $removidos->each->delete();
     }
 }

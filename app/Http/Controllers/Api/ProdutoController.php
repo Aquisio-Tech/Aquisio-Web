@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Produto;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 
 class ProdutoController extends BaseApiController
 {
@@ -25,7 +26,7 @@ class ProdutoController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'codigo' => ['required', 'string', 'max:50', 'unique:produto,codigo'],
+            'codigo' => ['required', 'string', 'max:50', Rule::unique('produto', 'codigo')->whereNull('deletado_em')],
             'nome' => ['required', 'string', 'max:150'],
             'descricao' => ['nullable', 'string'],
             'categoria_id' => ['required', 'integer', 'exists:categoria,id'],
@@ -37,7 +38,7 @@ class ProdutoController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'codigo' => ['sometimes', 'string', 'max:50', 'unique:produto,codigo,'.$id],
+            'codigo' => ['sometimes', 'string', 'max:50', Rule::unique('produto', 'codigo')->ignore($id)->whereNull('deletado_em')],
             'nome' => ['sometimes', 'string', 'max:150'],
             'descricao' => ['sometimes', 'nullable', 'string'],
             'categoria_id' => ['sometimes', 'integer', 'exists:categoria,id'],

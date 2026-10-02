@@ -30,6 +30,8 @@ return new class extends Migration
             $table->text('observacao')->nullable();
             $table->string('status', 30)->default('nao_lancada');
             $table->mediumText('xml_conteudo');
+            // Reservado como NULL; a migration de backfill promove para BINARY(32) NOT NULL.
+            $table->binary('xml_hash_sha256')->nullable();
             $table->unsignedBigInteger('xml_tamanho_bytes');
             $table->string('protocolo_autorizacao', 50)->nullable();
             $table->dateTime('criado_em')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -63,8 +65,6 @@ return new class extends Migration
         // BINARY(32) exato (igual ao DDL original): ->binary() do Laravel gera VARBINARY no MySQL.
         // Criado como NULL aqui por seguranca (ALTER NOT NULL trava com dados);
         // a migration 2026_10_01_010518 faz backfill e promove para NOT NULL.
-        DB::statement('ALTER TABLE `nota_fiscal` ADD COLUMN `xml_hash_sha256` BINARY(32) NULL AFTER `xml_conteudo`');
-
         DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_chave` CHECK ((regexp_like(`chave_acesso`, '^[0-9]{44}$')))");
         DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_peso` CHECK (((`peso` is null) or (`peso` >= 0)))');
         DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_status` CHECK ((`status` in ('nao_lancada','lancada','cancelada')))");

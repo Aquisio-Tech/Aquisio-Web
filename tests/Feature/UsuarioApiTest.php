@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Departamento;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -90,6 +91,83 @@ class UsuarioApiTest extends TestCase
             'matricula' => 'MAT-9901',
             'nome' => 'Novo Usuário Sistema',
         ]);
+    }
+
+    public function test_administrador_nao_pode_promover_usuario_a_superadmin(): void
+    {
+        $dados = [
+            'departamento_id' => $this->departamento->id,
+            'nome' => 'Tentativa de Escalação',
+            'email' => 'escalacao.'.uniqid().'@scopi.com',
+            'senha' => 'SenhaForte@123',
+            'perfil' => 'superadmin',
+        ];
+
+        $this->postJson(route('usuarios.store'), $dados)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('perfil');
+    }
+
+    public function test_superadmin_pode_promover_usuario(): void
+    {
+        $superadmin = Usuario::forceCreate([
+            'matricula' => 'ROOT-'.uniqid(), 'departamento_id' => $this->departamento->id,
+            'nome' => 'Root de Teste', 'email' => 'root.'.uniqid().'@scopi.com',
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+        ]);
+        $usuario = Usuario::forceCreate([
+            'matricula' => 'USR-'.uniqid(), 'departamento_id' => $this->departamento->id,
+            'nome' => 'Usuário Alvo', 'email' => 'alvo.'.uniqid().'@scopi.com',
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'usuario', 'status' => true,
+        ]);
+        Sanctum::actingAs($superadmin);
+
+        $this->putJson(route('usuarios.update', $usuario->id), ['perfil' => 'superadmin'])
+            ->assertOk()->assertJsonPath('data.perfil', 'superadmin');
+
+        $this->assertSame('superadmin', $usuario->fresh()->perfil);
+    }
+
+    public function test_superadmin_nao_root_nao_pode_alterar_email_para_root(): void
+    {
+        $superadmin = Usuario::forceCreate([
+            'matricula' => 'ROOT-'.uniqid(), 'departamento_id' => $this->departamento->id,
+            'nome' => 'Superadmin de Teste', 'email' => 'superadmin.'.uniqid().'@scopi.com',
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+        ]);
+        $usuario = Usuario::forceCreate([
+            'matricula' => 'USR-'.uniqid(), 'departamento_id' => $this->departamento->id,
+            'nome' => 'Usuário Alvo', 'email' => 'alvo.'.uniqid().'@scopi.com',
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'usuario', 'status' => true,
+        ]);
+        Sanctum::actingAs($superadmin);
+
+        $this->putJson(route('usuarios.update', $usuario->id), ['email' => 'root@scopi.com'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $this->assertNotSame('root@scopi.com', $usuario->fresh()->email);
+    }
+
+    public function test_superadmin_nao_root_nao_pode_alterar_o_email_da_conta_root(): void
+    {
+        $superadmin = Usuario::forceCreate([
+            'matricula' => 'ROOT-'.uniqid(), 'departamento_id' => $this->departamento->id,
+            'nome' => 'Superadmin de Teste', 'email' => 'superadmin.'.uniqid().'@scopi.com',
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+        ]);
+        $root = Usuario::forceCreate([
+            'matricula' => 'ROOT-CANONICO-'.uniqid(), 'departamento_id' => $this->departamento->id,
+            'nome' => 'Root', 'email' => 'root@scopi.com',
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+        ]);
+        Sanctum::actingAs($superadmin);
+
+        $this->putJson(route('usuarios.update', $root->id), ['email' => 'outro.'.uniqid().'@scopi.com'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $this->assertSame('root@scopi.com', $root->fresh()->email);
     }
 
     public function test_pode_atualizar_usuario(): void

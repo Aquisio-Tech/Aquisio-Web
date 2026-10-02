@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Cotacao;
+use App\Models\CotacaoItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class CotacaoController extends BaseApiController
 {
@@ -38,7 +40,7 @@ class CotacaoController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'numero' => ['sometimes', 'nullable', 'integer', 'unique:cotacao,numero'],
+            'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('cotacao', 'numero')->whereNull('deletado_em')],
             'solicitacao_produto_id' => ['required', 'integer', 'exists:solicitacao_produto,id'],
             'comprador_responsavel_id' => ['required', 'integer', 'exists:usuario,id'],
             'data_abertura' => ['sometimes', 'nullable', 'date'],
@@ -177,8 +179,8 @@ class CotacaoController extends BaseApiController
 
     protected function replaceItens(Model $record, array $itens): void
     {
-        $this->syncChildren(
-            'cotacao_item',
+        $this->syncChildrenWithModel(
+            CotacaoItem::class,
             'cotacao_id',
             (int) $record->id,
             collect($itens)

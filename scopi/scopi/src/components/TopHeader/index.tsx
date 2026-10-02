@@ -46,7 +46,7 @@ export type TopHeaderProps = {
 function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
   const [notifOpen, setNotifOpen] = useState(false)
   const location = useLocation()
-  const { empresa, estabelecimento } = useTenant()
+  const { empresas, empresa, estabelecimento, selectContext } = useTenant()
   const isAuthPage = variant === 'auth' || ['/', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
 
   if (isAuthPage) {
@@ -99,17 +99,30 @@ function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps =
           <div className="top-header__divider" aria-hidden="true" />
 
           {/* Grupo da Empresa (Sem caixa no ícone, contorno apenas no grupo completo com cores suaves) */}
-          <div className="top-header__empresa">
-            <img src={Empresa} alt="Empresa" />
-            <div className="top-header__empresa-texto">
+           <details className="top-header__empresa">
+             <summary className="top-header__empresa-summary">
+             <img src={Empresa} alt="Empresa" />
+             <div className="top-header__empresa-texto">
               <span className="top-header__empresa-sub">{empresa?.cnpj || 'CNPJ não informado'}</span>
               <div className="top-header__empresa-linha">
-                <p>{empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'} · {estabelecimento?.nome || 'Filial'}</p>
+                 <p>{empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'} · {estabelecimento?.nome || 'Filial'}</p>
               </div>
-            </div>
-          </div>
+              </div>
+             <span className="top-header__context-chevron" aria-hidden="true">⌄</span>
+             </summary>
+             <div className="top-header__context-menu" aria-label="Selecionar contexto operacional">
+               <label htmlFor="header-tenant-company">Empresa</label>
+               <select id="header-tenant-company" value={empresa?.id ?? ''} onChange={(event) => void selectContext(Number(event.target.value))} disabled={!empresa}>
+                 {empresas.map((item) => <option key={item.id} value={item.id}>{item.nome_fantasia || item.razao_social}</option>)}
+               </select>
+               <label htmlFor="header-tenant-branch">Estabelecimento</label>
+               <select id="header-tenant-branch" value={estabelecimento?.id ?? ''} onChange={(event) => void selectContext(empresa!.id, Number(event.target.value))} disabled={!empresa}>
+                 {empresa?.estabelecimentos.map((item) => <option key={item.id} value={item.id}>{item.codigo} · {item.nome}</option>)}
+               </select>
+             </div>
+            </details>
 
-          {/* Caminho bem espaçado igual à imagem de referência */}
+           {/* Caminho bem espaçado igual à imagem de referência */}
           <div className="top-header__caminho">
             <span className="raiz">AQUISIO</span>
             <span className="separador">›</span>

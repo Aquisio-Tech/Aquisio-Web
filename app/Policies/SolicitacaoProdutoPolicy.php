@@ -18,7 +18,7 @@ class SolicitacaoProdutoPolicy
             return false;
         }
 
-        if (in_array($user->perfil, ['administrador', 'gerente', 'comprador', 'contabilidade', 'cadastrador'], true)) {
+        if (in_array($user->perfil, ['superadmin', 'administrador', 'gerente', 'comprador', 'contabilidade', 'cadastrador'], true)) {
             return true;
         }
 
@@ -37,7 +37,7 @@ class SolicitacaoProdutoPolicy
             return false;
         }
 
-        if (in_array($user->perfil, ['administrador', 'gerente'], true)) {
+        if (in_array($user->perfil, ['superadmin', 'administrador', 'gerente'], true)) {
             return true;
         }
 
@@ -55,7 +55,7 @@ class SolicitacaoProdutoPolicy
             return false;
         }
 
-        if ($user->perfil === 'administrador') {
+        if (in_array($user->perfil, ['superadmin', 'administrador'], true)) {
             return true;
         }
 

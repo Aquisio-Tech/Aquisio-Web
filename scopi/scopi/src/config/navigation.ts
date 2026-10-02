@@ -15,6 +15,13 @@ export type NavSection = {
 
 export const NAVIGATION: NavSection[] = [
   {
+    label: 'Governança global',
+    items: [
+      { label: 'Console do superadmin', path: '/superadmin', permission: 'superadmin.view' },
+      { label: 'Cadastros de Clientes', path: '/superadmin/clientes', permission: 'superadmin.view' },
+    ],
+  },
+  {
     label: 'Home',
     items: [
       { label: 'Página Inicial', path: '/inicio', permission: 'dashboard.view' },
@@ -25,6 +32,7 @@ export const NAVIGATION: NavSection[] = [
     collapsible: true,
     items: [
       { label: 'Usuários', path: '/cadastros/usuarios', permission: 'usuarios.view' },
+      { label: 'Empresas / Estabelecimentos', path: '/cadastros/empresas', permission: 'superadmin.view' },
       { label: 'Departamentos', path: '/cadastros/departamentos', permission: 'departamentos.view' },
       { label: 'Fornecedores', path: '/cadastros/fornecedores', permission: 'fornecedores.view' },
       { label: 'Produtos', path: '/cadastros/produtos', permission: 'produtos.view' },

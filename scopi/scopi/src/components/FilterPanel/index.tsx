@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import IconeCalendario from '../../assets/iconeCalendario.svg'
 import IconeLupa from '../../assets/iconeLupa.svg'
 import './style.css'
+import { useSearchParams } from 'react-router-dom'
 
 export type FilterSelectOption = { label: string; value: string }
 
@@ -26,12 +27,22 @@ export type FilterPanelProps = {
 }
 
 function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {}
+    fields.forEach((field) => { const value = searchParams.get(field.key); if (value) initial[field.key] = value })
+    return initial
+  })
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function handleChange(key: string, value: string) {
     const next = { ...values, [key]: value }
+    if (!value) delete next[key]
     setValues(next)
+    const nextParams = new URLSearchParams(searchParams)
+    if (value) nextParams.set(key, value); else nextParams.delete(key)
+    nextParams.delete('page')
+    setSearchParams(nextParams, { replace: true })
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => onChange(next), 300)
   }
@@ -40,10 +51,20 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
     setValues({})
     if (debounceRef.current) clearTimeout(debounceRef.current)
     onChange({})
+    const nextParams = new URLSearchParams(searchParams)
+    fields.forEach((field) => nextParams.delete(field.key))
+    nextParams.delete('page')
+    setSearchParams(nextParams, { replace: true })
     onClear?.()
   }
 
   useEffect(() => () => { if (debounceRef.current) clearTimeout(debounceRef.current) }, [])
+
+  useEffect(() => {
+    onChange(values)
+    // Query params are the source of truth when a list is opened from a shared URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="filter-panel">

@@ -13,6 +13,7 @@ class Notificacao extends Model
 
     protected $fillable = [
         'usuario_destinatario_id',
+        'estabelecimento_id',
         'assunto',
         'mensagem',
         'categoria',
@@ -41,5 +42,10 @@ class Notificacao extends Model
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'usuario_destinatario_id', 'id');
+    }
+
+    public function estabelecimento()
+    {
+        return $this->belongsTo(Estabelecimento::class);
     }
 }

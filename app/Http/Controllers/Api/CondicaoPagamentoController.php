@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\CondicaoPagamento;
+use Illuminate\Validation\Rule;
 
 class CondicaoPagamentoController extends BaseApiController
 {
@@ -19,7 +20,7 @@ class CondicaoPagamentoController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'codigo' => ['required', 'string', 'max:30', 'unique:condicao_pagamento,codigo'],
+            'codigo' => ['required', 'string', 'max:30', Rule::unique('condicao_pagamento', 'codigo')->whereNull('deletado_em')],
             'descricao' => ['required', 'string', 'max:255'],
             'dias_medio' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'status' => ['sometimes', 'boolean'],
@@ -29,7 +30,7 @@ class CondicaoPagamentoController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'codigo' => ['sometimes', 'string', 'max:30', 'unique:condicao_pagamento,codigo,'.$id],
+            'codigo' => ['sometimes', 'string', 'max:30', Rule::unique('condicao_pagamento', 'codigo')->ignore($id)->whereNull('deletado_em')],
             'descricao' => ['sometimes', 'string', 'max:255'],
             'dias_medio' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'status' => ['sometimes', 'boolean'],

@@ -9,16 +9,17 @@ interface CadastroModalProps {
   onClose: () => void
   onSave: (data: any) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
+  perfilOptions: { value: string; label: string }[]
 }
 
-export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }: CadastroModalProps) {
+export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, perfilOptions }: CadastroModalProps) {
   const [form, setForm] = useState({
     matricula: '',
     nome: '',
     email: '',
     departamentoId: '',
     departamentoNome: '',
-    perfil: 'Usuário',
+    perfil: 'usuario',
     status: 'Ativo',
     senha: '',
   })
@@ -34,7 +35,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         email: '',
         departamentoId: '',
         departamentoNome: '',
-        perfil: 'Usuário',
+        perfil: 'usuario',
         status: 'Ativo',
         senha: '',
       })
@@ -134,14 +135,7 @@ try {
           type="select"
           value={form.perfil}
           onChange={(v) => setForm({ ...form, perfil: v })}
-          options={[
-            { value: 'Administrador', label: 'Administrador' },
-            { value: 'Cadastrador', label: 'Cadastrador' },
-            { value: 'Comprador', label: 'Comprador' },
-            { value: 'Gerente', label: 'Gerente' },
-            { value: 'Contabilidade', label: 'Contabilidade' },
-            { value: 'Usuário', label: 'Usuário' },
-          ]}
+           options={perfilOptions}
         />
         <FormField
           label="Senha Inicial"

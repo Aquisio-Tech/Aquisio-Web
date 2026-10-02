@@ -59,6 +59,8 @@ function LookupModal({
     createInitialFrame(entity, title, headers, rows, searchPlaceholder)
   )
   const inputRef = useRef<HTMLInputElement>(null)
+  const modalRef = useRef<HTMLDivElement>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
 
   // Reset or initialize when modal is opened
   useEffect(() => {
@@ -80,11 +82,22 @@ function LookupModal({
           onClose()
         }
       }
+      if (e.key === 'Tab') {
+        const focusable = modalRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        if (!focusable?.length) return
+        const first = focusable[0]; const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
     }
     if (isOpen) {
+      restoreFocusRef.current = document.activeElement as HTMLElement
       document.addEventListener('keydown', onKeyDown)
     }
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      if (!isOpen) restoreFocusRef.current?.focus()
+    }
   }, [isOpen, stack, onClose])
 
   // Enter a nested search level
@@ -217,7 +230,7 @@ function LookupModal({
       aria-modal="true"
       aria-label={currentFrame.title}
     >
-      <div className="lookup-modal" onClick={(e) => e.stopPropagation()}>
+       <div className="lookup-modal" ref={modalRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         {/* Modal Header */}
         <div className="lookup-modal__header">
           <div className="lookup-modal__header-left">
@@ -333,6 +346,18 @@ function LookupModal({
             </div>
           </div>
         )}
+
+        <div className="lookup-modal__search-row">
+          <label htmlFor="lookup-search">Pesquisar registros</label>
+          <input
+            id="lookup-search"
+            ref={inputRef}
+            type="search"
+            value={currentFrame.query}
+            placeholder={currentFrame.searchPlaceholder}
+            onChange={(event) => setCurrentFrame((prev) => ({ ...prev, query: event.target.value }))}
+          />
+        </div>
 
         {/* Results Table */}
         <div className="lookup-modal__table-wrap">

@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PerfilUsuario;
+use App\Models\Departamento;
+use App\Models\Estabelecimento;
 use App\Models\Usuario;
+use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class UsuarioController extends BaseApiController
 {
@@ -26,23 +30,25 @@ class UsuarioController extends BaseApiController
     protected function indexQuery(): Builder
     {
         $query = $this->newQuery()->with('departamento');
+        $actor = request()->user();
+        $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId() ?? request()->query('estabelecimento_id');
 
-        if ($matricula = request()->query('matricula')) {
-            $query->where('matricula', 'like', "%{$matricula}%");
+        if ($estabelecimentoId !== null && ! $actor?->hasPerfil(PerfilUsuario::Superadmin->value)) {
+            $query->whereHas('estabelecimentos', fn (Builder $establishmentQuery) => $establishmentQuery
+                ->whereKey($estabelecimentoId)->where('usuario_estabelecimento.status', true));
         }
 
-        if ($nome = request()->query('nome')) {
-            $query->where('nome', 'like', "%{$nome}%");
+        foreach (['matricula', 'nome'] as $field) {
+            if ($value = request()->query($field)) {
+                $query->where($field, 'like', "%{$value}%");
+            }
         }
-
         if ($departamentoId = request()->query('departamento_id')) {
             $query->where('departamento_id', $departamentoId);
         }
-
         if ($perfil = request()->query('perfil')) {
             $query->where('perfil', $perfil);
         }
-
         if (request()->has('status')) {
             $query->where('status', filter_var(request()->query('status'), FILTER_VALIDATE_BOOLEAN));
         }
@@ -50,11 +56,6 @@ class UsuarioController extends BaseApiController
         return $query;
     }
 
-    /**
-     * Regra única de senha: mínimo 12 + maiúscula/minúscula/número/símbolo.
-     *
-     * @return array<int, mixed>
-     */
     private function senhaRule(): array
     {
         return ['string', Password::min(12)->mixedCase()->numbers()->symbols()];
@@ -66,11 +67,12 @@ class UsuarioController extends BaseApiController
             'matricula' => ['sometimes', 'nullable', 'string', 'max:30'],
             'departamento_id' => ['required', 'integer', 'exists:departamento,id'],
             'nome' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:255', 'unique:usuario,email'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('usuario', 'email')->whereNull('deletado_em')],
             'senha' => array_merge(['required'], $this->senhaRule()),
             'contato' => ['sometimes', 'nullable', 'string', 'max:30'],
             'perfil' => ['sometimes', Rule::enum(PerfilUsuario::class)],
             'status' => ['sometimes', 'boolean'],
+            'estabelecimento_id' => ['sometimes', 'integer', 'exists:estabelecimento,id'],
         ];
     }
 
@@ -80,21 +82,51 @@ class UsuarioController extends BaseApiController
             'matricula' => ['sometimes', 'nullable', 'string', 'max:30'],
             'departamento_id' => ['sometimes', 'integer', 'exists:departamento,id'],
             'nome' => ['sometimes', 'string', 'max:150'],
-            'email' => ['sometimes', 'email', 'max:255', 'unique:usuario,email,'.$id],
+            'email' => ['sometimes', 'email', 'max:255', Rule::unique('usuario', 'email')->ignore($id)->whereNull('deletado_em')],
             'senha' => array_merge(['sometimes', 'nullable'], $this->senhaRule()),
             'contato' => ['sometimes', 'nullable', 'string', 'max:30'],
             'perfil' => ['sometimes', Rule::enum(PerfilUsuario::class)],
             'status' => ['sometimes', 'boolean'],
+            'estabelecimento_id' => ['sometimes', 'integer', 'exists:estabelecimento,id'],
         ];
     }
 
     protected function prepareData(array $data, bool $isUpdate = false): array
     {
-        $data = $this->normalizeStatus(parent::prepareData($data, $isUpdate));
+        $actor = request()->user();
+        $requestedProfile = $data['perfil'] ?? null;
+        $target = $isUpdate
+            ? Usuario::query()->findOrFail(request()->route('usuario') ?? request()->route('id'))
+            : null;
 
-        // Apenas remove senha vazia; o hash acontece em persistData(),
-        // DEPOIS da validacao, para que min:6 valide a senha real
-        // (hash bcrypt tem 60 caracteres e sempre passaria em min:6).
+        if (array_key_exists('email', $data)) {
+            $requestedEmail = mb_strtolower(trim((string) $data['email']));
+            $changesToRootEmail = $requestedEmail === 'root@scopi.com';
+            $changesRootEmail = $target?->isRoot() && $requestedEmail !== mb_strtolower(trim((string) $target->email));
+
+            if ((! $actor?->isRoot() && $changesToRootEmail) || (! $actor?->isRoot() && $changesRootEmail)) {
+                throw ValidationException::withMessages(['email' => ['Somente o root autenticado pode controlar o e-mail da conta root.']]);
+            }
+        }
+
+        if ($requestedProfile === PerfilUsuario::Superadmin->value && ! $actor?->hasPerfil(PerfilUsuario::Superadmin->value)) {
+            throw ValidationException::withMessages(['perfil' => ['Somente um superadministrador pode promover um usuário a superadmin.']]);
+        }
+
+        if ($isUpdate && array_key_exists('perfil', $data) && ! $actor?->hasPerfil(PerfilUsuario::Superadmin->value)) {
+            if ($target?->perfil === PerfilUsuario::Superadmin->value) {
+                throw ValidationException::withMessages(['perfil' => ['Somente um superadministrador pode alterar privilégios de perfil.']]);
+            }
+        }
+
+        $data = $this->normalizeStatus(parent::prepareData($data, $isUpdate));
+        $empresaId = app(EmpresaContext::class)->empresaId();
+        if (isset($data['departamento_id']) && ! Departamento::query()->whereKey($data['departamento_id'])->where('empresa_id', $empresaId)->exists()) {
+            throw ValidationException::withMessages(['departamento_id' => ['O departamento não pertence à empresa selecionada.']]);
+        }
+        if (isset($data['estabelecimento_id']) && ! Estabelecimento::query()->whereKey($data['estabelecimento_id'])->where('empresa_id', $empresaId)->where('status', true)->exists()) {
+            throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento não pertence à empresa ativa selecionada.']]);
+        }
         if (array_key_exists('senha', $data) && ($data['senha'] === null || $data['senha'] === '')) {
             unset($data['senha']);
         }
@@ -108,37 +140,65 @@ class UsuarioController extends BaseApiController
             $data['senha'] = Hash::make($data['senha']);
         }
 
+        // Ownership e privilégios são controlados pelo contexto/actor, não
+        // por mass assignment do payload.
+        unset($data['empresa_id'], $data['estabelecimento_id']);
+
+        // Administradores de tenant podem definir o perfil operacional, mas
+        // somente superadmin pode ativar/desativar contas.
+        if (! request()->user()?->hasPerfil(PerfilUsuario::Superadmin->value)) {
+            unset($data['status']);
+        }
+
         return parent::persistData($data);
     }
 
     protected function afterStore(Model $record, Request $request): void
     {
+        $cliente = $record->empresa?->clienteSaas;
+        if ($cliente !== null && $cliente->usuarios()->where('usuario.status', true)->count() > $cliente->max_usuarios) {
+            throw ValidationException::withMessages(['usuario' => ['O limite de usuários contratado foi atingido.']]);
+        }
         $this->applyPrivilegedAttributes($record, $request);
+        $this->syncEstabelecimento($record, $request);
         parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
     {
         $this->applyPrivilegedAttributes($record, $request);
+        $this->syncEstabelecimento($record, $request);
         parent::afterUpdate($record, $request);
+    }
+
+    private function syncEstabelecimento(Model $record, Request $request): void
+    {
+        if (! $request->has('estabelecimento_id')) {
+            return;
+        }
+
+        $estabelecimentoId = (int) $request->input('estabelecimento_id');
+        $record->estabelecimentos()->syncWithoutDetaching([
+            $estabelecimentoId => [
+                'departamento_id' => $record->departamento_id,
+                'perfil' => $record->perfil,
+                'status' => true,
+            ],
+        ]);
     }
 
     private function applyPrivilegedAttributes(Model $record, Request $request): void
     {
-        $dirty = false;
         $user = $request->user();
-        $podeAlterarAtributosPrivilegiados = ! $user || $user->perfil === 'administrador';
-
-        if ($podeAlterarAtributosPrivilegiados && $request->has('perfil')) {
+        $dirty = false;
+        if ($user?->hasPerfil(PerfilUsuario::Superadmin->value) && $request->has('perfil')) {
             $record->perfil = (string) $request->input('perfil');
             $dirty = true;
         }
-
-        if ($podeAlterarAtributosPrivilegiados && $request->has('status')) {
+        if ($user?->hasPerfil(PerfilUsuario::Superadmin->value) && $request->has('status')) {
             $record->status = filter_var($request->input('status'), FILTER_VALIDATE_BOOLEAN);
             $dirty = true;
         }
-
         if ($dirty) {
             $record->save();
         }
@@ -146,10 +206,6 @@ class UsuarioController extends BaseApiController
 
     protected function serialize(mixed $record): mixed
     {
-        if ($record instanceof Model) {
-            $record = $record->makeHidden('senha');
-        }
-
-        return parent::serialize($record);
+        return $record instanceof Model ? parent::serialize($record->makeHidden('senha')) : parent::serialize($record);
     }
 }

@@ -178,29 +178,42 @@ export function mapDepartamentoFormToPayload(data: Record<string, unknown>): Rec
 // --- Fornecedores ------------------------------------------------------
 
 export function mapFornecedorToView(f: Fornecedor): FornecedorView {
+  const typed = f as Fornecedor & Record<string, any>
+  const isCpf = typed.tipo_documento === 'cpf'
   return {
     id: String(f.id),
     codigo: `F-${String(f.id).padStart(3, '0')}`,
     razaoSocial: f.razao_social,
     nomeFantasia: f.nome_fantasia ?? undefined,
-    documento: formatarCnpj(f.cnpj),
-    cnpj: formatarCnpj(f.cnpj),
+    documento: isCpf ? String(typed.cpf ?? '') : formatarCnpj(f.cnpj),
+    cnpj: f.cnpj ? formatarCnpj(f.cnpj) : '',
     email: f.email ?? undefined,
     telefone: f.telefone ?? undefined,
-    cidadeUF: '—',
-    categorias: [],
+    cidadeUF: typed.endereco ? `${typed.endereco.cidade ?? ''}/${typed.endereco.estado ?? ''}` : '—',
+    cidade: typed.endereco?.cidade,
+    estado: typed.endereco?.estado,
+    categorias: (typed.categorias ?? []).map((item: any) => ({ id: String(item.id), nome: item.nome })),
     categoria: '',
-    responsavel: '—',
+    responsavel: typed.nome_responsavel ?? '—',
     status: statusLabel(f.status),
   }
 }
 
 export function mapFornecedorFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
   const doc = String(data.documento ?? data.cnpj ?? '')
+  const tipo = String(data.documentoTipo ?? 'CNPJ').toLowerCase()
+  const addressKeys = ['pais', 'estado', 'cidade', 'cep', 'logradouro', 'numero', 'complemento', 'bairro']
+  const endereco = Object.fromEntries(addressKeys.map((key) => [key, data[key] ?? null]))
   return {
+    tipo_documento: tipo,
     razao_social: data.razaoSocial ?? data.razao_social,
     nome_fantasia: (data.nomeFantasia as string) || null,
-    cnpj: soDigitos(doc),
+    ...(tipo === 'cpf' ? { cpf: soDigitos(doc), cnpj: null } : { cnpj: soDigitos(doc), cpf: null }),
+    inscricao_estadual: data.inscricaoEstadual || null,
+    nome_responsavel: data.responsavelNome || null,
+    fornecedor_matriz_id: data.matrizVinculadaId ? Number(data.matrizVinculadaId) : null,
+    categorias: Array.isArray(data.categorias) ? data.categorias.map((item: any) => Number(item.id)) : [],
+    endereco,
     email: (data.email as string) || null,
     telefone: (data.telefone as string) || null,
     status: data.status === 'Inativo' ? false : true,
@@ -347,6 +360,7 @@ export type NotaEntradaView = {
   serie: string
   ordemCompra: string
   fornecedor: string
+  cnpjFornecedor?: string
   chaveAcesso?: string
   dataEntrada?: string
   naturezaOperacao?: string
@@ -445,6 +459,7 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
     serie: n.serie,
     ordemCompra: '—',
     fornecedor: n.fornecedor?.razao_social ?? '',
+    cnpjFornecedor: n.fornecedor?.cnpj,
     chaveAcesso: n.chave_acesso,
     dataEmissao: dataBR(n.data_emissao),
     dataEntrada: dataBR(n.criado_em),

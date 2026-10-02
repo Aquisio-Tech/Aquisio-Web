@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\Fornecedor;
 use App\Models\NotaFiscal;
 use App\Models\NotaFiscalItem;
+use App\Models\NotaFiscalOrdemCompra;
 use App\Models\OrdemCompra;
 use App\Services\NFeXmlParser;
 use App\Support\Tenancy\EmpresaContext;
@@ -14,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class NotaFiscalController extends BaseApiController
@@ -54,7 +56,7 @@ class NotaFiscalController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'chave_acesso' => ['required', 'digits:44', 'unique:nota_fiscal,chave_acesso'],
+            'chave_acesso' => ['required', 'digits:44', Rule::unique('nota_fiscal', 'chave_acesso')->whereNull('deletado_em')],
             'serie' => ['required', 'string', 'max:10'],
             'numero' => ['sometimes', 'nullable', 'integer'],
             'fornecedor_id' => ['required', 'integer', 'exists:fornecedor,id'],
@@ -95,7 +97,7 @@ class NotaFiscalController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'chave_acesso' => ['sometimes', 'digits:44', 'unique:nota_fiscal,chave_acesso,'.$id],
+            'chave_acesso' => ['sometimes', 'digits:44', Rule::unique('nota_fiscal', 'chave_acesso')->ignore($id)->whereNull('deletado_em')],
             'serie' => ['sometimes', 'string', 'max:10'],
             'numero' => ['sometimes', 'integer'],
             'fornecedor_id' => ['sometimes', 'integer', 'exists:fornecedor,id'],
@@ -137,6 +139,10 @@ class NotaFiscalController extends BaseApiController
     {
         $data = $this->mapCodigoParaNumero(parent::prepareData($data, $isUpdate), $isUpdate);
 
+        // Hash and size are integrity metadata. Never accept client-supplied
+        // values when the XML is not being replaced.
+        unset($data['xml_hash_sha256'], $data['xml_tamanho_bytes']);
+
         if (! $isUpdate && empty($data['numero'])) {
             $data['numero'] = $this->nextNumero('nota_fiscal');
         }
@@ -170,13 +176,9 @@ class NotaFiscalController extends BaseApiController
         }
 
         if (! $isUpdate) {
-            if (empty($data['xml_hash_sha256'])) {
-                $seed = $data['chave_acesso'] ?? (string) rand();
-                $data['xml_hash_sha256'] = hash('sha256', $seed);
-            }
-            if (! isset($data['xml_tamanho_bytes']) || (int) $data['xml_tamanho_bytes'] <= 0) {
-                $data['xml_tamanho_bytes'] = 1;
-            }
+            $seed = $data['chave_acesso'] ?? (string) random_int(1, PHP_INT_MAX);
+            $data['xml_hash_sha256'] = hash('sha256', $seed);
+            $data['xml_tamanho_bytes'] = 1;
         }
 
         if (isset($data['xml_conteudo']) && is_string($data['xml_conteudo'])) {
@@ -220,7 +222,8 @@ class NotaFiscalController extends BaseApiController
         // Validação de relação entre Nota Fiscal e Ordens de Compra
         if (! empty($data['fornecedor_id']) && ! empty($data['ordens_compra']) && is_array($data['ordens_compra'])) {
             $fornecedorId = (int) $data['fornecedor_id'];
-            $ordensInvalidas = OrdemCompra::whereIn('id', $data['ordens_compra'])
+            $ordensInvalidas = OrdemCompra::where('empresa_id', app(EmpresaContext::class)->empresaId())
+                ->whereIn('id', $data['ordens_compra'])
                 ->where('fornecedor_id', '!=', $fornecedorId)
                 ->pluck('numero');
 
@@ -273,8 +276,8 @@ class NotaFiscalController extends BaseApiController
 
     protected function replaceItens(Model $record, array $itens): void
     {
-        $this->syncChildren(
-            'nota_fiscal_item',
+        $this->syncChildrenWithModel(
+            NotaFiscalItem::class,
             'nota_fiscal_id',
             (int) $record->id,
             collect($itens)
@@ -310,12 +313,10 @@ class NotaFiscalController extends BaseApiController
 
     protected function replaceOrdensCompra(Model $record, array $ordensCompra): void
     {
-        DB::table('nota_fiscal_ordem_compra')
-            ->where('nota_fiscal_id', $record->id)
-            ->delete();
+        NotaFiscalOrdemCompra::where('nota_fiscal_id', $record->id)->delete();
 
         foreach (array_values(array_unique(array_map('intval', $ordensCompra))) as $ordemCompraId) {
-            DB::table('nota_fiscal_ordem_compra')->insert([
+            NotaFiscalOrdemCompra::create([
                 'nota_fiscal_id' => $record->id,
                 'ordem_compra_id' => $ordemCompraId,
             ]);
@@ -340,6 +341,7 @@ class NotaFiscalController extends BaseApiController
     public function downloadXml(int $id)
     {
         $nota = $this->findOrFailById($id);
+        $this->authorizeAction('view', $nota);
 
         if (! $nota->xml_path || ! Storage::disk('local')->exists($nota->xml_path)) {
             return response()->json(['message' => 'Arquivo XML não encontrado para esta Nota Fiscal.'], 404);
@@ -356,6 +358,8 @@ class NotaFiscalController extends BaseApiController
      */
     public function importarXml(Request $request): JsonResponse
     {
+        $this->authorizeAction('create');
+
         $validated = $request->validate([
             'xml' => ['required', 'string', 'max:2097152'],
             'fornecedor_id' => ['required', 'integer', 'exists:fornecedor,id'],
@@ -436,8 +440,8 @@ class NotaFiscalController extends BaseApiController
                     'xml_hash_sha256' => hash('sha256', $validated['xml'], true),
                 ]);
 
-                $this->syncChildren(
-                    'nota_fiscal_item',
+                $this->syncChildrenWithModel(
+                    NotaFiscalItem::class,
                     'nota_fiscal_id',
                     (int) $nota->id,
                     collect($parsed['itens'])
@@ -459,7 +463,7 @@ class NotaFiscalController extends BaseApiController
                 );
 
                 if ($ordemCompra) {
-                    DB::table('nota_fiscal_ordem_compra')->insert([
+                    NotaFiscalOrdemCompra::create([
                         'nota_fiscal_id' => $nota->id,
                         'ordem_compra_id' => $ordemCompra->id,
                     ]);

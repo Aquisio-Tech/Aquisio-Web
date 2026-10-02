@@ -124,12 +124,20 @@ function NotasEntrada() {
       const oc = String(row.cells[2])
       const forn = String(row.cells[3])
       const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
+      const chave = dbRows.find((nota) => nota.id === row.id)?.chaveAcesso ?? ''
+      const cnpjFornecedor = dbRows.find((nota) => nota.id === row.id)?.cnpjFornecedor ?? ''
+      const dataEmissao = dbRows.find((nota) => nota.id === row.id)?.dataEmissao ?? ''
+      const dataEmissaoIso = dataEmissao.split('/').reverse().join('-')
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.modelo && !mod.toLowerCase().includes(filters.modelo.toLowerCase())) return false
       if (filters.fornecedor && !forn.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
       if (filters.ordem && !oc.toLowerCase().includes(filters.ordem.toLowerCase())) return false
-      if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      if (filters.status && !status.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').startsWith(filters.status.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return false
+      if (filters.cnpj && !cnpjFornecedor.replace(/\D/g, '').includes(filters.cnpj.replace(/\D/g, ''))) return false
+      if (filters.chave && !chave.toLowerCase().includes(filters.chave.toLowerCase())) return false
+      if (filters.de && dataEmissaoIso < filters.de) return false
+      if (filters.ate && dataEmissaoIso > filters.ate) return false
       return true
     })
   }, [filters, dbRows])

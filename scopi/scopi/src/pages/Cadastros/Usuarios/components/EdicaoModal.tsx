@@ -14,9 +14,10 @@ interface EdicaoModalProps {
   onSave: (id: string, data: Record<string, unknown>) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
   onHistory?: () => void
+  perfilOptions: { value: string; label: string }[]
 }
 
-export default function EdicaoModal({ isOpen, onClose, usuario, departamentoNomeStr, onSave, onOpenLookup, onHistory }: EdicaoModalProps) {
+export default function EdicaoModal({ isOpen, onClose, usuario, departamentoNomeStr, onSave, onOpenLookup, onHistory, perfilOptions }: EdicaoModalProps) {
   const [form, setForm] = useState({
     nome: '',
     email: '',
@@ -149,14 +150,7 @@ try {
           type="select"
           value={form.perfil}
           onChange={(v) => setForm({ ...form, perfil: v })}
-          options={[
-            { value: 'Administrador', label: 'Administrador' },
-            { value: 'Cadastrador', label: 'Cadastrador' },
-            { value: 'Comprador', label: 'Comprador' },
-            { value: 'Gerente', label: 'Gerente' },
-            { value: 'Contabilidade', label: 'Contabilidade' },
-            { value: 'Usuário', label: 'Usuário' },
-          ]}
+           options={perfilOptions}
         />
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <FormField

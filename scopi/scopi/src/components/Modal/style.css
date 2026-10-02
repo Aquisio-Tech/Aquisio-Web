@@ -114,6 +114,23 @@
   transition: background-color 0.15s, color 0.15s;
 }
 
+.ui-modal__close:focus-visible,
+.ui-modal__history-btn:focus-visible,
+.ui-modal__btn:focus-visible,
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--color-primary, #1e40af);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .ui-backdrop { align-items: flex-end; padding: 8px; }
+  .ui-modal { width: 100% !important; max-width: none !important; max-height: 94vh; }
+  .ui-modal__header, .ui-modal__body, .ui-modal__footer { padding-inline: 14px; }
+  .ui-modal__footer { flex-wrap: wrap; }
+  .ui-modal__footer > * { max-width: 100%; }
+}
+
 .ui-modal__close:hover {
   background: #f1f5f9;
   color: var(--color-text, #0f172a);

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import IconeProdutos from '../../../../assets/iconeProdutos.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
+import { maskBrl } from '../../../../utils/masks'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -135,7 +136,7 @@ await onSave({
         <FormField
           label="Preço Estimado"
           value={form.precoEstimado}
-          onChange={(v) => setForm({ ...form, precoEstimado: v })}
+           onChange={(v) => setForm({ ...form, precoEstimado: maskBrl(v) })}
           placeholder="R$ 0,00"
         />
 

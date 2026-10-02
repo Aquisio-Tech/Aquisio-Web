@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
 import './style.css'
 
 export interface ModalProps {
@@ -41,6 +41,8 @@ export default function Modal({
   className,
   onHistory,
 }: ModalProps) {
+  const modalRef = useRef<HTMLDivElement>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
   // Handle ESC key
   useEffect(() => {
     const modalId = Math.random().toString(36).substr(2, 9)
@@ -52,11 +54,21 @@ export default function Modal({
           onClose()
         }
       }
+      if (e.key === 'Tab' && activeModals[activeModals.length - 1] === modalId) {
+        const focusable = modalRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+        if (!focusable?.length) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
     }
 
     if (isOpen) {
+      restoreFocusRef.current = document.activeElement as HTMLElement
       activeModals.push(modalId)
       document.addEventListener('keydown', onKeyDown)
+      requestAnimationFrame(() => modalRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')?.focus())
     }
 
     return () => {
@@ -66,6 +78,7 @@ export default function Modal({
           activeModals.splice(index, 1)
         }
         document.removeEventListener('keydown', onKeyDown)
+        restoreFocusRef.current?.focus()
       }
     }
   }, [isOpen, onClose])
@@ -78,10 +91,12 @@ export default function Modal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby="ui-modal-title"
     >
       <div
         className="ui-modal"
+        ref={modalRef}
+        tabIndex={-1}
         style={width ? { width, maxWidth: width } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
@@ -96,7 +111,7 @@ export default function Modal({
                 aria-hidden="true"
               />
             )}
-            <span className="ui-modal__title">{title}</span>
+             <span id="ui-modal-title" className="ui-modal__title">{title}</span>
           </div>
           <div className="ui-modal__header-actions">
             {onHistory && (

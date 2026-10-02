@@ -19,37 +19,90 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $empresa = Empresa::firstOrCreate(
-            ['cnpj' => '00000000000191'],
-            ['razao_social' => 'SCOPI Tecnologia Ltda.', 'nome_fantasia' => 'SCOPI', 'status' => true]
-        );
-        $matriz = Estabelecimento::firstOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'MATRIZ'],
-            ['nome' => 'Matriz', 'cnpj' => '00000000000191', 'matriz' => true, 'status' => true]
-        );
-        Estabelecimento::firstOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'FILIAL-01'],
-            ['nome' => 'Filial 01', 'cnpj' => '00000000000272', 'matriz' => false, 'status' => true]
-        );
+        $rootPassword = env('SCOPI_ROOT_PASSWORD');
+        if (! is_string($rootPassword) || mb_strlen($rootPassword) < 12) {
+            throw new \RuntimeException('SCOPI_ROOT_PASSWORD deve conter pelo menos 12 caracteres antes do seed.');
+        }
+
+        // ── Dados globais (sem empresa_id) ───────────────────────────────────
+        // RF14 — CFOP e CST usados em NF-e (FK exigidas na nota_fiscal_item)
+        app(CfopSeeder::class)->run();
+        app(CstSeeder::class)->run();
+
+        // RF16 — Unidades de Medida
+        app(UnidadeMedidaSeeder::class)->run();
+
+        // RF10/RF13/RF14 — Modalidades de Frete
+        app(ModalidadeFreteSeeder::class)->run();
+
+        // RF17 — Condições de Pagamento
+        app(CondicaoPagamentoSeeder::class)->run();
+
+        // ── Empresa e estabelecimentos base ──────────────────────────────────
+        $empresa = Empresa::withTrashed()->firstOrNew(['cnpj' => '00000000000191']);
+        if ($empresa->trashed()) {
+            $empresa->restore();
+        }
+        $empresa->fill(['razao_social' => 'AQUISIO LTDA', 'nome_fantasia' => 'AQUISIO', 'status' => true])->save();
+
+        $matriz = Estabelecimento::withTrashed()->firstOrNew(['empresa_id' => $empresa->id, 'codigo' => 'MATRIZ']);
+        if ($matriz->trashed()) {
+            $matriz->restore();
+        }
+        $matriz->fill(['nome' => 'Matriz', 'cnpj' => '00000000000191', 'matriz' => true, 'status' => true])->save();
+
+        $filial = Estabelecimento::withTrashed()->firstOrNew(['empresa_id' => $empresa->id, 'codigo' => 'FILIAL-01']);
+        if ($filial->trashed()) {
+            $filial->restore();
+        }
+        $filial->fill(['nome' => 'Filial 01', 'cnpj' => '00000000000272', 'matriz' => false, 'status' => true])->save();
+
+        // ── Departamentos ────────────────────────────────────────────────────
         app(DepartamentoSeeder::class)->run($empresa->id);
 
+        // RF08/RF19 — Categorias (incluindo "Transportadora" reservada)
+        app(CategoriaSeeder::class)->run($empresa->id);
+
+        // ── Usuário raiz do sistema ──────────────────────────────────────────
         $dep = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'TI')->firstOrFail();
 
-        Usuario::firstOrCreate(
-            ['email' => 'admin@scopi.com'],
+        $admin = Usuario::firstOrNew(['email' => 'root@scopi.com']);
+        $admin->fill(
             [
-                'matricula' => 'ADM001',
+                'matricula' => 'ROOT001',
                 'departamento_id' => $dep->id,
-                'empresa_id' => $empresa->id,
-                'nome' => 'Administrador SCOPI',
-                'senha' => Hash::make('Admin@123456'),
+                'empresa_id' => null,
+                'nome' => 'Root SCOPI',
                 'contato' => '(11) 99999-9999',
-                'perfil' => 'administrador',
+                'perfil' => 'superadmin',
                 'status' => true,
                 'tentativas_falhas' => 0,
             ]
         );
-        $admin = Usuario::where('email', 'admin@scopi.com')->firstOrFail();
-        $admin->estabelecimentos()->syncWithoutDetaching([$matriz->id => ['departamento_id' => $dep->id, 'perfil' => 'administrador', 'principal' => true, 'status' => true]]);
+        if (! $admin->exists) {
+            $admin->senha = Hash::make($rootPassword);
+        }
+        $admin->save();
+
+        $activeEstablishments = Estabelecimento::query()
+            ->where('status', true)
+            ->whereHas('empresa', fn ($query) => $query->where('status', true))
+            ->get();
+
+        foreach ($activeEstablishments as $establishment) {
+            $departmentId = Departamento::query()
+                ->where('empresa_id', $establishment->empresa_id)
+                ->where('codigo', 'TI')
+                ->value('id');
+
+            $admin->estabelecimentos()->syncWithoutDetaching([
+                $establishment->id => [
+                    'departamento_id' => $departmentId,
+                    'perfil' => 'superadmin',
+                    'principal' => $establishment->id === $matriz->id,
+                    'status' => true,
+                ],
+            ]);
+        }
     }
 }

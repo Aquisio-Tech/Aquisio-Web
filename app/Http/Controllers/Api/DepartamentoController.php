@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Departamento;
+use Illuminate\Validation\Rule;
 
 class DepartamentoController extends BaseApiController
 {
@@ -19,8 +20,8 @@ class DepartamentoController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'codigo' => ['required', 'string', 'max:30', 'unique:departamento,codigo'],
-            'nome' => ['required', 'string', 'max:100', 'unique:departamento,nome'],
+            'codigo' => ['required', 'string', 'max:30', Rule::unique('departamento', 'codigo')->whereNull('deletado_em')],
+            'nome' => ['required', 'string', 'max:100', Rule::unique('departamento', 'nome')->whereNull('deletado_em')],
             'status' => ['sometimes', 'boolean'],
         ];
     }
@@ -28,8 +29,8 @@ class DepartamentoController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'codigo' => ['sometimes', 'string', 'max:30', 'unique:departamento,codigo,'.$id],
-            'nome' => ['sometimes', 'string', 'max:100', 'unique:departamento,nome,'.$id],
+            'codigo' => ['sometimes', 'string', 'max:30', Rule::unique('departamento', 'codigo')->ignore($id)->whereNull('deletado_em')],
+            'nome' => ['sometimes', 'string', 'max:100', Rule::unique('departamento', 'nome')->ignore($id)->whereNull('deletado_em')],
             'status' => ['sometimes', 'boolean'],
         ];
     }

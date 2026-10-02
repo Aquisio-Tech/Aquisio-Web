@@ -10,7 +10,7 @@ final class EnsureSuperAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user()?->perfil !== 'superadmin') {
+        if (! $request->user()?->status || $request->user()?->perfil !== 'superadmin') {
             return response()->json(['message' => 'Acesso restrito ao superadministrador.'], Response::HTTP_FORBIDDEN);
         }
 

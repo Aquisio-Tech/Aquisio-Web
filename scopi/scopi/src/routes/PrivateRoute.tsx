@@ -9,6 +9,7 @@ type PrivateRouteProps = {
   /** Permissão obrigatória. Ausente = nega (deny-by-default) e redireciona para /403. */
   requiredPermission?: Permission
   permissions?: Permission[]
+  requiredRole?: 'superadmin'
 }
 
 /**
@@ -18,7 +19,7 @@ type PrivateRouteProps = {
  * - Falha de permissão redireciona para /403 (antes: /inicio, que mascarava 403).
  */
 export function RequireAuth({ children }: { children?: ReactNode }) {
-  const { isAuthenticated, isLoading } = useSession()
+  const { isAuthenticated, isLoading, user } = useSession()
   const location = useLocation()
 
   if (isLoading) {
@@ -36,8 +37,8 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return children ?? <Outlet />
 }
 
-export default function PrivateRoute({ children, requiredPermission, permissions }: PrivateRouteProps) {
-  const { isAuthenticated, isLoading } = useSession()
+export default function PrivateRoute({ children, requiredPermission, permissions, requiredRole }: PrivateRouteProps) {
+  const { isAuthenticated, isLoading, user } = useSession()
   const { can } = usePermissions()
   const location = useLocation()
 
@@ -51,6 +52,10 @@ export default function PrivateRoute({ children, requiredPermission, permissions
 
   if (!isAuthenticated) {
     return <Navigate to="/" replace state={{ from: location.pathname }} />
+  }
+
+  if (requiredRole && user?.perfil !== requiredRole) {
+    return <Navigate to="/403" replace state={{ from: location.pathname }} />
   }
 
   const required: Permission[] = [

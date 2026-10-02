@@ -18,13 +18,13 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        $this->empresa = Empresa::firstOrCreate(
+        $this->empresa = Empresa::updateOrCreate(
             ['cnpj' => '00000000000999'],
-            ['razao_social' => 'Empresa de Testes', 'status' => true],
+            ['razao_social' => 'AQUISIO', 'nome_fantasia' => 'AQUISIO', 'status' => true],
         );
-        $this->estabelecimento = Estabelecimento::firstOrCreate(
+        $this->estabelecimento = Estabelecimento::updateOrCreate(
             ['empresa_id' => $this->empresa->id, 'codigo' => 'TESTE'],
-            ['nome' => 'Estabelecimento de Testes', 'cnpj' => '00000000000999', 'matriz' => true, 'status' => true],
+            ['nome' => 'AQUISIO Matriz', 'cnpj' => '00000000000999', 'matriz' => true, 'status' => true],
         );
 
         Event::listen('eloquent.created: '.Usuario::class, function (Usuario $usuario): void {

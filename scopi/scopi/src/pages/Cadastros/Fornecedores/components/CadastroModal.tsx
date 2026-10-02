@@ -4,6 +4,15 @@ import IconeFornecedores from '../../../../assets/iconeFornecedores.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 
+const onlyDigits = (value: string) => value.replace(/\D/g, '')
+const maskDocument = (value: string, type: string) => {
+  const digits = onlyDigits(value).slice(0, type === 'CNPJ' ? 14 : 11)
+  if (type === 'CPF') return digits.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+  return digits.replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2')
+}
+const maskPhone = (value: string) => { const digits = onlyDigits(value).slice(0, 11); return digits.length > 10 ? digits.replace(/(\d{2})(\d{5})(\d{1,4})/, '($1) $2-$3') : digits.replace(/(\d{2})(\d{4})(\d{1,4})/, '($1) $2-$3') }
+const maskCep = (value: string) => onlyDigits(value).slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2')
+
 interface CadastroModalProps {
   isOpen: boolean
   onClose: () => void
@@ -151,7 +160,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
 
         <div style={{ display: 'flex', gap: '8px' }}>
           <FormField style={{ flex: '0 0 100px' }} label="Doc." type="select" value={form.documentoTipo} onChange={(v) => setForm({ ...form, documentoTipo: v })} options={[{value: 'CNPJ', label: 'CNPJ'}, {value: 'CPF', label: 'CPF'}]} />
-          <FormField style={{ flex: 1 }} label="Documento" required error={fieldErrors.documento} value={form.documento} onChange={(v) => setForm({ ...form, documento: v })} placeholder={form.documentoTipo === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'} />
+         <FormField style={{ flex: 1 }} label="Documento" required error={fieldErrors.documento} value={form.documento} onChange={(v) => setForm({ ...form, documento: maskDocument(v, form.documentoTipo) })} placeholder={form.documentoTipo === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'} inputMode="numeric" />
         </div>
         <FormField label="Razão Social" required error={fieldErrors.razaoSocial} value={form.razaoSocial} onChange={(v) => setForm({ ...form, razaoSocial: v })} />
         
@@ -159,7 +168,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         <FormField label="Inscrição Estadual" value={form.inscricaoEstadual} onChange={(v) => setForm({ ...form, inscricaoEstadual: v })} />
         
         <FormField label="E-mail" required error={fieldErrors.email} value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="contato@empresa.com" />
-        <FormField label="Telefone" required error={fieldErrors.telefone} value={form.telefone} onChange={(v) => setForm({ ...form, telefone: v })} placeholder="(00) 0000-0000" />
+         <FormField label="Telefone" required error={fieldErrors.telefone} value={form.telefone} onChange={(v) => setForm({ ...form, telefone: maskPhone(v) })} placeholder="(00) 0000-0000" inputMode="tel" />
         <div style={{ gridColumn: '1 / -1' }}>
           <FormField label="Nome do Responsável (Atendimento)" value={form.responsavelNome} onChange={(v) => setForm({ ...form, responsavelNome: v })} />
         </div>
@@ -189,7 +198,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
 
       <h4 style={{ marginTop: '24px', marginBottom: '16px', color: '#1e293b', fontSize: '15px' }}>Endereço</h4>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-        <FormField label="CEP" value={form.cep} onChange={(v) => setForm({ ...form, cep: v })} onBlur={handleCepBlur} />
+         <FormField label="CEP" value={form.cep} onChange={(v) => setForm({ ...form, cep: maskCep(v) })} onBlur={handleCepBlur} inputMode="numeric" />
         <FormField label="Logradouro" value={form.logradouro} onChange={(v) => setForm({ ...form, logradouro: v })} />
         <FormField label="Número" value={form.numero} onChange={(v) => setForm({ ...form, numero: v })} />
         <FormField label="Complemento" value={form.complemento} onChange={(v) => setForm({ ...form, complemento: v })} />

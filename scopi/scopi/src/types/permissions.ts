@@ -1,4 +1,5 @@
 export type Permission =
+  | 'superadmin.view'
   | 'dashboard.view'
   | 'usuarios.view'
   | 'usuarios.manage'
@@ -27,6 +28,7 @@ export type Permission =
   | 'notas.import'
 
 export type UserRole =
+  | 'superadmin'
   | 'administrador'
   | 'cadastrador'
   | 'comprador'

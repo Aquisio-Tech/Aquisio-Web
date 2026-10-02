@@ -7,6 +7,7 @@ use App\Models\OrdemCompraItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class OrdemCompraController extends BaseApiController
 {
@@ -28,7 +29,7 @@ class OrdemCompraController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'numero' => ['sometimes', 'nullable', 'integer', 'unique:ordem_compra,numero'],
+            'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('ordem_compra', 'numero')->whereNull('deletado_em')],
             'cotacao_id' => ['nullable', 'integer', 'exists:cotacao,id'],
             'solicitacao_produto_id' => ['required', 'integer', 'exists:solicitacao_produto,id'],
             'fornecedor_id' => ['required', 'integer', 'exists:fornecedor,id'],
@@ -127,8 +128,8 @@ class OrdemCompraController extends BaseApiController
 
     protected function replaceItens(Model $record, array $itens): void
     {
-        $this->syncChildren(
-            'ordem_compra_item',
+        $this->syncChildrenWithModel(
+            OrdemCompraItem::class,
             'ordem_compra_id',
             (int) $record->id,
             collect($itens)

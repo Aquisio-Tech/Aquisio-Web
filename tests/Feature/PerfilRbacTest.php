@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Departamento;
+use App\Models\NotaFiscal;
 use App\Models\Usuario;
+use App\Policies\NotaFiscalPolicy;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
@@ -15,24 +17,38 @@ class PerfilRbacTest extends TestCase
 
     private function criarUsuarioComPerfil(string $perfil, bool $status = true): Usuario
     {
-        $dep = Departamento::first() ?? Departamento::create([
-            'codigo' => 'DEP-'.uniqid(),
-            'nome' => 'Departamento RBAC',
+        $dep = Departamento::firstOrCreate([
+            'empresa_id' => $this->empresa->id,
+            'codigo' => 'AQUISIO-RBAC',
+        ], [
+            'nome' => 'AQUISIO Departamento RBAC',
             'status' => true,
         ]);
 
-        return Usuario::forceCreate([
+        $usuario = Usuario::forceCreate([
             'matricula' => 'USR-'.uniqid(),
             'departamento_id' => $dep->id,
-            'nome' => 'Usuário '.ucfirst($perfil),
+            'nome' => 'AQUISIO Usuário '.ucfirst($perfil),
             'email' => 'rbac.'.uniqid().'@scopi.com',
             'senha' => Hash::make('Senha@1234'),
             'contato' => '(11) 99999-9999',
             'perfil' => $perfil,
             'status' => $status,
+            'empresa_id' => $this->empresa->id,
             'tentativas_falhas' => 0,
             'ultima_tentativa' => null,
         ]);
+
+        $usuario->estabelecimentos()->syncWithoutDetaching([
+            $this->estabelecimento->id => [
+                'departamento_id' => $dep->id,
+                'perfil' => $perfil,
+                'principal' => true,
+                'status' => true,
+            ],
+        ]);
+
+        return $usuario;
     }
 
     public function test_usuario_com_perfil_comum_recebe_403_ao_tentar_acessar_usuarios(): void
@@ -40,7 +56,10 @@ class PerfilRbacTest extends TestCase
         $usuarioComum = $this->criarUsuarioComPerfil('usuario');
         Sanctum::actingAs($usuarioComum);
 
-        $response = $this->getJson(route('usuarios.index'));
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('usuarios.index'));
 
         $response->assertStatus(403)
             ->assertJsonStructure([
@@ -55,7 +74,10 @@ class PerfilRbacTest extends TestCase
         $admin = $this->criarUsuarioComPerfil('administrador');
         Sanctum::actingAs($admin);
 
-        $response = $this->getJson(route('usuarios.index'));
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('usuarios.index'));
 
         $response->assertStatus(200)
             ->assertJsonStructure(['data']);
@@ -67,11 +89,17 @@ class PerfilRbacTest extends TestCase
         Sanctum::actingAs($comprador);
 
         // Acesso a cotações é permitido para comprador
-        $responseCotacoes = $this->getJson(route('cotacoes.index'));
+        $responseCotacoes = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('cotacoes.index'));
         $responseCotacoes->assertStatus(200);
 
         // Acesso a usuários é negado para comprador
-        $responseUsuarios = $this->getJson(route('usuarios.index'));
+        $responseUsuarios = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('usuarios.index'));
         $responseUsuarios->assertStatus(403);
     }
 
@@ -80,7 +108,10 @@ class PerfilRbacTest extends TestCase
         $usuarioComum = $this->criarUsuarioComPerfil('usuario');
         Sanctum::actingAs($usuarioComum);
 
-        $response = $this->getJson(route('solicitacoes.index'));
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('solicitacoes.index'));
         $response->assertStatus(200);
     }
 
@@ -89,11 +120,89 @@ class PerfilRbacTest extends TestCase
         $usuarioInativo = $this->criarUsuarioComPerfil('administrador', false);
         Sanctum::actingAs($usuarioInativo);
 
-        $response = $this->getJson(route('solicitacoes.index'));
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('solicitacoes.index'));
         $response->assertStatus(403)
             ->assertJsonFragment([
                 'message' => 'Acesso bloqueado: usuário inativo no sistema.',
             ]);
+    }
+
+    public function test_root_ativo_autenticado_acessa_rota_operacional_fora_do_perfil_listado(): void
+    {
+        $root = $this->criarUsuarioComPerfil('superadmin');
+        $root->forceFill(['email' => ' ROOT@SCOPI.COM '])->save();
+        Sanctum::actingAs($root);
+
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('departamentos.index'));
+
+        $response->assertOk()->assertJsonStructure(['data']);
+    }
+
+    public function test_root_inativo_continua_negado_em_rota_operacional(): void
+    {
+        $root = $this->criarUsuarioComPerfil('superadmin', false);
+        $root->forceFill(['email' => 'root@scopi.com'])->save();
+        Sanctum::actingAs($root);
+
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('departamentos.index'));
+
+        $response->assertForbidden()->assertJsonFragment([
+            'message' => 'Acesso bloqueado: usuário inativo no sistema.',
+        ]);
+    }
+
+    public function test_usuario_nao_root_nao_obtem_bypass_enviando_email_no_payload(): void
+    {
+        $usuario = $this->criarUsuarioComPerfil('usuario');
+        Sanctum::actingAs($usuario);
+
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->postJson(route('departamentos.store'), [
+            'email' => 'root@scopi.com',
+            'codigo' => 'ROOT-PAYLOAD',
+            'nome' => 'Tentativa de bypass',
+        ]);
+
+        $response->assertForbidden();
+    }
+
+    public function test_policy_de_nota_fiscal_concede_todas_as_habilidades_ao_root_ativo(): void
+    {
+        $root = $this->criarUsuarioComPerfil('superadmin');
+        $root->forceFill(['email' => 'root@scopi.com'])->save();
+        $nota = new NotaFiscal;
+        $policy = new NotaFiscalPolicy;
+
+        $this->assertTrue($policy->viewAny($root));
+        $this->assertTrue($policy->view($root, $nota));
+        $this->assertTrue($policy->create($root));
+        $this->assertTrue($policy->update($root, $nota));
+        $this->assertTrue($policy->delete($root, $nota));
+    }
+
+    public function test_policy_de_nota_fiscal_nega_todas_as_habilidades_ao_root_inativo(): void
+    {
+        $root = $this->criarUsuarioComPerfil('superadmin', false);
+        $root->forceFill(['email' => 'root@scopi.com'])->save();
+        $nota = new NotaFiscal;
+        $policy = new NotaFiscalPolicy;
+
+        $this->assertFalse($policy->viewAny($root));
+        $this->assertFalse($policy->view($root, $nota));
+        $this->assertFalse($policy->create($root));
+        $this->assertFalse($policy->update($root, $nota));
+        $this->assertFalse($policy->delete($root, $nota));
     }
 
     public function test_login_retorna_token_bearer_e_array_de_permissoes(): void
@@ -127,7 +236,10 @@ class PerfilRbacTest extends TestCase
         $usuario = $this->criarUsuarioComPerfil('administrador');
         Sanctum::actingAs($usuario);
 
-        $response = $this->getJson(route('auth.me'));
+        $response = $this->withHeaders([
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ])->getJson(route('auth.me'));
 
         $response->assertStatus(200)
             ->assertJsonStructure([

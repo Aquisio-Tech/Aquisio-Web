@@ -9,6 +9,8 @@ const LoginUsuario = lazy(() => import('../pages/LoginUsuario'))
 const EsqueciSenha = lazy(() => import('../pages/RecuperarSenha/Solicitar'))
 const RedefinirSenha = lazy(() => import('../pages/RecuperarSenha/Redefinir'))
 const Inicio = lazy(() => import('../pages/Inicio'))
+const Superadmin = lazy(() => import('../pages/Superadmin'))
+const SaasCustomers = lazy(() => import('../pages/Superadmin/Clientes'))
 
 // Páginas de Erro
 const Erro403 = lazy(() => import('../pages/Erros/Erro403'))
@@ -24,6 +26,7 @@ const Produtos = lazy(() => import('../pages/Cadastros/Produtos'))
 const Categorias = lazy(() => import('../pages/Cadastros/Categorias'))
 const CondicoesPagamento = lazy(() => import('../pages/Cadastros/CondicoesPagamento'))
 const UnidadesMedida = lazy(() => import('../pages/Cadastros/UnidadesMedida'))
+const Empresas = lazy(() => import('../pages/Cadastros/Empresas'))
 
 // Solicitações
 const SolicitacoesListagem = lazy(() => import('../pages/Solicitacoes/Listagem'))
@@ -46,12 +49,15 @@ type ProtectedRouteConfig = {
   path: string
   component: LazyExoticComponent<ComponentType<unknown>>
   permission: Permission
+  requiredRole?: 'superadmin'
 }
 
 // Cada rota protegida DECLARA sua permissão (deny-by-default no PrivateRoute).
 // Sem `permission` aqui o acesso é negado para /403 — nunca "permite por omissão".
 const PROTECTED_ROUTES: ProtectedRouteConfig[] = [
   { path: '/inicio', component: Inicio, permission: 'dashboard.view' },
+  { path: '/superadmin', component: Superadmin, permission: 'superadmin.view', requiredRole: 'superadmin' },
+  { path: '/superadmin/clientes', component: SaasCustomers, permission: 'superadmin.view', requiredRole: 'superadmin' },
   { path: '/cadastros/usuarios', component: Usuarios, permission: 'usuarios.view' },
   { path: '/cadastros/departamentos', component: Departamentos, permission: 'departamentos.view' },
   { path: '/cadastros/fornecedores', component: Fornecedores, permission: 'fornecedores.view' },
@@ -59,6 +65,7 @@ const PROTECTED_ROUTES: ProtectedRouteConfig[] = [
   { path: '/cadastros/categorias', component: Categorias, permission: 'categorias.view' },
   { path: '/cadastros/condicoes-pagamento', component: CondicoesPagamento, permission: 'condicoes.view' },
   { path: '/cadastros/unidades-medida', component: UnidadesMedida, permission: 'unidades.view' },
+  { path: '/cadastros/empresas', component: Empresas, permission: 'superadmin.view', requiredRole: 'superadmin' },
   { path: '/solicitacoes', component: SolicitacoesListagem, permission: 'solicitacoes.view' },
   { path: '/solicitacoes/autorizacoes', component: SolicitacoesAutorizacoes, permission: 'solicitacoes.authorize' },
   { path: '/cotacoes', component: Cotacoes, permission: 'cotacoes.view' },
@@ -90,12 +97,12 @@ function Routes() {
               <Route path="/403" element={<Erro403 />} />
               <Route path="/404" element={<Erro404 />} />
 
-              {PROTECTED_ROUTES.map(({ path, component: Component, permission }) => (
+              {PROTECTED_ROUTES.map(({ path, component: Component, permission, requiredRole }) => (
                 <Route
                   key={path}
                   path={path}
                   element={
-                    <PrivateRoute requiredPermission={permission}>
+                    <PrivateRoute requiredPermission={permission} requiredRole={requiredRole}>
                       <Component />
                     </PrivateRoute>
                   }
