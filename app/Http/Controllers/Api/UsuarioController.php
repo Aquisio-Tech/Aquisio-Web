@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PerfilUsuario;
+use App\Models\ClienteSaas;
 use App\Models\Departamento;
 use App\Models\Estabelecimento;
 use App\Models\Usuario;
@@ -10,6 +11,7 @@ use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -113,6 +115,11 @@ class UsuarioController extends BaseApiController
             throw ValidationException::withMessages(['perfil' => ['Somente um superadministrador pode promover um usuário a superadmin.']]);
         }
 
+        if (in_array($requestedProfile, [PerfilUsuario::Administrador->value, PerfilUsuario::Gerente->value], true)
+            && ! $actor?->hasPerfil([PerfilUsuario::Administrador->value, PerfilUsuario::Superadmin->value])) {
+            throw ValidationException::withMessages(['perfil' => ['Somente um administrador pode promover usuários a administrador ou gerente.']]);
+        }
+
         if ($isUpdate && array_key_exists('perfil', $data) && ! $actor?->hasPerfil(PerfilUsuario::Superadmin->value)) {
             if ($target?->perfil === PerfilUsuario::Superadmin->value) {
                 throw ValidationException::withMessages(['perfil' => ['Somente um superadministrador pode alterar privilégios de perfil.']]);
@@ -155,13 +162,22 @@ class UsuarioController extends BaseApiController
 
     protected function afterStore(Model $record, Request $request): void
     {
-        $cliente = $record->empresa?->clienteSaas;
-        if ($cliente !== null && $cliente->usuarios()->where('usuario.status', true)->count() > $cliente->max_usuarios) {
-            throw ValidationException::withMessages(['usuario' => ['O limite de usuários contratado foi atingido.']]);
-        }
         $this->applyPrivilegedAttributes($record, $request);
         $this->syncEstabelecimento($record, $request);
         parent::afterStore($record, $request);
+    }
+
+    protected function beforeStore(Request $request): void
+    {
+        $empresaId = app(EmpresaContext::class)->empresaId() ?? $request->user()?->empresa_id;
+        $clienteId = Usuario::query()->whereKey($request->user()?->id)->with('empresa')->first()?->empresa?->cliente_saas_id;
+        if ($clienteId === null && $empresaId !== null) {
+            $clienteId = DB::table('empresa')->where('id', $empresaId)->value('cliente_saas_id');
+        }
+        if ($clienteId !== null) {
+            $cliente = ClienteSaas::query()->lockForUpdate()->findOrFail($clienteId);
+            $cliente->assertCanCreateUsuario();
+        }
     }
 
     protected function afterUpdate(Model $record, Request $request): void

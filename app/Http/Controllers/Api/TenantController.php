@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ClienteSaasStatus;
 use App\Events\EstabelecimentoInativado;
+use App\Models\ClienteSaas;
 use App\Models\Empresa;
 use App\Models\Estabelecimento;
 use App\Models\HistoricoAlteracao;
+use App\Rules\ValidCnpj;
 use App\Support\Tenancy\EmpresaContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -22,28 +27,99 @@ final class TenantController extends BaseApiController
 
     protected function storeRules(): array
     {
-        return ['razao_social' => ['required', 'string', 'max:255'], 'nome_fantasia' => ['nullable', 'string', 'max:255'], 'cnpj' => ['required', 'digits:14'], 'status' => ['boolean']];
+        return ['razao_social' => ['required', 'string', 'max:255'], 'nome_fantasia' => ['nullable', 'string', 'max:255'], 'cnpj' => ['required', 'digits:14', new ValidCnpj], 'status' => ['boolean']];
     }
 
     protected function updateRules(int $id): array
     {
-        return ['razao_social' => ['sometimes', 'string', 'max:255'], 'nome_fantasia' => ['nullable', 'string', 'max:255'], 'cnpj' => ['sometimes', 'digits:14'], 'status' => ['boolean']];
+        return ['razao_social' => ['sometimes', 'string', 'max:255'], 'nome_fantasia' => ['nullable', 'string', 'max:255'], 'cnpj' => ['sometimes', 'digits:14', new ValidCnpj], 'status' => ['boolean']];
     }
 
     public function empresas(Request $request): JsonResponse
     {
         $usuario = $request->user();
-        $empresas = $usuario->perfil === 'superadmin'
-            ? Empresa::query()->where('status', true)->with(['estabelecimentos' => fn ($query) => $query->where('status', true)])->get()
-            : Empresa::query()->whereKey($usuario->empresa_id)->where('status', true)->with(['estabelecimentos' => fn ($query) => $query->where('status', true)])->get();
+        $query = Empresa::query()
+            ->where('status', true)
+            ->whereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value));
 
-        return response()->json(['data' => $empresas]);
+        if ($usuario->isRoot()) {
+            $query->with(['estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true)]);
+        } elseif ($usuario->empresa_id === null) {
+            $query->whereKey(-1);
+        } elseif (in_array($usuario->perfil, ['administrador', 'superadmin'], true)) {
+            $query->whereKey($usuario->empresa_id)
+                ->with(['estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true)]);
+        } else {
+            $query->whereKey($usuario->empresa_id)
+                ->whereHas('estabelecimentos', function (Builder $estabelecimentos) use ($usuario): void {
+                    $estabelecimentos->where('status', true)
+                        ->whereHas('usuarios', fn (Builder $usuarios): Builder => $usuarios
+                            ->whereKey($usuario->id)
+                            ->where('usuario_estabelecimento.status', true));
+                })->with(['estabelecimentos' => function ($estabelecimentos) use ($usuario): void {
+                    $estabelecimentos->where('status', true)
+                        ->whereHas('usuarios', fn (Builder $usuarios): Builder => $usuarios
+                            ->whereKey($usuario->id)
+                            ->where('usuario_estabelecimento.status', true));
+                }]);
+        }
+
+        $empresas = $query->orderBy('razao_social')->get();
+
+        $response = ['data' => $empresas];
+        if ($usuario->empresa_id === null && ! $usuario->isRoot()) {
+            $response['onboarding_required'] = true;
+            $response['onboarding_reason'] = 'empresa_nao_configurada';
+        }
+
+        return response()->json($response);
+    }
+
+    public function storeEmpresa(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        $data = $request->validate([
+            'razao_social' => ['required', 'string', 'max:255'],
+            'nome_fantasia' => ['nullable', 'string', 'max:255'],
+            'cnpj' => ['required', 'digits:14', new ValidCnpj, 'unique:empresa,cnpj'],
+            'codigo_estabelecimento' => ['nullable', 'string', 'max:30'],
+            'nome_estabelecimento' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'endereco' => ['sometimes', 'array'],
+            'endereco.pais' => ['sometimes', 'string', 'max:50'], 'endereco.estado' => ['nullable', 'string', 'max:100'],
+            'endereco.cidade' => ['nullable', 'string', 'max:100'], 'endereco.cep' => ['nullable', 'string', 'max:9'],
+            'endereco.logradouro' => ['nullable', 'string', 'max:255'], 'endereco.numero' => ['nullable', 'string', 'max:20'],
+            'endereco.complemento' => ['nullable', 'string', 'max:100'], 'endereco.bairro' => ['nullable', 'string', 'max:100'],
+        ]);
+        $clienteId = $usuario->empresa?->cliente_saas_id;
+        abort_unless($clienteId !== null, 422, 'O usuário não possui cliente SaaS associado.');
+
+        $empresa = DB::transaction(function () use ($data, $clienteId, $request): Empresa {
+            $cliente = ClienteSaas::query()->lockForUpdate()->findOrFail($clienteId);
+            $cliente->assertCanCreateEmpresa();
+            $cliente->assertCanCreateEstabelecimento(true);
+            $empresa = Empresa::create([
+                'cliente_saas_id' => $cliente->id, 'razao_social' => $data['razao_social'],
+                'nome_fantasia' => $data['nome_fantasia'] ?? null, 'cnpj' => $data['cnpj'], 'status' => true,
+            ]);
+            $estabelecimento = $empresa->estabelecimentos()->create([
+                'codigo' => $data['codigo_estabelecimento'] ?? 'MATRIZ', 'nome' => $data['nome_estabelecimento'] ?? $data['razao_social'],
+                'cnpj' => $data['cnpj'], 'matriz' => true, 'status' => true,
+            ]);
+            if (isset($data['endereco'])) {
+                $estabelecimento->salvarEndereco($data['endereco']);
+            }
+            $this->writeAudit($request, 'empresa', $empresa->id, 'criacao', null, $empresa->toArray());
+
+            return $empresa->load('estabelecimentos');
+        });
+
+        return response()->json(['data' => $empresa], 201);
     }
 
     public function estabelecimentos(Request $request): JsonResponse
     {
         $context = app(EmpresaContext::class);
-        $query = $request->user()->perfil === 'superadmin'
+        $query = in_array($request->user()->perfil, ['superadmin', 'administrador'], true)
             ? Estabelecimento::query()->where('empresa_id', $context->empresaId())
             : $request->user()->estabelecimentos()->where('empresa_id', $context->empresaId())->wherePivot('status', true);
 
@@ -58,16 +134,27 @@ final class TenantController extends BaseApiController
             'empresa_id' => ['required', 'integer', 'exists:empresa,id'],
             'estabelecimento_id' => ['nullable', 'integer', 'exists:estabelecimento,id'],
         ]);
-        if ($validated['estabelecimento_id'] !== null && ! Estabelecimento::query()
-            ->whereKey($validated['estabelecimento_id'])
+        $estabelecimentoId = $validated['estabelecimento_id'] ?? null;
+        if (! Empresa::query()
+            ->whereKey($validated['empresa_id'])
+            ->where('status', true)
+            ->whereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value))
+            ->exists()) {
+            throw ValidationException::withMessages(['empresa_id' => ['A empresa deve estar ativa e vinculada a um cliente SaaS ativo.']]);
+        }
+        if ($estabelecimentoId !== null && ! Estabelecimento::query()
+            ->whereKey($estabelecimentoId)
             ->where('empresa_id', $validated['empresa_id'])
             ->where('status', true)
+            ->whereHas('empresa', fn (Builder $empresa): Builder => $empresa
+                ->where('status', true)
+                ->whereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value)))
             ->exists()) {
             throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento não pertence à empresa ativa selecionada.']]);
         }
         $request->headers->set('X-Empresa-Id', (string) $validated['empresa_id']);
-        if (isset($validated['estabelecimento_id'])) {
-            $request->headers->set('X-Estabelecimento-Id', (string) $validated['estabelecimento_id']);
+        if ($estabelecimentoId !== null) {
+            $request->headers->set('X-Estabelecimento-Id', (string) $estabelecimentoId);
         } else {
             $request->headers->remove('X-Estabelecimento-Id');
         }
@@ -85,7 +172,7 @@ final class TenantController extends BaseApiController
         $data = $request->validate([
             'codigo' => ['required', 'string', 'max:30', Rule::unique('estabelecimento', 'codigo')->where('empresa_id', $context->empresaId())],
             'nome' => ['required', 'string', 'max:150'],
-            'cnpj' => ['required', 'digits:14', Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $context->empresaId())],
+            'cnpj' => ['required', 'digits:14', new ValidCnpj, Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $context->empresaId())],
             'matriz' => ['boolean'], 'status' => ['boolean'],
             'endereco' => ['sometimes', 'array'],
             'endereco.pais' => ['sometimes', 'string', 'max:50'], 'endereco.estado' => ['nullable', 'string', 'max:100'],
@@ -115,7 +202,7 @@ final class TenantController extends BaseApiController
         $data = $request->validate([
             'codigo' => ['sometimes', 'string', 'max:30', Rule::unique('estabelecimento', 'codigo')->where('empresa_id', $context->empresaId())->ignore($record->id)],
             'nome' => ['sometimes', 'string', 'max:150'],
-            'cnpj' => ['sometimes', 'digits:14', Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $context->empresaId())->ignore($record->id)],
+            'cnpj' => ['sometimes', 'digits:14', new ValidCnpj, Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $context->empresaId())->ignore($record->id)],
             'matriz' => ['sometimes', 'boolean'], 'status' => ['sometimes', 'boolean'],
             'endereco' => ['sometimes', 'array'],
             'endereco.pais' => ['sometimes', 'string', 'max:50'], 'endereco.estado' => ['nullable', 'string', 'max:100'],

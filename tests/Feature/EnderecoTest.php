@@ -30,7 +30,7 @@ class EnderecoTest extends TestCase
         $this->autenticar();
 
         $fornecedorResponse = $this->withHeaders($this->contexto())->postJson(route('fornecedores.store'), [
-            'razao_social' => 'AQUISIO Fornecedor Endereço', 'cnpj' => '56789012000123',
+            'razao_social' => 'AQUISIO Fornecedor Endereço', 'cnpj' => '04252011000110',
             'endereco' => ['pais' => 'Brasil', 'cidade' => 'Belo Horizonte', 'logradouro' => 'Rua do Fornecedor AQUISIO'],
         ]);
         $fornecedorResponse->assertCreated();
@@ -38,7 +38,7 @@ class EnderecoTest extends TestCase
             'endereco' => ['pais' => 'Brasil', 'cidade' => 'São Paulo', 'logradouro' => 'Rua da Matriz AQUISIO'],
         ])->assertOk();
 
-        $fornecedor = Fornecedor::where('cnpj', '56789012000123')->firstOrFail();
+        $fornecedor = Fornecedor::where('cnpj', '04252011000110')->firstOrFail();
         $this->assertDatabaseHas('endereco', ['endereçavel_type' => Fornecedor::class, 'endereçavel_id' => $fornecedor->id, 'cidade' => 'Belo Horizonte']);
         $this->assertDatabaseHas('endereco', ['endereçavel_id' => $this->estabelecimento->id, 'cidade' => 'São Paulo']);
     }

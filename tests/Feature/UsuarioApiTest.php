@@ -113,12 +113,12 @@ class UsuarioApiTest extends TestCase
         $superadmin = Usuario::forceCreate([
             'matricula' => 'ROOT-'.uniqid(), 'departamento_id' => $this->departamento->id,
             'nome' => 'Root de Teste', 'email' => 'root.'.uniqid().'@scopi.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
         $usuario = Usuario::forceCreate([
             'matricula' => 'USR-'.uniqid(), 'departamento_id' => $this->departamento->id,
             'nome' => 'Usuário Alvo', 'email' => 'alvo.'.uniqid().'@scopi.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'usuario', 'status' => true,
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'usuario', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
         Sanctum::actingAs($superadmin);
 
@@ -133,12 +133,12 @@ class UsuarioApiTest extends TestCase
         $superadmin = Usuario::forceCreate([
             'matricula' => 'ROOT-'.uniqid(), 'departamento_id' => $this->departamento->id,
             'nome' => 'Superadmin de Teste', 'email' => 'superadmin.'.uniqid().'@scopi.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
         $usuario = Usuario::forceCreate([
             'matricula' => 'USR-'.uniqid(), 'departamento_id' => $this->departamento->id,
             'nome' => 'Usuário Alvo', 'email' => 'alvo.'.uniqid().'@scopi.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'usuario', 'status' => true,
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'usuario', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
         Sanctum::actingAs($superadmin);
 
@@ -154,12 +154,12 @@ class UsuarioApiTest extends TestCase
         $superadmin = Usuario::forceCreate([
             'matricula' => 'ROOT-'.uniqid(), 'departamento_id' => $this->departamento->id,
             'nome' => 'Superadmin de Teste', 'email' => 'superadmin.'.uniqid().'@scopi.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-CANONICO-'.uniqid(), 'departamento_id' => $this->departamento->id,
             'nome' => 'Root', 'email' => 'root@scopi.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true,
+            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
         Sanctum::actingAs($superadmin);
 
@@ -175,6 +175,7 @@ class UsuarioApiTest extends TestCase
         $usuario = Usuario::forceCreate([
             'matricula' => 'MAT-'.uniqid(),
             'departamento_id' => $this->departamento->id,
+            'empresa_id' => $this->empresa->id,
             'nome' => 'Nome Antigo',
             'email' => 'antigo.'.uniqid().'@scopi.com',
             'senha' => 'Segredo123',
@@ -208,6 +209,7 @@ class UsuarioApiTest extends TestCase
             'senha' => 'Segredo123',
             'perfil' => 'cadastrador',
             'status' => true,
+            'empresa_id' => $this->empresa->id,
         ]);
 
         $response = $this->getJson(route('usuarios.index', ['matricula' => $uniqueMatricula]));

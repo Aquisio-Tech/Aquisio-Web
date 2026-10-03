@@ -9,12 +9,23 @@ use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
     use DatabaseTransactions;
+
+    private function postJsonComCsrf(string $url, array $data): TestResponse
+    {
+        $token = bin2hex(random_bytes(16));
+
+        return $this->withSession(['_token' => $token])
+            ->withHeader('Origin', 'http://localhost')
+            ->withHeader('X-CSRF-TOKEN', $token)
+            ->postJson($url, $data);
+    }
 
     private function criarUsuario(array $atributos = []): Usuario
     {
@@ -45,7 +56,7 @@ class AuthTest extends TestCase
             'senha' => Hash::make('MinhaSenha@123'),
         ]);
 
-        $response = $this->postJson(route('auth.login'), [
+        $response = $this->postJsonComCsrf(route('auth.login'), [
             'email' => 'login.valido@scopi.com',
             'senha' => 'MinhaSenha@123',
         ]);
@@ -53,9 +64,11 @@ class AuthTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonStructure([
                 'message',
-                'token',
                 'usuario' => ['id', 'nome', 'email', 'departamento'],
             ]);
+
+        $response->assertJsonMissing(['token']);
+        $response->assertCookie(config('session.cookie'));
 
         $this->assertEquals(0, $usuario->fresh()->tentativas_falhas);
     }
@@ -67,7 +80,7 @@ class AuthTest extends TestCase
             'senha' => Hash::make('Correta@123'),
         ]);
 
-        $response = $this->postJson(route('auth.login'), [
+        $response = $this->postJsonComCsrf(route('auth.login'), [
             'email' => 'senha.errada@scopi.com',
             'senha' => 'Incorreta@123',
         ]);
@@ -90,7 +103,7 @@ class AuthTest extends TestCase
             'ultima_tentativa' => now(),
         ]);
 
-        $response = $this->postJson(route('auth.login'), [
+        $response = $this->postJsonComCsrf(route('auth.login'), [
             'email' => 'bloqueio@scopi.com',
             'senha' => 'Incorreta@123',
         ]);
@@ -111,7 +124,7 @@ class AuthTest extends TestCase
             'email' => 'recuperar@scopi.com',
         ]);
 
-        $response = $this->postJson(route('auth.esqueci-senha'), [
+        $response = $this->postJsonComCsrf(route('auth.esqueci-senha'), [
             'email' => 'recuperar@scopi.com',
         ]);
 
@@ -141,7 +154,7 @@ class AuthTest extends TestCase
         ]);
 
         // OWASP: validar-token somente via POST com token no body.
-        $response = $this->postJson(route('auth.validar-token'), ['token' => $token]);
+        $response = $this->postJsonComCsrf(route('auth.validar-token'), ['token' => $token]);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -149,7 +162,7 @@ class AuthTest extends TestCase
             ])
             ->assertJsonMissing(['email']);
 
-        $responseInvalido = $this->postJson(route('auth.validar-token'), ['token' => str_repeat('a', 64)]);
+        $responseInvalido = $this->postJsonComCsrf(route('auth.validar-token'), ['token' => str_repeat('a', 64)]);
         $responseInvalido->assertStatus(404)
             ->assertJson(['valido' => false]);
     }
@@ -169,7 +182,7 @@ class AuthTest extends TestCase
             'criado_em' => now(),
         ]);
 
-        $response = $this->postJson(route('auth.redefinir-senha'), [
+        $response = $this->postJsonComCsrf(route('auth.redefinir-senha'), [
             'token' => $token,
             'senha' => 'NovaSenha@9876',
             'senha_confirmacao' => 'NovaSenha@9876',

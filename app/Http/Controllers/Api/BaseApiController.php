@@ -123,6 +123,8 @@ abstract class BaseApiController extends Controller
         //
     }
 
+    protected function beforeStore(Request $request): void {}
+
     protected function afterUpdate(Model $record, Request $request): void
     {
         //
@@ -196,6 +198,7 @@ abstract class BaseApiController extends Controller
 
         $record = DB::transaction(function () use ($data, $request) {
             $record = $this->model()::make();
+            $this->beforeStore($request);
             $this->fillAndSave($record, $this->persistData($data));
             $this->afterStore($record, $request);
 

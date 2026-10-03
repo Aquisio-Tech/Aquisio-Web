@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartamentoController;
 use App\Http\Controllers\Api\FornecedorController;
 use App\Http\Controllers\Api\NotaFiscalController;
+use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OrdemCompraController;
 use App\Http\Controllers\Api\PortalCotacaoController;
 use App\Http\Controllers\Api\ProdutoController;
@@ -17,7 +18,14 @@ use App\Http\Controllers\Api\SolicitacaoProdutoController;
 use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\UnidadeMedidaController;
 use App\Http\Controllers\Api\UsuarioController;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
+
+// Cookie XSRF legível pelo cliente apenas para ser copiado ao header; a sessão
+// de autenticação permanece HttpOnly. O endpoint é deliberadamente GET.
+Route::get('sanctum/csrf-cookie', function (): Response {
+    return response()->noContent();
+})->middleware('web')->name('sanctum.csrf-cookie');
 
 // Rotas públicas de Autenticação e Recuperação de Senha
 // OWASP: throttle estrito 5 req/min por IP nas rotas sensíveis (brute-force/
@@ -26,7 +34,7 @@ Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1')->name('auth.login');
     Route::post('logout', [AuthController::class, 'logout'])
-        ->middleware('throttle:30,1')->name('auth.logout');
+        ->middleware(['auth:sanctum', 'throttle:30,1'])->name('auth.logout');
     Route::post('esqueci-senha', [AuthController::class, 'solicitarRecuperacao'])
         ->middleware('throttle:5,1')->name('auth.esqueci-senha');
     Route::post('recuperar-senha', [AuthController::class, 'solicitarRecuperacao'])
@@ -53,6 +61,8 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
     Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
     Route::get('auth/contextos', [TenantController::class, 'empresas'])->name('auth.contextos');
     Route::post('auth/contexto', [TenantController::class, 'selecionar'])->name('auth.contexto.selecionar');
+    Route::post('onboarding/empresa', [OnboardingController::class, 'store'])->name('onboarding.empresa.store');
+    Route::post('empresas', [TenantController::class, 'storeEmpresa'])->middleware('perfil:administrador')->name('empresas.store');
     Route::middleware('tenant')->group(function () {
         Route::get('estabelecimentos', [TenantController::class, 'estabelecimentos'])->name('estabelecimentos.index');
         Route::post('estabelecimentos', [TenantController::class, 'storeEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.store');
@@ -100,7 +110,9 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
 
 Route::middleware(['auth:sanctum', 'perfil', 'superadmin'])->prefix('admin')->group(function () {
     Route::apiResource('clientes-saas', ClienteSaasController::class)->parameters(['clientes-saas' => 'clienteSaas'])->middleware('superadmin');
-    Route::apiResource('empresas', RootAdminController::class);
+    Route::get('clientes-saas/{clienteSaas}/administrador-opcoes', [ClienteSaasController::class, 'administratorOptions'])->name('clientes-saas.administrator-options');
+    Route::post('clientes-saas/{clienteSaas}/administrador', [ClienteSaasController::class, 'assignAdministrator'])->name('clientes-saas.administrator.assign');
+    Route::apiResource('empresas', RootAdminController::class)->names('admin.empresas');
     Route::get('empresas/{empresa}/estabelecimentos', [RootAdminController::class, 'estabelecimentos'])->name('admin.empresas.estabelecimentos.index');
     Route::post('empresas/{empresa}/estabelecimentos', [RootAdminController::class, 'storeEstabelecimento'])->name('admin.empresas.estabelecimentos.store');
     Route::match(['put', 'patch'], 'empresas/{empresa}/estabelecimentos/{estabelecimento}', [RootAdminController::class, 'updateEstabelecimento'])->name('admin.empresas.estabelecimentos.update');

@@ -29,6 +29,7 @@ class DashboardTest extends TestCase
         $usuario = Usuario::forceCreate([
             'matricula' => 'MAT-'.uniqid(),
             'departamento_id' => $dep->id,
+            'empresa_id' => $this->empresa->id,
             'nome' => 'Usuário Dashboard',
             'email' => 'dash.'.uniqid().'@scopi.com',
             'senha' => 'Segredo@123',

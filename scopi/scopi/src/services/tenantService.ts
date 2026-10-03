@@ -21,10 +21,49 @@ export type Empresa = {
 
 export type AdminOverview = { empresas: number; empresas_ativas: number; estabelecimentos: number; usuarios: number }
 
+export type OnboardingInput = {
+  razao_social: string
+  nome_fantasia?: string
+  cnpj: string
+  codigo_estabelecimento?: string
+  nome_estabelecimento: string
+}
+
+export type OnboardingResponse = {
+  empresa: Empresa
+  estabelecimento: Estabelecimento
+  usuario?: { id: number; departamento_id: number; departamento?: unknown }
+  contexto: { empresa_id: number; estabelecimento_id: number }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/**
+ * A empresa returned by some endpoints does not eager-load establishments.
+ * Keep that response usable without treating a missing context as valid.
+ */
+export function normalizeEmpresa(value: unknown): Empresa {
+  if (!isRecord(value) || typeof value.id !== 'number') {
+    throw new Error('A resposta de contexto contém uma empresa inválida.')
+  }
+
+  return {
+    ...value,
+    id: value.id,
+    razao_social: typeof value.razao_social === 'string' ? value.razao_social : '',
+    cnpj: typeof value.cnpj === 'string' ? value.cnpj : '',
+    estabelecimentos: Array.isArray(value.estabelecimentos) ? value.estabelecimentos as Estabelecimento[] : [],
+  } as Empresa
+}
+
 export const tenantService = {
   async list(): Promise<Empresa[]> {
-    const response = await apiRequest<{ data: Empresa[] }>('/auth/contextos')
-    return response.data
+    const response = await apiRequest<{ data?: Empresa[]; contextos?: Empresa[] } | Empresa[]>('/auth/contextos')
+    const data = Array.isArray(response) ? response : response.data ?? response.contextos
+    if (!Array.isArray(data)) throw new Error('A resposta de contexto não contém uma lista de empresas.')
+    return data.map(normalizeEmpresa)
   },
 
   async select(empresaId: number, estabelecimentoId?: number): Promise<void> {
@@ -34,8 +73,27 @@ export const tenantService = {
     })
   },
 
+  async completeOnboarding(input: OnboardingInput): Promise<OnboardingResponse> {
+    const response = await apiRequest<{ data?: OnboardingResponse } & Partial<OnboardingResponse>>('/onboarding/empresa', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+    const data = response.data ?? response
+    if (!isRecord(data) || !isRecord(data.empresa) || !isRecord(data.estabelecimento)) {
+      throw new Error('A resposta do onboarding não contém o contexto criado.')
+    }
+
+    const empresa = normalizeEmpresa(data.empresa)
+    const estabelecimento = data.estabelecimento as Estabelecimento
+    if (typeof estabelecimento.id !== 'number' || typeof estabelecimento.empresa_id !== 'number') {
+      throw new Error('A resposta do onboarding contém um estabelecimento inválido.')
+    }
+
+    return { ...data, empresa: { ...empresa, estabelecimentos: [estabelecimento] }, estabelecimento } as OnboardingResponse
+  },
+
   async createEmpresa(input: Pick<Empresa, 'razao_social' | 'nome_fantasia' | 'cnpj'>): Promise<Empresa> {
-    const response = await apiRequest<{ data: Empresa }>('/admin/empresas', { method: 'POST', body: JSON.stringify(input) })
+    const response = await apiRequest<{ data: Empresa }>('/empresas', { method: 'POST', body: JSON.stringify({ ...input, nome_estabelecimento: input.nome_fantasia || input.razao_social }) })
     return response.data
   },
 

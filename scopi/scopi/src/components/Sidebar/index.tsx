@@ -229,7 +229,7 @@ function TenantSwitcher() {
           </div>
         </div>
       )}
-      {error && <p className="sidebar__tenant-error" role="alert">{error}</p>}
+      {error && <p className="sidebar__tenant-error" role="alert">Não foi possível carregar os contextos.</p>}
     </div>
   )
 }

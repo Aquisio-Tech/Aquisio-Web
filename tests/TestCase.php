@@ -7,6 +7,7 @@ use App\Models\Estabelecimento;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -20,7 +21,7 @@ abstract class TestCase extends BaseTestCase
 
         $this->empresa = Empresa::updateOrCreate(
             ['cnpj' => '00000000000999'],
-            ['razao_social' => 'AQUISIO', 'nome_fantasia' => 'AQUISIO', 'status' => true],
+            ['cliente_saas_id' => null, 'razao_social' => 'AQUISIO', 'nome_fantasia' => 'AQUISIO', 'status' => true],
         );
         $this->estabelecimento = Estabelecimento::updateOrCreate(
             ['empresa_id' => $this->empresa->id, 'codigo' => 'TESTE'],
@@ -28,8 +29,9 @@ abstract class TestCase extends BaseTestCase
         );
 
         Event::listen('eloquent.created: '.Usuario::class, function (Usuario $usuario): void {
-            if ($usuario->empresa_id === null) {
-                $usuario->forceFill(['empresa_id' => $this->empresa->id])->saveQuietly();
+            if ((int) $usuario->empresa_id !== $this->empresa->id
+                || ($usuario->departamento_id !== null && (int) $usuario->departamento?->empresa_id !== $this->empresa->id)) {
+                return;
             }
 
             $usuario->estabelecimentos()->syncWithoutDetaching([
@@ -41,5 +43,17 @@ abstract class TestCase extends BaseTestCase
                 ],
             ]);
         });
+    }
+
+    protected function createCanonicalRoot(): Usuario
+    {
+        return Usuario::forceCreate([
+            'nome' => 'Root',
+            'email' => 'root@scopi.com',
+            'senha' => Hash::make('Senha@123456'),
+            'perfil' => 'superadmin',
+            'status' => true,
+            'empresa_id' => null,
+        ]);
     }
 }

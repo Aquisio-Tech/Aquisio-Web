@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import PageHeader from '../../../components/PageHeader'
 import { tenantService, type Empresa, type Estabelecimento } from '../../../services/tenantService'
 import './style.css'
+import { maskCnpj, onlyDigits } from '../../../utils/masks'
+import { useCnpjLookup } from '../../../hooks/useCnpjLookup'
 
 const emptyCompany = { razao_social: '', nome_fantasia: '', cnpj: '', status: true }
 const emptyBranch = { codigo: '', nome: '', cnpj: '', matriz: false, status: true }
@@ -18,6 +20,8 @@ function Empresas() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
+  const companyLookup = useCnpjLookup((data) => setCompany((current) => ({ ...current, razao_social: current.razao_social || data.razao_social || '', nome_fantasia: current.nome_fantasia || data.nome_fantasia || '' })))
+  const branchLookup = useCnpjLookup((data) => setBranch((current) => ({ ...current, nome: current.nome || data.nome_fantasia || '' })))
 
   const selected = useMemo(() => empresas.find((empresa) => empresa.id === selectedId) ?? empresas[0], [empresas, selectedId])
 
@@ -37,13 +41,21 @@ function Empresas() {
 
   useEffect(() => { void load() }, [])
 
+  useEffect(() => {
+    if (editingCompany) setCompany((current) => ({ ...current, cnpj: maskCnpj(current.cnpj) }))
+  }, [editingCompany])
+
+  useEffect(() => {
+    if (editingBranch) setBranch((current) => ({ ...current, cnpj: maskCnpj(current.cnpj) }))
+  }, [editingBranch])
+
   async function handleCompanySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSaving(true)
     setFormError('')
     try {
-      if (editingCompany) await tenantService.updateEmpresa(editingCompany.id, { ...company, cnpj: company.cnpj.replace(/\D/g, '') })
-      else await tenantService.createEmpresa({ ...company, cnpj: company.cnpj.replace(/\D/g, '') })
+       if (editingCompany) await tenantService.updateEmpresa(editingCompany.id, { ...company, cnpj: onlyDigits(company.cnpj) })
+       else await tenantService.createEmpresa({ ...company, cnpj: onlyDigits(company.cnpj) })
       setCompany(emptyCompany)
       setEditingCompany(null)
       setCompanyOpen(false)
@@ -59,7 +71,7 @@ function Empresas() {
     setSaving(true)
     setFormError('')
     try {
-      const payload = { ...branch, cnpj: branch.cnpj.replace(/\D/g, '') }
+       const payload = { ...branch, cnpj: onlyDigits(branch.cnpj) }
       if (editingBranch) await tenantService.updateAdminEstabelecimento(selected.id, editingBranch.id, payload)
       else await tenantService.createAdminEstabelecimento(selected.id, payload)
       setBranch(emptyBranch)
@@ -93,13 +105,13 @@ function Empresas() {
          <form className="branch-form" onSubmit={handleBranchSave}>
           <label>Código<input value={branch.codigo} onChange={(event) => setBranch({ ...branch, codigo: event.target.value })} placeholder="Ex.: FIL-001" /></label>
           <label>Nome<input value={branch.nome} onChange={(event) => setBranch({ ...branch, nome: event.target.value })} placeholder="Nome da unidade" /></label>
-          <label>CNPJ<input value={branch.cnpj} onChange={(event) => setBranch({ ...branch, cnpj: event.target.value })} placeholder="00.000.000/0000-00" inputMode="numeric" /></label>
+            <label>CNPJ<input value={branch.cnpj} onChange={(event) => setBranch({ ...branch, cnpj: maskCnpj(event.target.value) })} onBlur={() => void branchLookup.lookup(branch.cnpj)} placeholder="00.000.000/0000-00" inputMode="numeric" /><small role="status" aria-live="polite">{branchLookup.loading ? 'Consultando CNPJ…' : branchLookup.error || ''}</small></label>
           <label className="branch-check"><input type="checkbox" checked={branch.matriz} onChange={(event) => setBranch({ ...branch, matriz: event.target.checked })} /> Esta unidade é a matriz</label>
            <div className="branch-form__actions"><button className="btn-primary" type="submit" disabled={saving || !selected}>{saving ? 'Salvando...' : editingBranch ? 'Salvar estabelecimento' : 'Cadastrar estabelecimento'}</button>{editingBranch && <button type="button" className="btn-secondary" onClick={() => { setEditingBranch(null); setBranch(emptyBranch) }}>Cancelar</button>}</div>
           {formError && <p className="form-error" role="alert">{formError}</p>}
         </form>
       </section>
-      {companyOpen && <div className="empresas-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-company-title"><form className="empresas-dialog" onSubmit={handleCompanySubmit}><h2 id="new-company-title">{editingCompany ? 'Editar empresa' : 'Nova empresa'}</h2><label>Razão social<input required value={company.razao_social} onChange={(event) => setCompany({ ...company, razao_social: event.target.value })} /></label><label>Nome fantasia<input value={company.nome_fantasia} onChange={(event) => setCompany({ ...company, nome_fantasia: event.target.value })} /></label><label>CNPJ<input required inputMode="numeric" value={company.cnpj} onChange={(event) => setCompany({ ...company, cnpj: event.target.value })} /></label><label><input type="checkbox" checked={company.status} onChange={(event) => setCompany({ ...company, status: event.target.checked })} /> Ativa</label><div><button type="button" className="btn-secondary" onClick={() => { setCompanyOpen(false); setEditingCompany(null) }}>Cancelar</button><button className="btn-primary" type="submit" disabled={saving}>Salvar</button></div></form></div>}
+        {companyOpen && <div className="empresas-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-company-title"><form className="empresas-dialog" onSubmit={handleCompanySubmit}><h2 id="new-company-title">{editingCompany ? 'Editar empresa' : 'Nova empresa'}</h2><label>Razão social<input required value={company.razao_social} onChange={(event) => setCompany({ ...company, razao_social: event.target.value })} /></label><label>Nome fantasia<input value={company.nome_fantasia} onChange={(event) => setCompany({ ...company, nome_fantasia: event.target.value })} /></label><label>CNPJ<input required inputMode="numeric" value={company.cnpj} onChange={(event) => setCompany({ ...company, cnpj: maskCnpj(event.target.value) })} onBlur={() => void companyLookup.lookup(company.cnpj)} /><small role="status" aria-live="polite">{companyLookup.loading ? 'Consultando CNPJ…' : companyLookup.error || ''}</small></label><label><input type="checkbox" checked={company.status} onChange={(event) => setCompany({ ...company, status: event.target.checked })} /> Ativa</label><div><button type="button" className="btn-secondary" onClick={() => { setCompanyOpen(false); setEditingCompany(null) }}>Cancelar</button><button className="btn-primary" type="submit" disabled={saving}>Salvar</button></div></form></div>}
     </div>
   )
 }

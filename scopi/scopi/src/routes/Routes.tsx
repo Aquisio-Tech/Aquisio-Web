@@ -11,6 +11,7 @@ const RedefinirSenha = lazy(() => import('../pages/RecuperarSenha/Redefinir'))
 const Inicio = lazy(() => import('../pages/Inicio'))
 const Superadmin = lazy(() => import('../pages/Superadmin'))
 const SaasCustomers = lazy(() => import('../pages/Superadmin/Clientes'))
+const OnboardingEmpresa = lazy(() => import('../pages/Onboarding/Empresa'))
 
 // Páginas de Erro
 const Erro403 = lazy(() => import('../pages/Erros/Erro403'))
@@ -65,7 +66,7 @@ const PROTECTED_ROUTES: ProtectedRouteConfig[] = [
   { path: '/cadastros/categorias', component: Categorias, permission: 'categorias.view' },
   { path: '/cadastros/condicoes-pagamento', component: CondicoesPagamento, permission: 'condicoes.view' },
   { path: '/cadastros/unidades-medida', component: UnidadesMedida, permission: 'unidades.view' },
-  { path: '/cadastros/empresas', component: Empresas, permission: 'superadmin.view', requiredRole: 'superadmin' },
+  { path: '/cadastros/empresas', component: Empresas, permission: 'usuarios.manage' },
   { path: '/solicitacoes', component: SolicitacoesListagem, permission: 'solicitacoes.view' },
   { path: '/solicitacoes/autorizacoes', component: SolicitacoesAutorizacoes, permission: 'solicitacoes.authorize' },
   { path: '/cotacoes', component: Cotacoes, permission: 'cotacoes.view' },
@@ -93,6 +94,7 @@ function Routes() {
 
           {/* Rotas Protegidas no Layout Principal */}
           <Route element={<RequireAuth />}>
+            <Route path="/onboarding/empresa" element={<OnboardingEmpresa />} />
             <Route element={<DashboardLayout />}>
               <Route path="/403" element={<Erro403 />} />
               <Route path="/404" element={<Erro404 />} />

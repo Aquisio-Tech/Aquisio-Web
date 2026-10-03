@@ -2,6 +2,7 @@
 
 namespace App\Support\Tenancy;
 
+use App\Enums\ClienteSaasStatus;
 use App\Models\Empresa;
 use App\Models\Estabelecimento;
 use App\Models\Usuario;
@@ -18,31 +19,54 @@ final class EmpresaContext
     {
         $empresaId = $request->header('X-Empresa-Id');
         $empresaId = $empresaId !== null ? (int) $empresaId : $usuario->empresa_id;
-        if ($empresaId === null && $this->isSuperAdmin($usuario)) {
-            $empresaId = Empresa::query()->where('status', true)->value('id');
+        if ($empresaId === null && $usuario->isRoot()) {
+            $empresaId = Empresa::query()
+                ->where('status', true)
+                ->where(function ($query): void {
+                    $query->whereNull('cliente_saas_id')
+                        ->orWhereHas('clienteSaas', fn ($cliente) => $cliente->where('status', ClienteSaasStatus::Ativo->value));
+                })
+                ->value('id');
         }
 
-        if ($empresaId < 1 || (! $this->isSuperAdmin($usuario) && $empresaId !== (int) $usuario->empresa_id)) {
+        $empresaAutorizada = $usuario->isRoot()
+            || ($usuario->empresa_id !== null && (int) $usuario->empresa_id === $empresaId);
+        if ($empresaId < 1 || ! $empresaAutorizada) {
             throw new AccessDeniedHttpException('Empresa não autorizada para este usuário.');
         }
 
-        $empresa = Empresa::query()->whereKey($empresaId)->where('status', true)->first();
+        $empresa = Empresa::query()
+            ->whereKey($empresaId)
+            ->where('status', true)
+            ->where(function ($query): void {
+                $query->whereNull('cliente_saas_id')
+                    ->orWhereHas('clienteSaas', fn ($cliente) => $cliente->where('status', ClienteSaasStatus::Ativo->value));
+            })
+            ->first();
         if (! $empresa) {
             throw new AccessDeniedHttpException('Empresa não encontrada ou inativa.');
         }
 
         $estabelecimentoId = $request->header('X-Estabelecimento-Id');
-        $estabelecimentos = $this->isSuperAdmin($usuario)
+        $usuarioAdministraEmpresa = $usuario->isRoot() || $this->isSuperAdmin($usuario) || $this->isTenantAdministrator($usuario);
+        $estabelecimentos = $usuarioAdministraEmpresa
             ? $empresa->estabelecimentos()
             : $usuario->estabelecimentos()->where('empresa_id', $empresaId)->wherePivot('status', true);
+        $estabelecimentos
+            ->where('estabelecimento.status', true)
+            ->whereHas('empresa', fn ($empresaQuery) => $empresaQuery
+                ->where('status', true)
+                ->where(function ($query): void {
+                    $query->whereNull('cliente_saas_id')
+                        ->orWhereHas('clienteSaas', fn ($cliente) => $cliente->where('status', ClienteSaasStatus::Ativo->value));
+                }));
 
         if ($estabelecimentoId !== null) {
-            $estabelecimento = $estabelecimentos->whereKey((int) $estabelecimentoId)->where('estabelecimento.status', true)->first();
-        } elseif ($this->isSuperAdmin($usuario)) {
-            $estabelecimento = $estabelecimentos->where('estabelecimento.status', true)->where('matriz', true)->first()
-                ?? $estabelecimentos->where('estabelecimento.status', true)->first();
+            $estabelecimento = $estabelecimentos->whereKey((int) $estabelecimentoId)->first();
+        } elseif ($usuarioAdministraEmpresa) {
+            $estabelecimento = $estabelecimentos->orderByDesc('matriz')->first();
         } else {
-            $estabelecimento = $estabelecimentos->where('estabelecimento.status', true)->wherePivot('principal', true)->first();
+            $estabelecimento = $estabelecimentos->wherePivot('principal', true)->first();
         }
 
         if ($estabelecimentoId !== null && ! $estabelecimento) {
@@ -78,5 +102,10 @@ final class EmpresaContext
     private function isSuperAdmin(Usuario $usuario): bool
     {
         return $usuario->perfil === 'superadmin';
+    }
+
+    private function isTenantAdministrator(Usuario $usuario): bool
+    {
+        return $usuario->hasPerfil('administrador');
     }
 }

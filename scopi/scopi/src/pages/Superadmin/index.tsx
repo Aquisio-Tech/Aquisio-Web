@@ -4,6 +4,8 @@ import { apiRequest } from '../../services/api'
 import PageHeader from '../../components/PageHeader'
 import StatusPill from '../../components/StatusPill'
 import './style.css'
+import { maskCnpj, onlyDigits } from '../../utils/masks'
+import { useCnpjLookup } from '../../hooks/useCnpjLookup'
 
 type UserRecord = { id: number; nome: string; email: string; perfil: string; status?: boolean; empresa_id?: number; estabelecimentos?: Estabelecimento[] }
 type ConfigRecord = { id: number; chave: string; valor: Record<string, unknown>; descricao?: string }
@@ -61,7 +63,7 @@ function Superadmin() {
     event.preventDefault()
     setNotice(null)
     try {
-      await tenantService.createEmpresa(form)
+      await tenantService.createEmpresa({ ...form, cnpj: onlyDigits(form.cnpj) })
       setForm({ razao_social: '', nome_fantasia: '', cnpj: '' })
       setNotice('Empresa criada. A matriz deve ser cadastrada antes de liberar o contexto operacional.')
       await load()
@@ -108,7 +110,17 @@ function Overview({ empresas, users, establishments, onNavigate }: { empresas: E
 function Companies({ empresas, form, setForm, onSubmit, onAccess, onReload }: { empresas: Empresa[]; form: { razao_social: string; nome_fantasia: string; cnpj: string }; setForm: (value: { razao_social: string; nome_fantasia: string; cnpj: string }) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onAccess: (id: number) => void; onReload: () => Promise<void> }) {
   const [selected, setSelected] = useState<Empresa | null>(null)
   const [branch, setBranch] = useState({ codigo: '', nome: '', cnpj: '', matriz: false, status: true })
-  async function addBranch(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!selected) return; await tenantService.createAdminEstabelecimento(selected.id, branch); setBranch({ codigo: '', nome: '', cnpj: '', matriz: false, status: true }); await onReload() }
+  const companyLookup = useCnpjLookup((data) => setForm({ ...form, razao_social: form.razao_social || data.razao_social || '', nome_fantasia: form.nome_fantasia || data.nome_fantasia || '' }))
+  const branchLookup = useCnpjLookup((data) => setBranch((current) => ({ ...current, nome: current.nome || data.nome_fantasia || '' })))
+  useEffect(() => {
+    const cnpj = maskCnpj(form.cnpj)
+    if (cnpj !== form.cnpj) setForm({ ...form, cnpj })
+  }, [form, setForm])
+  useEffect(() => {
+    const cnpj = maskCnpj(branch.cnpj)
+    if (cnpj !== branch.cnpj) setBranch({ ...branch, cnpj })
+  }, [branch])
+  async function addBranch(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!selected) return; await tenantService.createAdminEstabelecimento(selected.id, { ...branch, cnpj: onlyDigits(branch.cnpj) }); setBranch({ codigo: '', nome: '', cnpj: '', matriz: false, status: true }); await onReload() }
   return <section className="superadmin-grid companies-layout"><article className="superadmin-panel"><div className="panel-heading"><div><span className="eyebrow">NOVO TENANT</span><h2>Empresa matriz</h2></div></div><form className="admin-form" onSubmit={onSubmit}><label htmlFor="razao-social">Razão social<input id="razao-social" required value={form.razao_social} onChange={(event) => setForm({ ...form, razao_social: event.target.value })} /></label><label htmlFor="nome-fantasia">Nome fantasia<input id="nome-fantasia" value={form.nome_fantasia} onChange={(event) => setForm({ ...form, nome_fantasia: event.target.value })} /></label><label htmlFor="cnpj">CNPJ<input id="cnpj" required inputMode="numeric" minLength={14} maxLength={14} value={form.cnpj} onChange={(event) => setForm({ ...form, cnpj: event.target.value.replace(/\D/g, '') })} /></label><button className="btn-primary" type="submit">Criar empresa</button></form>{selected && <form className="admin-form branch-form" onSubmit={addBranch}><h3>Nova filial em {selected.nome_fantasia || selected.razao_social}</h3><label htmlFor="branch-code">Código<input id="branch-code" required value={branch.codigo} onChange={(event) => setBranch({ ...branch, codigo: event.target.value })} /></label><label htmlFor="branch-name">Nome<input id="branch-name" required value={branch.nome} onChange={(event) => setBranch({ ...branch, nome: event.target.value })} /></label><label htmlFor="branch-cnpj">CNPJ<input id="branch-cnpj" required inputMode="numeric" maxLength={14} value={branch.cnpj} onChange={(event) => setBranch({ ...branch, cnpj: event.target.value.replace(/\D/g, '') })} /></label><button className="btn-secondary" type="submit">Cadastrar filial</button></form>}</article><article className="superadmin-panel table-panel"><div className="panel-heading"><div><span className="eyebrow">LISTAGEM GLOBAL</span><h2>Empresas e filiais</h2></div><span className="table-count">{empresas.length} registros</span></div><div className="table-scroll"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th>Filiais</th><th>Status</th><th>Ações</th></tr></thead><tbody>{empresas.map((empresa) => <tr key={empresa.id}><td><strong>{empresa.nome_fantasia || empresa.razao_social}</strong><small>{empresa.razao_social}</small></td><td className="tabular-nums">{empresa.cnpj}</td><td>{empresa.estabelecimentos.length}</td><td><StatusPill type="success" label="Ativa" /></td><td><button className="table-action" type="button" onClick={() => setSelected(empresa)}>Adicionar filial</button><button className="table-action" type="button" onClick={() => onAccess(empresa.id)}>Acessar contexto</button></td></tr>)}</tbody></table></div></article></section>
 }
 

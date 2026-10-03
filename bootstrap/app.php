@@ -23,6 +23,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ResolveTenantContext::class,
         ]);
 
+        // Habilita autenticação SPA por sessão/cookie e CSRF nos requests
+        // stateful. O portal usa token próprio e não depende desta sessão.
+        $middleware->statefulApi();
+        $middleware->validateCsrfTokens(except: [
+            'api/portal/*',
+            // Fluxos públicos não autenticados: a redefinição exige o token
+            // aleatório enviado por e-mail, e os demais não usam sessão.
+            'api/auth/esqueci-senha',
+            'api/auth/recuperar-senha',
+            'api/auth/validar-token',
+            'api/auth/redefinir-senha',
+        ]);
+
         // Rate limit simples por IP (120 req/min) em todas as rotas /api.
         // Limiter numerico: nao depende de RateLimiter::for('api') registrado.
         $middleware->api(append: [

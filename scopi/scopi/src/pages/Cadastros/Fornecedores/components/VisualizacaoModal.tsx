@@ -1,6 +1,7 @@
 import IconeFornecedores from '../../../../assets/iconeFornecedores.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
+import './fornecedorForms.css'
 
 interface VisualizacaoModalProps {
   isOpen: boolean
@@ -23,7 +24,7 @@ export default function VisualizacaoModal({ isOpen, onClose, fornecedor, onHisto
       primaryLabel="Fechar"
       onHistory={onHistory}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+       <div className="fornecedor-form-grid">
         <FormField label="Código" value={fornecedor.codigo} disabled />
         <FormField label="Status" value={fornecedor.status} disabled />
 
@@ -61,7 +62,7 @@ export default function VisualizacaoModal({ isOpen, onClose, fornecedor, onHisto
       )}
 
       <h4 style={{ marginTop: '24px', marginBottom: '16px', color: '#1e293b', fontSize: '15px' }}>Endereço</h4>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+       <div className="fornecedor-form-grid">
         <FormField label="CEP" value={fornecedor.cep || ''} disabled />
         <FormField label="Logradouro" value={fornecedor.logradouro || ''} disabled />
         <FormField label="Número" value={fornecedor.numero || ''} disabled />

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react'
+import { ReactNode, useEffect, useId, useRef } from 'react'
 import './style.css'
 
 export interface ModalProps {
@@ -42,10 +42,11 @@ export default function Modal({
   onHistory,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   // Handle ESC key
   useEffect(() => {
-    const modalId = Math.random().toString(36).substr(2, 9)
+    const modalId = titleId
     
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -81,7 +82,7 @@ export default function Modal({
         restoreFocusRef.current?.focus()
       }
     }
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, titleId])
 
   if (!isOpen) return null
 
@@ -91,7 +92,7 @@ export default function Modal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="ui-modal-title"
+      aria-labelledby={titleId}
     >
       <div
         className="ui-modal"
@@ -111,7 +112,7 @@ export default function Modal({
                 aria-hidden="true"
               />
             )}
-             <span id="ui-modal-title" className="ui-modal__title">{title}</span>
+              <h2 id={titleId} className="ui-modal__title">{title}</h2>
           </div>
           <div className="ui-modal__header-actions">
             {onHistory && (

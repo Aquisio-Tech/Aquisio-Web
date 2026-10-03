@@ -32,10 +32,10 @@ class FornecedorCategoriaTest extends TestCase
         $this->autenticar();
 
         $response = $this->withHeaders($this->contexto())->postJson(route('fornecedores.store'), [
-            'razao_social' => 'Fornecedor AQUISIO Principal', 'cnpj' => '23456789000180', 'categorias' => [$categoriaA->id],
+            'razao_social' => 'Fornecedor AQUISIO Principal', 'cnpj' => '04252011000110', 'categorias' => [$categoriaA->id],
         ]);
         $response->assertCreated();
-        $fornecedor = Fornecedor::where('cnpj', '23456789000180')->firstOrFail();
+        $fornecedor = Fornecedor::where('cnpj', '04252011000110')->firstOrFail();
         $this->assertDatabaseHas('fornecedor_categoria', ['fornecedor_id' => $fornecedor->id, 'categoria_id' => $categoriaA->id]);
 
         $this->withHeaders($this->contexto())->patchJson(route('fornecedores.update', $fornecedor), ['categorias' => [$categoriaB->id]])->assertOk();
@@ -49,10 +49,10 @@ class FornecedorCategoriaTest extends TestCase
         $this->autenticar();
 
         $response = $this->withHeaders($this->contexto())->postJson(route('fornecedores.store'), [
-            'razao_social' => 'AQUISIO Fornecedor Filial', 'cnpj' => '45678901000142', 'fornecedor_matriz_id' => $matriz->id,
+            'razao_social' => 'AQUISIO Fornecedor Filial', 'cnpj' => '11444777000161', 'fornecedor_matriz_id' => $matriz->id,
         ]);
 
         $response->assertCreated()->assertJsonPath('data.matriz.id', $matriz->id);
-        $this->assertDatabaseHas('fornecedor', ['cnpj' => '45678901000142', 'fornecedor_matriz_id' => $matriz->id]);
+        $this->assertDatabaseHas('fornecedor', ['cnpj' => '11444777000161', 'fornecedor_matriz_id' => $matriz->id]);
     }
 }

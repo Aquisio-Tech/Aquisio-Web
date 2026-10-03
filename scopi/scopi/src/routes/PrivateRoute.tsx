@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { usePermissions } from '../hooks/usePermissions'
 import { useSession } from '../hooks/useSession'
 import type { Permission } from '../types/permissions'
+import { useTenant } from '../context/TenantContext'
 
 type PrivateRouteProps = {
   children?: ReactNode
@@ -21,6 +22,7 @@ type PrivateRouteProps = {
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const { isAuthenticated, isLoading, user } = useSession()
   const location = useLocation()
+  const { empresas, initialized, loading, error } = useTenant()
 
   if (isLoading) {
     return (
@@ -32,6 +34,12 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/" replace state={{ from: location.pathname }} />
+  }
+
+  if (location.pathname !== '/onboarding/empresa' && user?.perfil !== 'superadmin') {
+    if (!initialized || loading) return <div role="status" aria-live="polite" style={{ padding: 24 }}>Carregando contexto...</div>
+    if (error) return <div role="alert" style={{ padding: 24 }}>Não foi possível determinar o contexto da empresa: {error}</div>
+    if (!empresas.some((empresa) => Array.isArray(empresa.estabelecimentos) && empresa.estabelecimentos.length > 0)) return <Navigate to="/onboarding/empresa" replace state={{ from: location.pathname }} />
   }
 
   return children ?? <Outlet />

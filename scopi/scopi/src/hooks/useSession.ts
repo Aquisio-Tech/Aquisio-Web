@@ -48,12 +48,8 @@ export function useSession() {
 
     sync()
 
-    // Valida com o backend de forma assíncrona se houver token
-    if (authService.isAuthenticated()) {
-      authService.fetchMe().catch(() => {
-        // Se der 401 ou token inválido, o apiRequest já limpa e redireciona
-      })
-    }
+    // A sessão está no cookie HttpOnly; a confirmação precisa vir do backend.
+    authService.fetchMe().catch(() => undefined)
 
     window.addEventListener('storage', sync)
     window.addEventListener('scopi:auth-change', sync)

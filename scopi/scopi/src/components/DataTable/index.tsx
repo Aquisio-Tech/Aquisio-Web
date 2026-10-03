@@ -137,9 +137,9 @@ const DraggableHeader = ({ header, table }: { header: any, table: any }) => {
           {flexRender(header.column.columnDef.header, header.getContext())}
         </div>
         {header.column.getCanSort() && (
-          <div className={`dt__sort-icon ${header.column.getIsSorted() ? 'is-sorted' : ''}`} onClick={header.column.getToggleSortingHandler()} title="Ordenar">
+            <button type="button" className={`dt__sort-icon ${header.column.getIsSorted() ? 'is-sorted' : ''}`} onClick={header.column.getToggleSortingHandler()} title="Ordenar" aria-label="Ordenar coluna">
             {header.column.getIsSorted() === 'desc' ? <SortDownIcon /> : <SortUpIcon />}
-          </div>
+            </button>
         )}
       </div>
       <div
@@ -297,8 +297,8 @@ function DataTable({
       cols.push({
         id: 'expand',
         header: () => null,
-        cell: ({ row }) => (
-          <button type="button" className="dt__action-btn" onClick={() => toggleExpand(row.original.id)} style={{ opacity: 1, pointerEvents: 'auto', fontSize: 16 }}>
+         cell: ({ row }) => (
+           <button type="button" className="dt__action-btn" aria-expanded={expanded.has(row.original.id)} aria-label={expanded.has(row.original.id) ? 'Recolher detalhes' : 'Expandir detalhes'} onClick={() => toggleExpand(row.original.id)} style={{ opacity: 1, pointerEvents: 'auto', fontSize: 16 }}>
             {expanded.has(row.original.id) ? '▾' : '▸'}
           </button>
         ),
@@ -337,7 +337,7 @@ function DataTable({
       id: 'actions',
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end', paddingRight: '4px' }}>
-          <button className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão">
+           <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão" aria-label="Restaurar tabela ao padrão">
             <img src={IconeReset} alt="Resetar" className="dt__reset-icon" />
           </button>
         </div>
@@ -363,7 +363,7 @@ function DataTable({
       id: 'dummy_actions',
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-          <button className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão">
+             <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão" aria-label="Restaurar tabela ao padrão">
             <img src={IconeReset} alt="Resetar" className="dt__reset-icon" />
           </button>
         </div>

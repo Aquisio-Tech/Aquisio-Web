@@ -1,17 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
 import IconeFornecedores from '../../../../assets/iconeFornecedores.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
-
-const onlyDigits = (value: string) => value.replace(/\D/g, '')
-const maskDocument = (value: string, type: string) => {
-  const digits = onlyDigits(value).slice(0, type === 'CNPJ' ? 14 : 11)
-  if (type === 'CPF') return digits.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
-  return digits.replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2')
-}
-const maskPhone = (value: string) => { const digits = onlyDigits(value).slice(0, 11); return digits.length > 10 ? digits.replace(/(\d{2})(\d{5})(\d{1,4})/, '($1) $2-$3') : digits.replace(/(\d{2})(\d{4})(\d{1,4})/, '($1) $2-$3') }
-const maskCep = (value: string) => onlyDigits(value).slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2')
+import { lookupCep } from '../../../../services/viacepService'
+import { lookupCnpj } from '../../../../services/cnpjService'
+import { maskCpfCnpj, maskTelefone, maskCep, onlyDigits } from '../../../../utils/masks'
+import './fornecedorForms.css'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -48,6 +43,31 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [cepLoading, setCepLoading] = useState(false)
+  const [cepError, setCepError] = useState('')
+  const [cnpjLoading, setCnpjLoading] = useState(false)
+  const [cnpjError, setCnpjError] = useState('')
+  const cepRequest = useRef<AbortController | null>(null)
+  const cnpjRequest = useRef<AbortController | null>(null)
+
+  const handleCnpjBlur = async () => {
+    const cnpj = onlyDigits(form.documento)
+    if (form.documentoTipo !== 'CNPJ' || cnpj.length !== 14) return
+    cnpjRequest.current?.abort()
+    const controller = new AbortController()
+    cnpjRequest.current = controller
+    setCnpjLoading(true)
+    setCnpjError('')
+    try {
+      const company = await lookupCnpj(cnpj, controller.signal)
+      if (!company || controller.signal.aborted) return
+      setForm((current) => ({ ...current,
+        razaoSocial: current.razaoSocial || company.razao_social || '', nomeFantasia: current.nomeFantasia || company.nome_fantasia || '',
+        logradouro: current.logradouro || company.logradouro || '', numero: current.numero || company.numero || '', complemento: current.complemento || company.complemento || '',
+        bairro: current.bairro || company.bairro || '', cidade: current.cidade || company.municipio || '', estado: current.estado || company.uf || '', cep: current.cep || maskCep(company.cep || ''), telefone: current.telefone || maskTelefone(company.telefone || '')
+      }))
+    } catch (cause) { if ((cause as Error).name !== 'AbortError') setCnpjError('Consulta de CNPJ indisponível. Você pode continuar o cadastro manualmente.') } finally { if (!controller.signal.aborted) setCnpjLoading(false) }
+  }
 
   useEffect(() => {
     if (isOpen) {
@@ -81,12 +101,15 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
   }, [isOpen])
 
   const handleCepBlur = async () => {
-    const cep = form.cep.replace(/\D/g, '')
+    const cep = onlyDigits(form.cep)
     if (cep.length === 8) {
+      cepRequest.current?.abort()
+      const controller = new AbortController()
+      cepRequest.current = controller
+      setCepLoading(true); setCepError('')
       try {
-        const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`)
-        const data = await res.json()
-        if (!data.erro) {
+        const data = await lookupCep(cep, controller.signal)
+        if (data) {
           setForm(prev => ({
             ...prev,
             logradouro: data.logradouro,
@@ -95,10 +118,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
             estado: data.uf,
             pais: 'Brasil'
           }))
-        }
-      } catch (err) {
-        console.error('Erro ao buscar CEP', err)
-      }
+        } else setCepError('CEP não encontrado. Você pode preencher o endereço manualmente.')
+      } catch (err) { if ((err as Error).name !== 'AbortError') setCepError('Não foi possível consultar o CEP. Preencha o endereço manualmente.')
+      } finally { if (!controller.signal.aborted) setCepLoading(false) }
     }
   }
 
@@ -119,6 +141,8 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
     try {
       setLoading(true)
       setError('')
+      setCepError('')
+      setCnpjError('')
       await onSave(form)
       toast.success('Cadastro efetuado com sucesso!')
       onClose()
@@ -146,7 +170,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
       onSecondary={onClose}
       isLoading={loading}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+       <div className="fornecedor-form-grid">
         <FormField label="Código" value={form.codigo} onChange={() => {}} placeholder="Gerado automaticamente" disabled />
         <FormField label="Status" value="Ativo" disabled />
         
@@ -160,7 +184,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
 
         <div style={{ display: 'flex', gap: '8px' }}>
           <FormField style={{ flex: '0 0 100px' }} label="Doc." type="select" value={form.documentoTipo} onChange={(v) => setForm({ ...form, documentoTipo: v })} options={[{value: 'CNPJ', label: 'CNPJ'}, {value: 'CPF', label: 'CPF'}]} />
-         <FormField style={{ flex: 1 }} label="Documento" required error={fieldErrors.documento} value={form.documento} onChange={(v) => setForm({ ...form, documento: maskDocument(v, form.documentoTipo) })} placeholder={form.documentoTipo === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'} inputMode="numeric" />
+              <FormField style={{ flex: 1 }} label="Documento" required error={fieldErrors.documento} value={form.documento} onChange={(v) => setForm({ ...form, documento: maskCpfCnpj(v, form.documentoTipo as 'CPF' | 'CNPJ') })} onBlur={handleCnpjBlur} placeholder={form.documentoTipo === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'} inputMode="numeric" />
         </div>
         <FormField label="Razão Social" required error={fieldErrors.razaoSocial} value={form.razaoSocial} onChange={(v) => setForm({ ...form, razaoSocial: v })} />
         
@@ -168,7 +192,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         <FormField label="Inscrição Estadual" value={form.inscricaoEstadual} onChange={(v) => setForm({ ...form, inscricaoEstadual: v })} />
         
         <FormField label="E-mail" required error={fieldErrors.email} value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="contato@empresa.com" />
-         <FormField label="Telefone" required error={fieldErrors.telefone} value={form.telefone} onChange={(v) => setForm({ ...form, telefone: maskPhone(v) })} placeholder="(00) 0000-0000" inputMode="tel" />
+          <FormField label="Telefone" required error={fieldErrors.telefone} value={form.telefone} onChange={(v) => setForm({ ...form, telefone: maskTelefone(v) })} placeholder="(00) 0000-0000" inputMode="tel" />
         <div style={{ gridColumn: '1 / -1' }}>
           <FormField label="Nome do Responsável (Atendimento)" value={form.responsavelNome} onChange={(v) => setForm({ ...form, responsavelNome: v })} />
         </div>
@@ -189,7 +213,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
             {form.categorias.map((cat, idx) => (
               <span key={cat.id} style={{ background: '#e2e8f0', color: '#334155', padding: '4px 12px', borderRadius: '16px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 {cat.nome}
-                <button type="button" onClick={() => handleRemoveCategoria(idx)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '14px', lineHeight: 1 }}>&times;</button>
+                <button type="button" aria-label={`Remover categoria ${cat.nome}`} onClick={() => handleRemoveCategoria(idx)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '14px', lineHeight: 1 }}>&times;</button>
               </span>
             ))}
           </div>
@@ -197,7 +221,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
       </div>
 
       <h4 style={{ marginTop: '24px', marginBottom: '16px', color: '#1e293b', fontSize: '15px' }}>Endereço</h4>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+       <div className="fornecedor-form-grid">
          <FormField label="CEP" value={form.cep} onChange={(v) => setForm({ ...form, cep: maskCep(v) })} onBlur={handleCepBlur} inputMode="numeric" />
         <FormField label="Logradouro" value={form.logradouro} onChange={(v) => setForm({ ...form, logradouro: v })} />
         <FormField label="Número" value={form.numero} onChange={(v) => setForm({ ...form, numero: v })} />
@@ -208,7 +232,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         <FormField label="Cidade" value={form.cidade} onChange={(v) => setForm({ ...form, cidade: v })} />
       </div>
 
-      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+      {(error || cnpjError || cepError || cnpjLoading || cepLoading) && <div aria-live="polite" role={error || cnpjError || cepError ? 'alert' : 'status'} style={{ color: error || cnpjError || cepError ? '#ef4444' : '#64748b', marginTop: '16px', fontSize: '14px' }}>{error || cnpjError || cepError || (cnpjLoading ? 'Consultando CNPJ...' : 'Consultando CEP...')}</div>}
     </Modal>
   )
 }

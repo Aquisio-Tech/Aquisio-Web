@@ -49,17 +49,18 @@ function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
 
   return (
     <>
-      <div className="notif-backdrop" onClick={onClose} />
-      <div className="notif-panel" role="dialog" aria-label="Central de notificações">
+      <div className="notif-backdrop" onClick={onClose} aria-hidden="true" />
+      <div className="notif-panel" role="dialog" aria-modal="true" aria-labelledby="notification-panel-title">
         <div className="notif-panel__header">
-          <span className="notif-panel__title">Notificações</span>
+          <h2 id="notification-panel-title" className="notif-panel__title">Notificações</h2>
           <button type="button" className="notif-panel__mark-all" onClick={markAllRead}>
             Marcar todas como lidas
           </button>
         </div>
         <div className="notif-panel__list">
           {notifications.map((n) => (
-            <div
+            <button
+              type="button"
               key={n.id}
               className={`notif-item notif-item--${n.type}${n.read ? ' notif-item--read' : ''}`}
               onClick={() => handleOpenDetail(n)}
@@ -73,7 +74,7 @@ function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
                 <span className="notif-item__time">{n.time}</span>
               </div>
               {!n.read && <span className="notif-item__dot" aria-label="Não lida" />}
-            </div>
+            </button>
           ))}
         </div>
         <div className="notif-panel__footer">

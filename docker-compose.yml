@@ -3,18 +3,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: scopi-app
+    image: scopi-app:local
     container_name: scopi-app
     restart: unless-stopped
     working_dir: /var/www
     volumes:
       - .:/var/www
+      - scopi_storage:/var/www/storage
+      - scopi_bootstrap_cache:/var/www/bootstrap/cache
       - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
     networks:
       - scopi
 
   nginx:
-    image: nginx:alpine
+    image: nginx:1.27.5-alpine
     container_name: scopi-nginx
     restart: unless-stopped
     ports:
@@ -31,13 +33,13 @@ services:
     image: mysql:8.0.41
     container_name: scopi-db
     restart: unless-stopped
-    ports:
-      - "3308:3306"
+    # MySQL is reachable by the application network only. Use a temporary
+    # port-forward when host access is explicitly required.
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:?DB_DATABASE must be set}
       MYSQL_USER: ${DB_USERNAME:?DB_USERNAME must be set}
       MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-scopi-local-root}
     volumes:
       - scopi_db_data:/var/lib/mysql
       - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -51,11 +53,12 @@ services:
       - scopi
 
   phpmyadmin:
-    image: phpmyadmin:latest
+    profiles: ["tools"]
+    image: phpmyadmin:5.2.2
     container_name: scopi-phpmyadmin
     restart: unless-stopped
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
@@ -70,3 +73,5 @@ networks:
 
 volumes:
   scopi_db_data:
+  scopi_storage:
+  scopi_bootstrap_cache:

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Fornecedor;
+use App\Rules\ValidCnpj;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -54,7 +55,7 @@ class FornecedorController extends BaseApiController
             'cnpj' => [
                 'required_if:tipo_documento,cnpj',
                 'nullable',
-                'digits:14',
+                'digits:14', new ValidCnpj,
                 Rule::unique('fornecedor', 'cnpj')
                     ->where('empresa_id', $empresaId)
                     ->whereNull('deletado_em'),
@@ -107,7 +108,7 @@ class FornecedorController extends BaseApiController
             'cnpj' => [
                 'sometimes',
                 'nullable',
-                'digits:14',
+                'digits:14', new ValidCnpj,
                 Rule::unique('fornecedor', 'cnpj')
                     ->where('empresa_id', $empresaId)
                     ->whereNull('deletado_em')

@@ -3,14 +3,21 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ClienteSaasStatus;
+use App\Enums\PerfilUsuario;
 use App\Enums\PlanoSaas;
 use App\Models\ClienteSaas;
+use App\Models\Departamento;
 use App\Models\Empresa;
+use App\Models\Estabelecimento;
 use App\Models\HistoricoAlteracao;
+use App\Models\Usuario;
+use App\Rules\ValidCnpj;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 final class ClienteSaasController
@@ -22,7 +29,107 @@ final class ClienteSaasController
 
     public function show(ClienteSaas $clienteSaas): JsonResponse
     {
-        return response()->json(['data' => $clienteSaas->load(['empresas.estabelecimentos', 'contatos', 'dadosFaturamento', 'endereco'])]);
+        return response()->json(['data' => $this->withAdministrator($clienteSaas)]);
+    }
+
+    public function administratorOptions(ClienteSaas $clienteSaas): JsonResponse
+    {
+        return response()->json(['data' => [
+            'empresas' => $clienteSaas->empresas()->where('status', true)->with([
+                'estabelecimentos' => fn ($query) => $query->where('status', true)->orderByDesc('matriz')->orderBy('nome'),
+                'departamentos' => fn ($query) => $query->where('status', true)->orderBy('nome'),
+            ])->orderBy('razao_social')->get(),
+            'usuarios' => Usuario::query()->whereNull('empresa_id')->whereNull('cliente_saas_id')->where('status', true)->orderBy('nome')->get(['id', 'nome', 'email', 'contato']),
+            'requires_initial_empresa' => ! $clienteSaas->empresas()->exists(),
+        ]]);
+    }
+
+    public function assignAdministrator(Request $request, ClienteSaas $clienteSaas): JsonResponse
+    {
+        $data = $request->validate([
+            'usuario_id' => ['sometimes', 'nullable', 'integer', 'exists:usuario,id'],
+            'nome' => ['required_without:usuario_id', 'string', 'max:150'],
+            'email' => ['required_without:usuario_id', 'email', 'max:255', Rule::unique('usuario', 'email')->whereNull('deletado_em')],
+            'senha' => ['required_without:usuario_id', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'contato' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'empresa_id' => ['sometimes', 'nullable', 'integer', 'exists:empresa,id'],
+            'estabelecimento_id' => ['sometimes', 'nullable', 'integer', 'exists:estabelecimento,id'],
+            'departamento_id' => ['sometimes', 'nullable', 'integer', 'exists:departamento,id'],
+            'empresa_razao_social' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'empresa_nome_fantasia' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'empresa_cnpj' => ['sometimes', 'nullable', 'digits:14', new ValidCnpj, 'unique:empresa,cnpj'],
+            'estabelecimento_codigo' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'estabelecimento_nome' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'departamento_codigo' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'departamento_nome' => ['sometimes', 'nullable', 'string', 'max:150'],
+        ]);
+        $data['email'] = isset($data['email']) ? mb_strtolower(trim($data['email'])) : null;
+
+        $hasEmpresa = ! empty($data['empresa_id']);
+        if ($hasEmpresa && collect(['estabelecimento_id', 'departamento_id'])->contains(fn (string $key): bool => empty($data[$key] ?? null))) {
+            throw ValidationException::withMessages(['empresa_id' => ['Selecione empresa, estabelecimento e departamento para manter o vínculo existente.']]);
+        }
+        if (! $hasEmpresa && collect(['estabelecimento_id', 'departamento_id'])->contains(fn (string $key): bool => ! empty($data[$key] ?? null))) {
+            throw ValidationException::withMessages(['empresa_id' => ['Informe empresa, estabelecimento e departamento para criar um vínculo operacional.']]);
+        }
+
+        $result = DB::transaction(function () use ($data, $request, $clienteSaas, $hasEmpresa): Usuario {
+            $cliente = ClienteSaas::query()->lockForUpdate()->findOrFail($clienteSaas->id);
+            if ($cliente->status !== ClienteSaasStatus::Ativo) {
+                throw ValidationException::withMessages(['cliente_saas' => ['Somente clientes SaaS ativos podem receber administrador.']]);
+            }
+            $hasAdministrator = Usuario::query()
+                ->where('usuario.perfil', PerfilUsuario::Administrador->value)
+                ->where(function ($query) use ($cliente): void {
+                    $query->where('usuario.cliente_saas_id', $cliente->id)
+                        ->orWhereIn('usuario.empresa_id', $cliente->empresas()->select('id'));
+                })->exists();
+            if ($hasAdministrator) {
+                throw ValidationException::withMessages(['cliente_saas' => ['Este cliente já possui um administrador. Use a edição para alterar seus dados.']]);
+            }
+            if ($hasEmpresa) {
+                $empresa = Empresa::query()->whereKey($data['empresa_id'])->where('cliente_saas_id', $cliente->id)->where('status', true)->lockForUpdate()->first();
+                if ($empresa === null) {
+                    throw ValidationException::withMessages(['empresa_id' => ['A empresa deve pertencer ao cliente e estar ativa.']]);
+                }
+                $estabelecimento = Estabelecimento::query()->whereKey($data['estabelecimento_id'])->where('empresa_id', $empresa->id)->where('status', true)->first();
+                if ($estabelecimento === null) {
+                    throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento deve pertencer à empresa e estar ativo.']]);
+                }
+                $departamento = Departamento::query()->whereKey($data['departamento_id'])->where('empresa_id', $empresa->id)->where('status', true)->first();
+                if ($departamento === null) {
+                    throw ValidationException::withMessages(['departamento_id' => ['O departamento deve pertencer à empresa e estar ativo.']]);
+                }
+            }
+            $cliente->assertCanCreateUsuario();
+
+            if (isset($data['usuario_id'])) {
+                $usuario = Usuario::query()->lockForUpdate()->whereKey($data['usuario_id'])->whereNull('empresa_id')->whereNull('cliente_saas_id')->where('status', true)->first();
+                if ($usuario === null) {
+                    throw ValidationException::withMessages(['usuario_id' => ['Selecione um usuário ativo e ainda sem empresa.']]);
+                }
+                $usuario->forceFill([
+                    'cliente_saas_id' => $cliente->id,
+                    'empresa_id' => $hasEmpresa ? $empresa->id : null,
+                    'departamento_id' => $hasEmpresa ? $departamento->id : null,
+                    'perfil' => PerfilUsuario::Administrador->value,
+                ])->save();
+            } else {
+                $usuario = Usuario::create([
+                    'nome' => $data['nome'], 'email' => $data['email'], 'senha' => Hash::make($data['senha']), 'contato' => $data['contato'] ?? null,
+                    'cliente_saas_id' => $cliente->id, 'empresa_id' => $hasEmpresa ? $empresa->id : null,
+                    'departamento_id' => $hasEmpresa ? $departamento->id : null, 'perfil' => PerfilUsuario::Administrador->value, 'status' => true,
+                ]);
+            }
+            if ($hasEmpresa) {
+                $usuario->estabelecimentos()->syncWithoutDetaching([$estabelecimento->id => ['departamento_id' => $departamento->id, 'perfil' => PerfilUsuario::Administrador->value, 'principal' => true, 'status' => true]]);
+            }
+            $this->audit($request, $cliente, 'atribuicao_administrador', null, ['usuario_id' => $usuario->id, 'empresa_id' => $hasEmpresa ? $empresa->id : null, 'estabelecimento_id' => $hasEmpresa ? $estabelecimento->id : null, 'departamento_id' => $hasEmpresa ? $departamento->id : null]);
+
+            return $usuario->fresh();
+        });
+
+        return response()->json(['data' => $this->withAdministrator($clienteSaas->fresh()), 'usuario' => $result], 201);
     }
 
     public function store(Request $request): JsonResponse
@@ -49,14 +156,43 @@ final class ClienteSaasController
 
     public function update(Request $request, ClienteSaas $clienteSaas): JsonResponse
     {
-        $data = $this->validated($request, $clienteSaas);
-        $before = $clienteSaas->toArray();
-        $relations = ['contatos', 'dados_faturamento', 'endereco'];
-        $clienteSaas->update(collect($data)->except($relations)->all());
-        $this->saveRelations($clienteSaas, $data);
-        $this->audit($request, $clienteSaas, 'edicao', $before, $clienteSaas->fresh()->toArray());
+        $clienteSaas = DB::transaction(function () use ($request, $clienteSaas): ClienteSaas {
+            $clienteSaas = ClienteSaas::query()->lockForUpdate()->findOrFail($clienteSaas->id);
+            $data = $this->validated($request, $clienteSaas);
+            $adminData = $this->validatedAdministrator($request, $clienteSaas);
+            $before = $clienteSaas->toArray();
+            $clientAttributes = array_intersect_key($data, array_flip($clienteSaas->getFillable()));
+            foreach ($clientAttributes as $attribute => $value) {
+                $clienteSaas->{$attribute} = $value;
+            }
+            $clienteSaas->save();
+            $this->saveRelations($clienteSaas, $data);
 
-        return response()->json(['data' => $clienteSaas->fresh()->load(['empresas', 'contatos', 'dadosFaturamento', 'endereco'])]);
+            if ($adminData !== null) {
+                $admin = Usuario::query()->lockForUpdate()->findOrFail($adminData['id']);
+                $belongsToClient = $admin->perfil === PerfilUsuario::Administrador->value
+                    && (((int) $admin->cliente_saas_id === (int) $clienteSaas->id)
+                        || ($admin->empresa_id !== null && $clienteSaas->empresas()->whereKey($admin->empresa_id)->exists()));
+                if (! $belongsToClient) {
+                    throw ValidationException::withMessages(['usuario_admin.id' => ['O usuário administrador não pertence ao cliente SaaS informado.']]);
+                }
+                $beforeAdmin = $admin->toArray();
+                foreach (array_intersect_key($adminData, array_flip(['nome', 'email', 'contato', 'status'])) as $attribute => $value) {
+                    $admin->{$attribute} = $value;
+                }
+                if (! empty($adminData['senha'])) {
+                    $admin->senha = Hash::make($adminData['senha']);
+                }
+                $admin->save();
+                $this->auditUser($request, $admin, $beforeAdmin, $admin->fresh()->toArray());
+            }
+
+            $this->audit($request, $clienteSaas, 'edicao', $before, $clienteSaas->fresh()->toArray());
+
+            return $clienteSaas;
+        });
+
+        return response()->json(['data' => $this->withAdministrator($clienteSaas)]);
     }
 
     public function destroy(Request $request, ClienteSaas $clienteSaas): JsonResponse
@@ -112,18 +248,71 @@ final class ClienteSaasController
             'endereco.cidade' => ['nullable', 'string', 'max:100'], 'endereco.cep' => ['nullable', 'string', 'max:9'], 'endereco.logradouro' => ['nullable', 'string', 'max:255'],
             'endereco.numero' => ['nullable', 'string', 'max:20'], 'endereco.complemento' => ['nullable', 'string', 'max:100'], 'endereco.bairro' => ['nullable', 'string', 'max:100'],
             'empresa_matriz' => ['sometimes', 'array'], 'empresa_matriz.razao_social' => ['required_with:empresa_matriz', 'string', 'max:255'],
-            'empresa_matriz.nome_fantasia' => ['nullable', 'string', 'max:255'], 'empresa_matriz.cnpj' => ['required_with:empresa_matriz', 'digits:14', 'unique:empresa,cnpj', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! $this->validCnpj((string) $value)) {
-                    $fail('O CNPJ da empresa matriz informado é inválido.');
-                }
-            }],
+            'empresa_matriz.nome_fantasia' => ['nullable', 'string', 'max:255'], 'empresa_matriz.cnpj' => ['required_with:empresa_matriz', 'digits:14', new ValidCnpj, 'unique:empresa,cnpj'],
         ]);
+
+        foreach (['email', 'dados_faturamento.email'] as $key) {
+            if (data_get($data, $key) !== null) {
+                data_set($data, $key, mb_strtolower(trim((string) data_get($data, $key))));
+            }
+        }
+        foreach ($data['contatos'] ?? [] as $index => $contato) {
+            if (isset($contato['email'])) {
+                $data['contatos'][$index]['email'] = mb_strtolower(trim($contato['email']));
+            }
+        }
 
         if (collect($request->input('contatos', []))->where('principal', true)->count() > 1) {
             throw ValidationException::withMessages(['contatos' => ['Informe no máximo um contato principal.']]);
         }
 
         return $data;
+    }
+
+    private function validatedAdministrator(Request $request, ClienteSaas $cliente): ?array
+    {
+        if (! $request->has('usuario_admin')) {
+            return null;
+        }
+
+        $data = $request->validate([
+            'usuario_admin' => ['required', 'array'],
+            'usuario_admin.id' => ['required', 'integer', 'exists:usuario,id'],
+            'usuario_admin.nome' => ['sometimes', 'string', 'max:150'],
+            'usuario_admin.email' => ['sometimes', 'email', 'max:255'],
+            'usuario_admin.contato' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'usuario_admin.senha' => ['sometimes', 'nullable', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'usuario_admin.status' => ['sometimes', 'boolean'],
+        ])['usuario_admin'];
+        $admin = Usuario::query()->findOrFail($data['id']);
+        $belongsToClient = $admin->perfil === PerfilUsuario::Administrador->value
+            && (((int) $admin->cliente_saas_id === (int) $cliente->id)
+                || ($admin->empresa_id !== null && $cliente->empresas()->whereKey($admin->empresa_id)->exists()));
+        if (! $belongsToClient) {
+            throw ValidationException::withMessages(['usuario_admin.id' => ['O usuário administrador não pertence ao cliente SaaS informado.']]);
+        }
+        if (isset($data['email'])) {
+            $emailExists = Usuario::query()->where('email', mb_strtolower(trim($data['email'])))->where('id', '!=', $admin->id)->exists();
+            if ($emailExists) {
+                throw ValidationException::withMessages(['usuario_admin.email' => ['O e-mail informado já está em uso.']]);
+            }
+            $data['email'] = mb_strtolower(trim($data['email']));
+        }
+
+        return $data;
+    }
+
+    private function withAdministrator(ClienteSaas $cliente): ClienteSaas
+    {
+        $cliente->load(['empresas.estabelecimentos', 'contatos', 'dadosFaturamento', 'endereco']);
+        $cliente->setAttribute('usuario_admin', Usuario::query()
+            ->where('usuario.perfil', PerfilUsuario::Administrador->value)
+            ->where(function ($query) use ($cliente): void {
+                $query->where('usuario.cliente_saas_id', $cliente->id)
+                    ->orWhereIn('usuario.empresa_id', $cliente->empresas()->select('id'));
+            })->orderBy('usuario.id')->first());
+
+        return $cliente;
     }
 
     private function saveRelations(ClienteSaas $cliente, array $data): void
@@ -162,7 +351,7 @@ final class ClienteSaasController
     {
         $digits = preg_replace('/\D/', '', $documento);
         if (strlen($digits) === 14) {
-            return $this->validCnpj($digits);
+            return ValidCnpj::passes($digits);
         }
         if (strlen($digits) !== 11 || preg_match('/^(\d)\1{10}$/', $digits)) {
             return false;
@@ -192,26 +381,6 @@ final class ClienteSaasController
             : false;
     }
 
-    private function validCnpj(string $digits): bool
-    {
-        if (preg_match('/^(\d)\1{13}$/', $digits)) {
-            return false;
-        }
-        foreach ([12, 13] as $length) {
-            $sum = 0;
-            $weight = $length - 7;
-            for ($i = 0; $i < $length; $i++) {
-                $sum += (int) $digits[$i] * $weight;
-                $weight = $weight === 2 ? 9 : $weight - 1;
-            } $check = $sum % 11 < 2 ? 0 : 11 - ($sum % 11);
-            if ($check !== (int) $digits[$length]) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private function audit(Request $request, ClienteSaas $cliente, string $event, mixed $before, mixed $after): void
     {
         HistoricoAlteracao::create([
@@ -224,6 +393,18 @@ final class ClienteSaasController
         ]);
     }
 
+    private function auditUser(Request $request, Usuario $usuario, mixed $before, mixed $after): void
+    {
+        HistoricoAlteracao::create([
+            'entidade' => 'usuario',
+            'entidade_id' => $usuario->id,
+            'usuario_responsavel_id' => $request->user()->id,
+            'evento' => 'edicao',
+            'valor_anterior' => json_encode($this->withoutSensitiveData($before), JSON_THROW_ON_ERROR),
+            'valor_atual' => json_encode($this->withoutSensitiveData($after), JSON_THROW_ON_ERROR),
+        ]);
+    }
+
     private function withoutSensitiveData(mixed $value): mixed
     {
         if (! is_array($value)) {
@@ -233,6 +414,7 @@ final class ClienteSaasController
         foreach (['documento', 'cnpj'] as $key) {
             unset($value[$key]);
         }
+        unset($value['senha'], $value['password']);
 
         foreach ($value as $key => $item) {
             $value[$key] = $this->withoutSensitiveData($item);

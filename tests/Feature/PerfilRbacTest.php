@@ -209,7 +209,7 @@ class PerfilRbacTest extends TestCase
     {
         $usuario = $this->criarUsuarioComPerfil('comprador');
 
-        $response = $this->postJson(route('auth.login'), [
+        $response = $this->withHeader('X-Scopi-Auth', 'token')->postJson(route('auth.login'), [
             'email' => $usuario->email,
             'senha' => 'Senha@1234',
         ]);

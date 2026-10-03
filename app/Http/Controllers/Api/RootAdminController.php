@@ -9,6 +9,7 @@ use App\Models\Empresa;
 use App\Models\Estabelecimento;
 use App\Models\HistoricoAlteracao;
 use App\Models\Usuario;
+use App\Rules\ValidCnpj;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,9 +36,11 @@ final class RootAdminController extends BaseApiController
         return [
             'razao_social' => ['required', 'string', 'max:255'],
             'nome_fantasia' => ['nullable', 'string', 'max:255'],
-            'cnpj' => ['required', 'digits:14', 'unique:empresa,cnpj'],
+            'cnpj' => ['required', 'digits:14', new ValidCnpj, 'unique:empresa,cnpj'],
             'status' => ['sometimes', 'boolean'],
-            'cliente_saas_id' => ['sometimes', 'nullable', 'integer', 'exists:cliente_saas,id'],
+            'cliente_saas_id' => ['required', 'integer', 'exists:cliente_saas,id'],
+            'codigo_estabelecimento' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'nome_estabelecimento' => ['sometimes', 'nullable', 'string', 'max:150'],
         ];
     }
 
@@ -46,7 +49,7 @@ final class RootAdminController extends BaseApiController
         return [
             'razao_social' => ['sometimes', 'string', 'max:255'],
             'nome_fantasia' => ['nullable', 'string', 'max:255'],
-            'cnpj' => ['sometimes', 'digits:14', Rule::unique('empresa', 'cnpj')->ignore($id)],
+            'cnpj' => ['sometimes', 'digits:14', new ValidCnpj, Rule::unique('empresa', 'cnpj')->ignore($id)],
             'status' => ['sometimes', 'boolean'],
             'cliente_saas_id' => ['sometimes', 'integer', 'exists:cliente_saas,id'],
         ];
@@ -54,8 +57,8 @@ final class RootAdminController extends BaseApiController
 
     protected function afterStore(Model $record, Request $request): void
     {
-        $cliente = ClienteSaas::query()->findOrFail($record->cliente_saas_id);
-        if ($cliente->empresas()->count() > $cliente->max_empresas) {
+        $cliente = ClienteSaas::query()->lockForUpdate()->findOrFail($record->cliente_saas_id);
+        if ($cliente->status->value !== 'ativo' || $cliente->empresas()->count() > $cliente->max_empresas) {
             throw ValidationException::withMessages(['cliente_saas_id' => ['O limite de empresas contratado foi atingido.']]);
         }
         $this->writeAudit($request, 'empresa', $record->id, 'criacao', null, $record->toArray());
@@ -63,6 +66,12 @@ final class RootAdminController extends BaseApiController
 
     protected function afterUpdate(Model $record, Request $request): void
     {
+        if ($record->wasChanged('cliente_saas_id')) {
+            $cliente = ClienteSaas::query()->lockForUpdate()->findOrFail($record->cliente_saas_id);
+            if ($cliente->status->value !== 'ativo' || $cliente->empresas()->count() > $cliente->max_empresas) {
+                throw ValidationException::withMessages(['cliente_saas_id' => ['O cliente SaaS está inativo ou atingiu o limite de empresas.']]);
+            }
+        }
         $this->writeAudit($request, 'empresa', $record->id, 'edicao', $record->getOriginal(), $record->getAttributes());
     }
 
@@ -82,7 +91,7 @@ final class RootAdminController extends BaseApiController
         $data = $request->validate([
             'codigo' => ['required', 'string', 'max:30', Rule::unique('estabelecimento', 'codigo')->where('empresa_id', $empresa->id)],
             'nome' => ['required', 'string', 'max:150'],
-            'cnpj' => ['required', 'digits:14', Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $empresa->id)],
+            'cnpj' => ['required', 'digits:14', new ValidCnpj, Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $empresa->id)],
             'matriz' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'boolean'],
         ]);
@@ -108,7 +117,7 @@ final class RootAdminController extends BaseApiController
         $data = $request->validate([
             'codigo' => ['sometimes', 'string', 'max:30', Rule::unique('estabelecimento', 'codigo')->where('empresa_id', $empresa->id)->ignore($estabelecimento->id)],
             'nome' => ['sometimes', 'string', 'max:150'],
-            'cnpj' => ['sometimes', 'digits:14', Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $empresa->id)->ignore($estabelecimento->id)],
+            'cnpj' => ['sometimes', 'digits:14', new ValidCnpj, Rule::unique('estabelecimento', 'cnpj')->where('empresa_id', $empresa->id)->ignore($estabelecimento->id)],
             'matriz' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'boolean'],
         ]);
@@ -145,14 +154,20 @@ final class RootAdminController extends BaseApiController
 
     public function configurations(): JsonResponse
     {
-        return response()->json(['data' => ConfiguracaoSistema::orderBy('chave')->get()]);
+        return response()->json(['data' => ConfiguracaoSistema::orderBy('chave')->get()->map(function (ConfiguracaoSistema $config): ConfiguracaoSistema {
+            $config->valor = $this->maskConfiguration($config->valor);
+
+            return $config;
+        })]);
     }
 
     public function updateConfiguration(Request $request, string $chave): JsonResponse
     {
+        abort_unless($this->configurationKeyAllowed($chave), 404);
         $data = $request->validate(['valor' => ['required', 'array'], 'descricao' => ['nullable', 'string', 'max:255']]);
         $config = ConfiguracaoSistema::updateOrCreate(['chave' => $chave], $data + ['atualizado_por' => $request->user()->id]);
-        $this->writeAudit($request, 'configuracao_sistema', $config->id, 'edicao', null, $config->valor, ['chave' => $chave]);
+        $this->writeAudit($request, 'configuracao_sistema', $config->id, 'edicao', null, $this->maskConfiguration($config->valor), ['chave' => $chave]);
+        $config->valor = $this->maskConfiguration($config->valor);
 
         return response()->json(['data' => $config]);
     }
@@ -176,15 +191,19 @@ final class RootAdminController extends BaseApiController
     {
         $data = $request->validate([
             'estabelecimento_id' => ['required', 'integer', 'exists:estabelecimento,id'],
-            'departamento_id' => ['nullable', 'integer', 'exists:departamento,id'],
+            'departamento_id' => ['required', 'integer', 'exists:departamento,id'],
             'perfil' => ['required', Rule::enum(PerfilUsuario::class)],
             'principal' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'boolean'],
+            'cliente_saas_id' => ['sometimes', 'integer', 'exists:cliente_saas,id'],
         ]);
         $estabelecimento = Estabelecimento::query()
             ->where('status', true)
             ->whereHas('empresa', fn ($query) => $query->where('status', true))
             ->findOrFail($data['estabelecimento_id']);
+        if (isset($data['cliente_saas_id']) && $estabelecimento->empresa->cliente_saas_id !== $data['cliente_saas_id']) {
+            throw ValidationException::withMessages(['cliente_saas_id' => ['A empresa não pertence ao cliente SaaS informado.']]);
+        }
         if ($usuario->empresa_id !== null && $usuario->empresa_id !== $estabelecimento->empresa_id) {
             throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento não pertence à empresa do usuário.']]);
         }
@@ -195,14 +214,28 @@ final class RootAdminController extends BaseApiController
             throw ValidationException::withMessages(['usuario' => ['A empresa do usuário está inativa.']]);
         }
 
-        if (($data['principal'] ?? false) === true) {
-            DB::table('usuario_estabelecimento')
-                ->where('usuario_id', $usuario->id)
-                ->update(['principal' => false, 'modificado_em' => now()]);
-        }
-
-        $pivotData = collect($data)->only(['departamento_id', 'perfil', 'principal', 'status'])->all();
-        $usuario->estabelecimentos()->syncWithoutDetaching([$estabelecimento->id => $pivotData]);
+        DB::transaction(function () use ($data, $usuario, $estabelecimento): void {
+            $lockedUsuario = Usuario::query()->lockForUpdate()->findOrFail($usuario->id);
+            if ($lockedUsuario->empresa_id !== null && $lockedUsuario->empresa_id !== $estabelecimento->empresa_id) {
+                throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento não pertence à empresa do usuário.']]);
+            }
+            if (($data['principal'] ?? false) === true) {
+                DB::table('usuario_estabelecimento')->where('usuario_id', $lockedUsuario->id)->update(['principal' => false, 'modificado_em' => now()]);
+            }
+            if ($lockedUsuario->empresa_id === null) {
+                $lockedUsuario->forceFill([
+                    'empresa_id' => $estabelecimento->empresa_id,
+                    'departamento_id' => $data['departamento_id'],
+                ])->save();
+            } else {
+                $lockedUsuario->forceFill(['departamento_id' => $data['departamento_id']])->save();
+            }
+            if (($data['perfil'] ?? null) === PerfilUsuario::Administrador->value) {
+                $lockedUsuario->forceFill(['perfil' => PerfilUsuario::Administrador->value])->save();
+            }
+            $pivotData = collect($data)->only(['departamento_id', 'perfil', 'principal', 'status'])->all();
+            $lockedUsuario->estabelecimentos()->syncWithoutDetaching([$estabelecimento->id => $pivotData]);
+        });
         $this->writeAudit($request, 'usuario_estabelecimento', $usuario->id, 'edicao', null, $data, ['estabelecimento_id' => $estabelecimento->id]);
 
         return response()->json(['data' => $usuario->estabelecimentos()->with('empresa')->get()]);
@@ -224,6 +257,27 @@ final class RootAdminController extends BaseApiController
             'evento' => $event, 'valor_anterior' => $before === null ? null : json_encode($before),
             'valor_atual' => $after === null ? null : json_encode($after), 'detalhes' => $details,
         ]);
+    }
+
+    private function configurationKeyAllowed(string $key): bool
+    {
+        return preg_match('/^(app|mail|security|features|limits|integrations)\.[a-z0-9_.-]+$/', $key) === 1;
+    }
+
+    private function maskConfiguration(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        return collect($value)->mapWithKeys(function (mixed $item, string|int $key): array {
+            $normalized = mb_strtolower((string) $key);
+            if (preg_match('/(password|senha|secret|token|api[_-]?key|authorization)/', $normalized) === 1) {
+                return [$key => '********'];
+            }
+
+            return [$key => is_array($item) ? $this->maskConfiguration($item) : $item];
+        })->all();
     }
 
     public function migrateData(Request $request): JsonResponse

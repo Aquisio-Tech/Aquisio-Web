@@ -1,4 +1,4 @@
-import { API_URL, apiRequest, getAuthToken, setAuthToken } from './api'
+import { API_URL, apiRequest, ensureCsrfCookie, getCsrfHeaders } from './api'
 
 export interface UsuarioAutenticado {
   id: number
@@ -17,7 +17,6 @@ export interface UsuarioAutenticado {
 
 export interface LoginResponse {
   message: string
-  token: string
   usuario: UsuarioAutenticado
 }
 
@@ -28,16 +27,18 @@ export interface LoginError {
   tentativas_restantes?: number
 }
 
-const STORAGE_KEY = 'scopi_usuario_autenticado'
+let currentUser: UsuarioAutenticado | null = null
 
 export const authService = {
   async login(email: string, senha: string): Promise<UsuarioAutenticado> {
+    await ensureCsrfCookie()
     const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...getCsrfHeaders(),
       },
       body: JSON.stringify({ email, senha }),
     })
@@ -54,22 +55,20 @@ export const authService = {
       throw err
     }
 
-    if (data.token) {
-      setAuthToken(data.token)
-    }
-
     const usuario: UsuarioAutenticado = data.usuario
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(usuario))
+    currentUser = usuario
     window.dispatchEvent(new Event('scopi:auth-change'))
     return usuario
   },
 
   async solicitarRecuperacao(email: string): Promise<{ message: string }> {
+    await ensureCsrfCookie()
     const response = await fetch(`${API_URL}/auth/esqueci-senha`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...getCsrfHeaders(),
       },
       body: JSON.stringify({ email }),
     })
@@ -89,11 +88,13 @@ export const authService = {
 
     try {
       // OWASP: token NUNCA via GET — somente POST com token no body JSON.
+      await ensureCsrfCookie()
       const response = await fetch(`${API_URL}/auth/validar-token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          ...getCsrfHeaders(),
         },
         body: JSON.stringify({ token }),
       })
@@ -108,11 +109,13 @@ export const authService = {
   },
 
   async redefinirSenha(token: string, senha: string, confirmacao: string): Promise<{ message: string }> {
+    await ensureCsrfCookie()
     const response = await fetch(`${API_URL}/auth/redefinir-senha`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...getCsrfHeaders(),
       },
       body: JSON.stringify({
         token,
@@ -133,7 +136,7 @@ export const authService = {
     try {
       const res = await apiRequest<{ usuario: UsuarioAutenticado }>('/auth/me')
       if (res?.usuario) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(res.usuario))
+        currentUser = res.usuario
         window.dispatchEvent(new Event('scopi:auth-change'))
         return res.usuario
       }
@@ -149,22 +152,16 @@ export const authService = {
         method: 'POST',
       }).catch(() => null)
     } finally {
-      setAuthToken(null)
-      localStorage.removeItem(STORAGE_KEY)
+      currentUser = null
       window.dispatchEvent(new Event('scopi:auth-change'))
     }
   },
 
   getUsuario(): UsuarioAutenticado | null {
-    try {
-      const item = localStorage.getItem(STORAGE_KEY)
-      return item ? JSON.parse(item) : null
-    } catch {
-      return null
-    }
+    return currentUser
   },
 
   isAuthenticated(): boolean {
-    return Boolean(getAuthToken() && this.getUsuario() !== null)
+    return currentUser !== null
   },
 }

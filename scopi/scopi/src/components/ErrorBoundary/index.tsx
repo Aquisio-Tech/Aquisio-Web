@@ -19,8 +19,9 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error }
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('ErrorBoundary capturou uma falha não tratada:', error, errorInfo)
+  public componentDidCatch(_error: Error, _errorInfo: ErrorInfo) {
+    // Do not expose exception objects or stack traces in the browser console.
+    console.error('ErrorBoundary capturou uma falha não tratada.')
   }
 
   private handleReset = () => {
@@ -32,7 +33,6 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <Erro500
-          mensagem={this.state.error?.message}
           onReset={this.handleReset}
         />
       )

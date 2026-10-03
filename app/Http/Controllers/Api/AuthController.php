@@ -8,6 +8,7 @@ use App\Models\RecuperacaoSenha;
 use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -51,8 +52,6 @@ class AuthController extends Controller
                 }
             }
 
-            // OWASP: resposta genérica — não revela se o e-mail existe,
-            // status da conta ou tentativas restantes (anti-enumeração).
             return response()->json([
                 'message' => 'E-mail ou senha inválidos.',
                 'bloqueado' => false,
@@ -60,38 +59,34 @@ class AuthController extends Controller
         }
 
         if (! $usuario->status) {
-            // Conta inativa: mesma mensagem genérica para não enumerar.
             return response()->json([
                 'message' => 'E-mail ou senha inválidos.',
                 'bloqueado' => false,
             ], 401);
         }
 
-        // Sucesso: reseta tentativas falhas
         $usuario->update([
             'tentativas_falhas' => 0,
             'ultima_tentativa' => null,
         ]);
 
-        $token = $usuario->createToken('auth-token')->plainTextToken;
-
-        return response()->json([
+        $response = [
             'message' => 'Login realizado com sucesso.',
-            'token' => $token,
-            'token_type' => 'Bearer',
             'usuario' => $usuario->makeHidden('senha'),
             'permissions' => $usuario->permissoes,
-        ])->cookie(
-            'scopi_token',
-            $token,
-            120,
-            '/',
-            null,
-            request()->isSecure(),
-            true,
-            false,
-            'Lax'
-        );
+        ];
+
+        // Compatibilidade explícita para clientes não-browser. O frontend SPA
+        // nunca envia este cabeçalho e, portanto, nunca recebe token persistível.
+        if ($request->header('X-Scopi-Auth') === 'token') {
+            $response['token'] = $usuario->createToken('auth-token')->plainTextToken;
+            $response['token_type'] = 'Bearer';
+        } elseif ($request->hasSession()) {
+            Auth::guard('web')->login($usuario);
+            $request->session()->regenerate();
+        }
+
+        return response()->json($response);
     }
 
     /**
@@ -103,9 +98,15 @@ class AuthController extends Controller
             $request->user()->currentAccessToken()?->delete();
         }
 
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
         return response()->json([
             'message' => 'Sessão encerrada com sucesso.',
-        ])->withoutCookie('scopi_token');
+        ]);
     }
 
     /**
@@ -119,10 +120,16 @@ class AuthController extends Controller
             return response()->json(['message' => 'Não autenticado.'], 401);
         }
 
-        return response()->json([
+        $response = [
             'usuario' => $usuario->load('departamento')->makeHidden('senha'),
             'permissions' => $usuario->permissoes,
-        ]);
+        ];
+        if ($usuario->empresa_id === null && ! $usuario->isRoot()) {
+            $response['onboarding_required'] = true;
+            $response['onboarding_reason'] = 'empresa_nao_configurada';
+        }
+
+        return response()->json($response);
     }
 
     /**

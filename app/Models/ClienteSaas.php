@@ -64,6 +64,11 @@ class ClienteSaas extends Model
         return $this->hasManyThrough(Usuario::class, Empresa::class, 'cliente_saas_id', 'empresa_id');
     }
 
+    public function usuariosSaas(): HasMany
+    {
+        return $this->hasMany(Usuario::class, 'cliente_saas_id');
+    }
+
     public function assertCanCreateEmpresa(): void
     {
         if ($this->empresas()->count() >= $this->max_empresas) {
@@ -86,7 +91,12 @@ class ClienteSaas extends Model
 
     public function assertCanCreateUsuario(): void
     {
-        if ($this->usuarios()->where('usuario.status', true)->count() >= $this->max_usuarios) {
+        $empresaIds = $this->empresas()->pluck('id');
+        $usuarios = Usuario::query()->where('status', true)->where(function ($query) use ($empresaIds): void {
+            $query->where('cliente_saas_id', $this->id)->orWhereIn('empresa_id', $empresaIds);
+        });
+
+        if ($usuarios->count() >= $this->max_usuarios) {
             throw ValidationException::withMessages(['usuario' => ['O limite de usuários contratado foi atingido.']]);
         }
     }

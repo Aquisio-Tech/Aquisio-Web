@@ -22,6 +22,7 @@ class Usuario extends Authenticatable
         'email',
         'senha',
         'contato',
+        'cliente_saas_id',
         'empresa_id',
         'perfil',
         'status',

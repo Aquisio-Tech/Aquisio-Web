@@ -10,6 +10,7 @@ import { mapFornecedorToView, mapFornecedorFormToPayload, type FornecedorView as
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
+import { onlyDigits, maskCpfCnpj } from '../../../utils/masks'
 
 const STATUS_OPTIONS = [
   { value: 'ativo', label: 'Ativo' },
@@ -110,7 +111,7 @@ function Fornecedores() {
       const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
 
       if (filters.codigo && !codigo.toLowerCase().includes(filters.codigo.toLowerCase())) return false
-      if (filters.cnpj && !cnpj.includes(filters.cnpj)) return false
+       if (filters.cnpj && !onlyDigits(cnpj).includes(onlyDigits(filters.cnpj))) return false
       if (filters.razaoSocial && !razao.toLowerCase().includes(filters.razaoSocial.toLowerCase()) && !fantasia.toLowerCase().includes(filters.razaoSocial.toLowerCase())) return false
       if (filters.cidadeUF && !cidade.toLowerCase().includes(filters.cidadeUF.toLowerCase())) return false
       if (filters.categoria && !cat.toLowerCase().includes(filters.categoria.toLowerCase())) return false

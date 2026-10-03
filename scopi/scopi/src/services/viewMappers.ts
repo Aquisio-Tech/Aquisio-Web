@@ -11,6 +11,7 @@ import type {
   UnidadeMedida,
   Usuario,
 } from './apiServices'
+import { maskCep, maskTelefone } from '../utils/masks'
 
 // ---------------------------------------------------------------------------
 // Mapeamento API (snake_case) -> View (camelCase usado pelas telas/modais).
@@ -28,6 +29,7 @@ export type UsuarioView = {
   departamentoNome?: string
   perfil: string
   telefone?: string
+  cep?: string
   status: 'Ativo' | 'Inativo'
   dataCadastro: string
 }
@@ -50,6 +52,7 @@ export type FornecedorView = {
   email?: string
   telefone?: string
   cidadeUF: string
+  cep?: string
   cidade?: string
   estado?: string
   categorias: { id: string; nome: string }[]
@@ -120,8 +123,15 @@ function soDigitos(v?: string | null): string {
 }
 
 export function formatarCnpj(cnpj: string): string {
-  const d = soDigitos(cnpj).padStart(14, '0')
+  const d = soDigitos(cnpj)
+  if (d.length !== 14) return cnpj || ''
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`
+}
+
+export function formatarCpf(cpf: string): string {
+  const d = soDigitos(cpf).slice(0, 11)
+  if (d.length !== 11) return cpf || ''
+  return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
 }
 
 // --- Usuários --------------------------------------------------------
@@ -185,10 +195,11 @@ export function mapFornecedorToView(f: Fornecedor): FornecedorView {
     codigo: `F-${String(f.id).padStart(3, '0')}`,
     razaoSocial: f.razao_social,
     nomeFantasia: f.nome_fantasia ?? undefined,
-    documento: isCpf ? String(typed.cpf ?? '') : formatarCnpj(f.cnpj),
+    documento: isCpf ? formatarCpf(String(typed.cpf ?? '')) : formatarCnpj(f.cnpj),
     cnpj: f.cnpj ? formatarCnpj(f.cnpj) : '',
     email: f.email ?? undefined,
-    telefone: f.telefone ?? undefined,
+     telefone: f.telefone ? maskTelefone(f.telefone) : undefined,
+     cep: typed.endereco?.cep ? maskCep(String(typed.endereco.cep)) : undefined,
     cidadeUF: typed.endereco ? `${typed.endereco.cidade ?? ''}/${typed.endereco.estado ?? ''}` : '—',
     cidade: typed.endereco?.cidade,
     estado: typed.endereco?.estado,
@@ -203,7 +214,7 @@ export function mapFornecedorFormToPayload(data: Record<string, unknown>): Recor
   const doc = String(data.documento ?? data.cnpj ?? '')
   const tipo = String(data.documentoTipo ?? 'CNPJ').toLowerCase()
   const addressKeys = ['pais', 'estado', 'cidade', 'cep', 'logradouro', 'numero', 'complemento', 'bairro']
-  const endereco = Object.fromEntries(addressKeys.map((key) => [key, data[key] ?? null]))
+  const endereco = Object.fromEntries(addressKeys.map((key) => [key, key === 'cep' ? soDigitos(String(data[key] ?? '')) || null : data[key] ?? null]))
   return {
     tipo_documento: tipo,
     razao_social: data.razaoSocial ?? data.razao_social,
@@ -215,7 +226,7 @@ export function mapFornecedorFormToPayload(data: Record<string, unknown>): Recor
     categorias: Array.isArray(data.categorias) ? data.categorias.map((item: any) => Number(item.id)) : [],
     endereco,
     email: (data.email as string) || null,
-    telefone: (data.telefone as string) || null,
+    telefone: soDigitos(String(data.telefone ?? '')) || null,
     status: data.status === 'Inativo' ? false : true,
   }
 }
