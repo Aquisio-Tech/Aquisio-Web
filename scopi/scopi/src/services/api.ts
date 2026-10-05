@@ -24,7 +24,9 @@ function isPositiveInteger(value: unknown): value is number {
 
 function getStorage(): Storage | null {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage
+    // Tenant selection is contextual state, not an authentication credential.
+    // Keep it out of persistent storage so shared browsers do not retain it.
+    return typeof window === 'undefined' ? null : window.sessionStorage
   } catch {
     return null
   }
@@ -105,8 +107,7 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ApiError(`Tempo limite excedido ao acessar ${path}.`, undefined, 'network')
     }
-    const message = error instanceof Error ? error.message : 'Falha de rede ao acessar a API.'
-    throw new ApiError(`Falha de rede ao carregar ${path}: ${message}`, undefined, 'network')
+    throw new ApiError('Não foi possível conectar ao serviço. Tente novamente.', undefined, 'network')
   }
 
   if (response.status === 401) {
@@ -127,9 +128,13 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
 
   if (!response.ok) {
     const errorData = await readResponseBody(response)
-    const errorObject = errorData && typeof errorData === 'object' ? errorData as { errors?: Record<string, unknown[]>; message?: string } : null
-    const validationMessages = errorObject?.errors ? Object.values(errorObject.errors).flat().join(' ') : ''
-    const message = validationMessages || errorObject?.message || `API error: ${response.status}`
+    const errorObject = errorData && typeof errorData === 'object' ? errorData as { errors?: Record<string, unknown[]> } : null
+    const hasValidationErrors = Boolean(errorObject?.errors && Object.keys(errorObject.errors).length > 0)
+    const message = hasValidationErrors
+      ? 'Revise os campos informados.'
+      : response.status >= 500
+        ? 'O serviço está temporariamente indisponível.'
+        : 'Não foi possível concluir a operação.'
     throw new ApiError(message, response.status, 'http')
   }
 

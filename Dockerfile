@@ -1,6 +1,6 @@
 FROM php:8.4.12-cli-bookworm AS vendor
 
-COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=mlocati/php-extension-installer:2.9.1 /usr/bin/install-php-extensions /usr/local/bin/
 
 RUN install-php-extensions \
         pdo_mysql \
@@ -45,7 +45,7 @@ RUN npm run build
 
 FROM php:8.4.12-fpm-bookworm
 
-COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=mlocati/php-extension-installer:2.9.1 /usr/bin/install-php-extensions /usr/local/bin/
 
 RUN install-php-extensions \
         pdo_mysql \
@@ -78,6 +78,7 @@ RUN mkdir -p storage/framework/sessions storage/framework/views storage/framewor
     && chown -R www-data:www-data storage bootstrap/cache \
     && find storage bootstrap/cache -type d -exec chmod 770 {} \; \
     && find storage bootstrap/cache -type f -exec chmod 660 {} \;
+
 
 EXPOSE 9000
 

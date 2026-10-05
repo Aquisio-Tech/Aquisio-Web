@@ -106,8 +106,8 @@ class BackendPrioritiesTest extends TestCase
         ]);
 
         $response = $this->getJson("/api/portal/cotacao/{$rawToken}");
-        $response->assertStatus(404)
-            ->assertJsonFragment(['message' => 'Convite inválido ou expirado.']);
+        $response->assertStatus(410)
+            ->assertJsonFragment(['message' => 'O portal do fornecedor está temporariamente indisponível.']);
     }
 
     public function test_2_validacao_cnpj_emitente_xml_contra_fornecedor(): void

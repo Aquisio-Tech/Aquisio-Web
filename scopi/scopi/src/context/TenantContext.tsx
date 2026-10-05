@@ -18,6 +18,14 @@ type TenantState = {
 const TenantContext = createContext<TenantState | null>(null)
 const STORAGE_KEY = 'scopi_tenant_context'
 
+function persistTenantContext(value: { empresaId: number; estabelecimentoId?: number }): void {
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+  } catch {
+    // Storage can be disabled; the in-memory context remains authoritative for UI state.
+  }
+}
+
 export function TenantProvider({ children }: { children: ReactNode }) {
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [selected, setSelected] = useState<{ empresaId: number; estabelecimentoId?: number } | null>(() => readTenantContext())
@@ -49,7 +57,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
           const next = { empresaId: empresa.id, estabelecimentoId: estabelecimento?.id }
           if (!selected || selected.empresaId !== next.empresaId || selected.estabelecimentoId !== next.estabelecimentoId) {
             setSelected(next)
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+            persistTenantContext(next)
           }
        }
     } catch (cause) {
@@ -65,7 +73,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     const normalizedEmpresa = normalizeEmpresa(empresa)
     setEmpresas([normalizedEmpresa])
     setSelected({ empresaId: empresa.id, estabelecimentoId: estabelecimento.id })
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ empresaId: empresa.id, estabelecimentoId: estabelecimento.id }))
+    persistTenantContext({ empresaId: empresa.id, estabelecimentoId: estabelecimento.id })
     window.dispatchEvent(new Event('scopi:tenant-change'))
   }, [])
 
@@ -83,7 +91,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       await tenantService.select(empresaId, estabelecimentoId)
       const value = { empresaId, estabelecimentoId }
       setSelected(value)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+      persistTenantContext(value)
       window.dispatchEvent(new Event('scopi:tenant-change'))
       window.location.reload()
     } catch {

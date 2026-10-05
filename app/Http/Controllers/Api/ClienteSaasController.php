@@ -115,7 +115,9 @@ final class ClienteSaasController
                     'perfil' => PerfilUsuario::Administrador->value,
                 ])->save();
             } else {
-                $usuario = Usuario::create([
+                // This is a trusted provisioning path; sensitive attributes
+                // must never become request mass-assignment fields.
+                $usuario = Usuario::forceCreate([
                     'nome' => $data['nome'], 'email' => $data['email'], 'senha' => Hash::make($data['senha']), 'contato' => $data['contato'] ?? null,
                     'cliente_saas_id' => $cliente->id, 'empresa_id' => $hasEmpresa ? $empresa->id : null,
                     'departamento_id' => $hasEmpresa ? $departamento->id : null, 'perfil' => PerfilUsuario::Administrador->value, 'status' => true,

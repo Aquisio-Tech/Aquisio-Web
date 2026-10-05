@@ -76,9 +76,9 @@ class AuthController extends Controller
             'permissions' => $usuario->permissoes,
         ];
 
-        // Compatibilidade explícita para clientes não-browser. O frontend SPA
-        // nunca envia este cabeçalho e, portanto, nunca recebe token persistível.
-        if ($request->header('X-Scopi-Auth') === 'token') {
+        // Legacy bearer issuance is disabled by default. Enable only during a
+        // controlled migration, with an explicit environment setting.
+        if (config('auth.legacy_bearer_enabled') && $request->header('X-Scopi-Auth') === 'token') {
             $response['token'] = $usuario->createToken('auth-token')->plainTextToken;
             $response['token_type'] = 'Bearer';
         } elseif ($request->hasSession()) {
@@ -162,8 +162,9 @@ class AuthController extends Controller
                 Mail::to($usuario->email)->send(new RecuperacaoSenhaMail($usuario, $token));
             } catch (\Throwable $e) {
                 // OWASP: sem PII (e-mail) nos logs — apenas id interno.
-                Log::error('Falha ao enviar e-mail de recuperação: '.$e->getMessage(), [
+                Log::error('Falha ao enviar e-mail de recuperação.', [
                     'usuario_id' => $usuario->id,
+                    'exception' => $e::class,
                 ]);
 
                 return response()->json([
@@ -279,6 +280,10 @@ class AuthController extends Controller
                 'tentativas_falhas' => 0,
                 'ultima_tentativa' => null,
             ]);
+
+            // Password reset invalidates every previously issued bearer token.
+            // Otherwise a stolen token remains usable after the reset.
+            $usuario->tokens()->delete();
 
             // Consumo imediato (single-use) dentro da transação sob lock
             $registro->delete();

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Categoria;
 use App\Models\Cotacao;
-use App\Models\CotacaoFornecedor;
 use App\Models\CotacaoItem;
 use App\Models\Departamento;
 use App\Models\Fornecedor;
@@ -102,15 +101,15 @@ class PortalCotacaoTest extends TestCase
 
         $response = $this->getJson(route('portal.cotacao.show', ['token' => $token]));
 
-        $response->assertStatus(200)
-            ->assertJsonStructure(['data' => ['cotacao_numero', 'fornecedor', 'itens']]);
+        $response->assertStatus(410)
+            ->assertJsonPath('message', 'O portal do fornecedor está temporariamente indisponível.');
     }
 
     public function test_portal_show_com_token_invalido_retorna_404(): void
     {
         $response = $this->getJson(route('portal.cotacao.show', ['token' => str_repeat('b', 64)]));
 
-        $response->assertStatus(404);
+        $response->assertStatus(410);
     }
 
     public function test_portal_proposta_persiste_e_versiona_historico(): void
@@ -131,22 +130,8 @@ class PortalCotacaoTest extends TestCase
             ],
         ]);
 
-        $response->assertStatus(201)
-            ->assertJson(['versao' => 1]);
-
-        $convite = CotacaoFornecedor::where('fornecedor_id', $fornecedor->id)->first();
-
-        $this->assertDatabaseHas('cotacao_proposta', [
-            'cotacao_fornecedor_id' => $convite->id,
-            'cotacao_item_id' => $item->id,
-        ]);
-
-        $this->assertDatabaseHas('cotacao_proposta_historico', [
-            'cotacao_fornecedor_id' => $convite->id,
-            'numero_envio' => 1,
-        ]);
-
-        $this->assertEquals('respondido', $convite->fresh()->status_convite);
+        $response->assertStatus(410)
+            ->assertJsonPath('message', 'O portal do fornecedor está temporariamente indisponível.');
     }
 
     public function test_portal_proposta_com_item_de_outra_cotacao_retorna_422(): void
@@ -159,7 +144,6 @@ class PortalCotacaoTest extends TestCase
             ],
         ]);
 
-        // exists:cotacao_item,id falha antes da checagem de vínculo
-        $response->assertStatus(422);
+        $response->assertStatus(410);
     }
 }

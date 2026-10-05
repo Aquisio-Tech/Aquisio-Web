@@ -47,7 +47,7 @@ export const authService = {
 
     if (!response.ok) {
       const err: LoginError = {
-        message: data.message || 'Falha ao autenticar.',
+        message: data.bloqueado ? 'Acesso temporariamente bloqueado. Tente novamente mais tarde.' : 'E-mail ou senha inválidos.',
         bloqueado: data.bloqueado ?? false,
         minutos_restantes: data.minutos_restantes ?? 0,
         tentativas_restantes: data.tentativas_restantes,
@@ -65,6 +65,7 @@ export const authService = {
     await ensureCsrfCookie()
     const response = await fetch(`${API_URL}/auth/esqueci-senha`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -75,7 +76,7 @@ export const authService = {
 
     const data = await response.json()
     if (!response.ok) {
-      throw new Error(data.message || 'Falha ao solicitar recuperação de senha.')
+      throw new Error('Não foi possível solicitar a recuperação de senha.')
     }
 
     return data
@@ -91,6 +92,7 @@ export const authService = {
       await ensureCsrfCookie()
       const response = await fetch(`${API_URL}/auth/validar-token`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
@@ -112,6 +114,7 @@ export const authService = {
     await ensureCsrfCookie()
     const response = await fetch(`${API_URL}/auth/redefinir-senha`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -126,7 +129,7 @@ export const authService = {
 
     const data = await response.json()
     if (!response.ok) {
-      throw new Error(data.message || 'Falha ao redefinir senha.')
+      throw new Error('Não foi possível redefinir a senha. Verifique o link e tente novamente.')
     }
 
     return data

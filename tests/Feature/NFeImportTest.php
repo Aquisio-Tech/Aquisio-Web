@@ -52,6 +52,13 @@ XML;
         NFeXmlParser::parse($this->xmlValido('123'));
     }
 
+    public function test_parser_rejeita_xml_invalido_antes_de_qualquer_persistencia(): void
+    {
+        $this->expectException(\RuntimeException::class);
+
+        NFeXmlParser::parse('<NFe><xml quebrado></NFe>');
+    }
+
     public function test_parser_extrai_campos_reais(): void
     {
         $chave = '35260911222333000144550000000008911234567890';

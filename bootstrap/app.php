@@ -3,6 +3,7 @@
 use App\Http\Middleware\CheckPerfil;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\ResolveTenantContext;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,19 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'superadmin' => EnsureSuperAdmin::class,
             'tenant' => ResolveTenantContext::class,
         ]);
+        $middleware->append(SecurityHeaders::class);
 
         // Habilita autenticação SPA por sessão/cookie e CSRF nos requests
-        // stateful. O portal usa token próprio e não depende desta sessão.
+        // stateful.
         $middleware->statefulApi();
-        $middleware->validateCsrfTokens(except: [
-            'api/portal/*',
-            // Fluxos públicos não autenticados: a redefinição exige o token
-            // aleatório enviado por e-mail, e os demais não usam sessão.
-            'api/auth/esqueci-senha',
-            'api/auth/recuperar-senha',
-            'api/auth/validar-token',
-            'api/auth/redefinir-senha',
-        ]);
 
         // Rate limit simples por IP (120 req/min) em todas as rotas /api.
         // Limiter numerico: nao depende de RateLimiter::for('api') registrado.

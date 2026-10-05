@@ -34,9 +34,7 @@ class CheckPerfil
         }
 
         return response()->json([
-            'message' => 'Acesso negado: seu perfil não possui autorização para este recurso.',
-            'perfil_atual' => $usuario->perfil,
-            'perfis_permitidos' => $perfis,
+            'message' => 'Acesso negado.',
         ], Response::HTTP_FORBIDDEN);
     }
 }

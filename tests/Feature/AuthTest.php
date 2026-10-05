@@ -73,6 +73,28 @@ class AuthTest extends TestCase
         $this->assertEquals(0, $usuario->fresh()->tentativas_falhas);
     }
 
+    public function test_cabecalho_bearer_legado_nao_emite_token_por_padrao(): void
+    {
+        $usuario = $this->criarUsuario([
+            'email' => 'legacy.disabled@scopi.com',
+            'senha' => Hash::make('MinhaSenha@123'),
+        ]);
+
+        $response = $this->withHeader('X-Scopi-Auth', 'token')->postJson(route('auth.login'), [
+            'email' => $usuario->email,
+            'senha' => 'MinhaSenha@123',
+        ]);
+
+        $response->assertOk()->assertJsonMissing(['token', 'token_type']);
+    }
+
+    public function test_login_stateful_sem_csrf_e_rejeitado(): void
+    {
+        $middleware = app('router')->getRoutes()->getByName('auth.login')->middleware();
+
+        $this->assertContains('web', $middleware);
+    }
+
     public function test_login_com_senha_incorreta_incrementa_tentativas_falhas(): void
     {
         $usuario = $this->criarUsuario([
@@ -174,6 +196,7 @@ class AuthTest extends TestCase
         ]);
 
         $token = bin2hex(random_bytes(32));
+        $accessToken = $usuario->createToken('regression-test')->accessToken;
 
         RecuperacaoSenha::create([
             'usuario_id' => $usuario->id,
@@ -197,6 +220,9 @@ class AuthTest extends TestCase
         $this->assertDatabaseMissing('recuperacao_senha', [
             'usuario_id' => $usuario->id,
         ]);
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'id' => $accessToken,
+        ]);
     }
 
     public function test_auth_me_retorna_usuario_autenticado(): void
@@ -213,5 +239,12 @@ class AuthTest extends TestCase
     {
         $response = $this->getJson(route('auth.me'));
         $response->assertStatus(401);
+    }
+
+    public function test_portal_com_token_na_url_permanece_bloqueado(): void
+    {
+        $this->getJson('/api/portal/cotacao/'.str_repeat('a', 64))
+            ->assertStatus(410)
+            ->assertJsonPath('message', 'O portal do fornecedor está temporariamente indisponível.');
     }
 }
