@@ -29,6 +29,8 @@ final class EmpresaContext
                 ->value('id');
         }
 
+        // Only the canonical root account may cross tenant boundaries. A
+        // profile named superadmin is not a substitute for that identity.
         $empresaAutorizada = $usuario->isRoot()
             || ($usuario->empresa_id !== null && (int) $usuario->empresa_id === $empresaId);
         if ($empresaId < 1 || ! $empresaAutorizada) {
@@ -48,7 +50,7 @@ final class EmpresaContext
         }
 
         $estabelecimentoId = $request->header('X-Estabelecimento-Id');
-        $usuarioAdministraEmpresa = $usuario->isRoot() || $this->isSuperAdmin($usuario) || $this->isTenantAdministrator($usuario);
+        $usuarioAdministraEmpresa = $usuario->isRoot() || $this->isTenantAdministrator($usuario);
         $estabelecimentos = $usuarioAdministraEmpresa
             ? $empresa->estabelecimentos()
             : $usuario->estabelecimentos()->where('empresa_id', $empresaId)->wherePivot('status', true);
@@ -97,11 +99,6 @@ final class EmpresaContext
     public function estabelecimentoId(): ?int
     {
         return $this->estabelecimento?->id;
-    }
-
-    private function isSuperAdmin(Usuario $usuario): bool
-    {
-        return $usuario->perfil === 'superadmin';
     }
 
     private function isTenantAdministrator(Usuario $usuario): bool

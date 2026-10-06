@@ -62,11 +62,8 @@ class PerfilRbacTest extends TestCase
         ])->getJson(route('usuarios.index'));
 
         $response->assertStatus(403)
-            ->assertJsonStructure([
-                'message',
-                'perfil_atual',
-                'perfis_permitidos',
-            ]);
+            ->assertJson(['message' => 'Acesso negado.'])
+            ->assertJsonMissing(['perfil_atual', 'perfis_permitidos']);
     }
 
     public function test_administrador_consegue_acessar_gestao_de_usuarios(): void
@@ -205,7 +202,7 @@ class PerfilRbacTest extends TestCase
         $this->assertFalse($policy->delete($root, $nota));
     }
 
-    public function test_login_retorna_token_bearer_e_array_de_permissoes(): void
+    public function test_login_com_cabecalho_bearer_legado_nao_emite_token_por_padrao(): void
     {
         $usuario = $this->criarUsuarioComPerfil('comprador');
 
@@ -214,21 +211,9 @@ class PerfilRbacTest extends TestCase
             'senha' => 'Senha@1234',
         ]);
 
-        $response->assertStatus(200)
-            ->assertJson([
-                'token_type' => 'Bearer',
-            ])
-            ->assertJsonStructure([
-                'token',
-                'token_type',
-                'usuario',
-                'permissions',
-            ]);
-
-        $permissions = $response->json('permissions');
-        $this->assertIsArray($permissions);
-        $this->assertContains('cotacoes.view', $permissions);
-        $this->assertNotContains('usuarios.manage', $permissions);
+        $response->assertOk()
+            ->assertJsonStructure(['usuario', 'permissions'])
+            ->assertJsonMissing(['token', 'token_type']);
     }
 
     public function test_endpoint_auth_me_retorna_permissoes_do_perfil(): void

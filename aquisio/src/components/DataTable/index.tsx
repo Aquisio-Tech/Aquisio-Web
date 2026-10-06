@@ -195,7 +195,7 @@ function DataTable({
 
   const initialCache = useMemo(() => {
     try {
-      const stored = localStorage.getItem(cacheKey)
+      const stored = sessionStorage.getItem(cacheKey)
       if (stored) return JSON.parse(stored)
     } catch (e) { }
     return {}
@@ -405,7 +405,7 @@ useEffect(() => {
 }, [defaultColumnOrder])
 
 useEffect(() => {
-  localStorage.setItem(cacheKey, JSON.stringify({
+  sessionStorage.setItem(cacheKey, JSON.stringify({
     columnOrder,
     sorting,
     columnSizing
@@ -416,7 +416,7 @@ function resetTableConfig() {
   setColumnOrder(columns.map(c => c.id!))
   setSorting([{ id: 'col-0', desc: true }])
   setColumnSizing({})
-  localStorage.removeItem(cacheKey)
+  sessionStorage.removeItem(cacheKey)
 }
 
 const table = useReactTable({

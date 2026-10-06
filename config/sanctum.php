@@ -56,7 +56,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Long-lived bearer tokens are a recovery credential if stolen. Keep the
+    // development default finite; deployments may choose a shorter value.
+    'expiration' => (int) env('SANCTUM_TOKEN_EXPIRATION', 60),
 
     /*
     |--------------------------------------------------------------------------

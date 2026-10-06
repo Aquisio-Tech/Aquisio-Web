@@ -11,13 +11,13 @@ use App\Http\Controllers\Api\FornecedorController;
 use App\Http\Controllers\Api\NotaFiscalController;
 use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OrdemCompraController;
-use App\Http\Controllers\Api\PortalCotacaoController;
 use App\Http\Controllers\Api\ProdutoController;
 use App\Http\Controllers\Api\RootAdminController;
 use App\Http\Controllers\Api\SolicitacaoProdutoController;
 use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\UnidadeMedidaController;
 use App\Http\Controllers\Api\UsuarioController;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 
@@ -30,7 +30,7 @@ Route::get('sanctum/csrf-cookie', function (): Response {
 // Rotas públicas de Autenticação e Recuperação de Senha
 // OWASP: throttle estrito 5 req/min por IP nas rotas sensíveis (brute-force/
 // enumeration). O throttle global 120,1 permanece em bootstrap/app.php.
-Route::prefix('auth')->group(function () {
+Route::prefix('auth')->middleware('web')->group(function () {
     Route::post('login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1')->name('auth.login');
     Route::post('logout', [AuthController::class, 'logout'])
@@ -47,13 +47,16 @@ Route::prefix('auth')->group(function () {
         ->middleware('throttle:5,1')->name('auth.redefinir-senha');
 });
 
-// Portal público do fornecedor: sem Sanctum, acesso via token de convite
-// (sha256 + expiração). Throttle estrito contra brute-force do token.
+// O portal permanece bloqueado até que o convite seja trocado no backend por
+// uma sessão temporária HttpOnly. Tokens em URL não são uma credencial segura.
 Route::prefix('portal')->group(function () {
-    Route::get('cotacao/{token}', [PortalCotacaoController::class, 'show'])
-        ->middleware('throttle:5,1')->name('portal.cotacao.show');
-    Route::post('cotacao/{token}/proposta', [PortalCotacaoController::class, 'enviarProposta'])
-        ->middleware('throttle:5,1')->name('portal.cotacao.proposta');
+    $portalBloqueado = function (): JsonResponse {
+        return response()->json([
+            'message' => 'O portal do fornecedor está temporariamente indisponível.',
+        ], 410);
+    };
+    Route::get('cotacao/{token}', $portalBloqueado)->name('portal.cotacao.show');
+    Route::post('cotacao/{token}/proposta', $portalBloqueado)->name('portal.cotacao.proposta');
 });
 
 // Rotas protegidas por autenticação Sanctum (Bearer Token para Web e Mobile)

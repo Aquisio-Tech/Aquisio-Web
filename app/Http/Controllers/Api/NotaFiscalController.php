@@ -210,7 +210,9 @@ class NotaFiscalController extends BaseApiController
                     $data['xml_path'] = $path;
                     unset($data['xml_conteudo']);
                 } catch (\RuntimeException $e) {
-                    // Trata parse de XML inválido se aplicável
+                    throw ValidationException::withMessages([
+                        'xml_conteudo' => ['O XML informado é inválido ou não é uma NF-e segura.'],
+                    ]);
                 }
             }
         }

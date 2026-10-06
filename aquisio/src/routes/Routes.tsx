@@ -44,10 +44,6 @@ const ComprasAutorizacoes = lazy(() => import('../pages/Compras/Autorizacoes'))
 const NotasEntrada = lazy(() => import('../pages/Fiscal/NotasEntrada'))
 const ImportarNFe = lazy(() => import('../pages/Fiscal/ImportarNFe'))
 
-// Portal do Fornecedor (público, acesso via token)
-const PortalCotacao = lazy(() => import('../pages/PortalFornecedor/Cotacao'))
-const PortalOrdemCompra = lazy(() => import('../pages/PortalFornecedor/OrdemCompra'))
-
 type ProtectedRouteConfig = {
   path: string
   component: LazyExoticComponent<ComponentType<unknown>>
@@ -89,9 +85,6 @@ function Routes() {
           <Route path="/login" element={<LoginUsuario />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
-          <Route path="/fornecedor/cotacao/:token" element={<PortalCotacao />} />
-          <Route path="/fornecedor/ordem/:token" element={<PortalOrdemCompra />} />
-
           {/* Páginas de Erro Públicas ou Diretas */}
           <Route path="/500" element={<Erro500 />} />
           <Route path="/503" element={<Erro503 />} />

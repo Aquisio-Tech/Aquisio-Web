@@ -21,7 +21,7 @@ const passwordRules = [
 
 function RedefinirSenha() {
   const [searchParams] = useSearchParams()
-  const token = searchParams.get('token') || ''
+  const [token] = useState(() => searchParams.get('token') || '')
   const [status, setStatus] = useState<ResetStatus>('loading')
   const [invalidMessage, setInvalidMessage] = useState('')
   const [apiError, setApiError] = useState('')
@@ -32,6 +32,13 @@ function RedefinirSenha() {
   const [hasSubmitted, setHasSubmitted] = useState(false)
 
   useEffect(() => {
+    // Remove the one-time secret from the address bar/history before any UI or
+    // third-party resource can observe it. Keep it only in React memory.
+    if (token) {
+      // Capture once, then remove the secret from the address bar and history.
+      // The token remains only in React memory for this reset transaction.
+      window.history.replaceState(null, '', '/redefinir-senha')
+    }
     if (!token) {
       setStatus('invalid')
       setInvalidMessage('Link inválido ou token de recuperação ausente.')
