@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\ClienteSaasController;
+use App\Http\Controllers\Api\CnpjLookupController;
 use App\Http\Controllers\Api\CondicaoPagamentoController;
 use App\Http\Controllers\Api\CotacaoController;
 use App\Http\Controllers\Api\DashboardController;
@@ -61,6 +62,11 @@ Route::prefix('portal')->group(function () {
 
 // Rotas protegidas por autenticação Sanctum (Bearer Token para Web e Mobile)
 Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
+    Route::get('cnpj/{cnpj}', [CnpjLookupController::class, 'lookup'])
+        ->where('cnpj', '[0-9]+')
+        ->middleware('throttle:30,1')
+        ->name('cnpj.lookup');
+
     Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
     Route::get('auth/contextos', [TenantController::class, 'empresas'])->name('auth.contextos');
     Route::post('auth/contexto', [TenantController::class, 'selecionar'])->name('auth.contexto.selecionar');
