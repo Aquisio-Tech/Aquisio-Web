@@ -1,0 +1,34 @@
+@import './styles/tokens.css';
+@import './styles/globals.css';
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+}
+
+body {
+	overflow: hidden;
+	 caret-color: #0f172a;
+	user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+	user-select: text;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+	caret-color: #0f172a;
+}
