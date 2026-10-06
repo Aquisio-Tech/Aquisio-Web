@@ -1,0 +1,1 @@
+import{s as e}from"./index-BhTzvNxZ.js";var t=e();function n({label:e,type:n=`neutral`,className:r=``}){return(0,t.jsx)(`span`,{className:`status-pill status-pill--${n} ${r}`.trim(),children:e})}export{n as t};
