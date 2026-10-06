@@ -1,1 +1,0 @@
-import{r as e}from"./api-BAAdtDBY.js";async function t(t,n){let r=await e(`/cnpj/${t.replace(/\D/g,``)}`,{signal:n});if(!r||typeof r!=`object`)throw Error(`A consulta do CNPJ não retornou dados do estabelecimento.`);return r}export{t};
