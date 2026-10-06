@@ -1,0 +1,70 @@
+:root {
+  /* Brand / Primary */
+  --color-primary: #1e40af;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e3a8a;
+
+  /* Secondary / Tertiary */
+  --color-secondary: #6d28d9;
+  --color-tertiary: #0284c7;
+
+  /* Neutral surfaces & text */
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-muted-surface: #f1f5f9;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-border-subtle: rgba(226, 232, 240, 0.55);
+
+  /* Status semantic roles */
+  --color-success: #15803d;
+  --color-success-surface: #f0fdf4;
+  --color-success-border: #bbf7d0;
+
+  --color-info: #1e40af;
+  --color-info-surface: #eff6ff;
+  --color-info-border: #bfdbfe;
+
+  --color-warning: #b45309;
+  --color-warning-surface: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  --color-error: #dc2626;
+  --color-error-surface: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #b91c1c;
+
+  /* Typography */
+  --font-body: 'Inter', sans-serif;
+  --font-heading: 'Montserrat', sans-serif;
+  --font-size-base: 13px;
+
+  /* Shapes & Radius */
+  --radius-control: 4px;
+  --radius-panel: 8px;
+
+  /* Shadows */
+  --shadow-panel: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-page-header: 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-sticky-actions: -4px 0 8px rgba(0, 0, 0, 0.06);
+  --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+
+  /* SVG Filters for monochrome icons */
+  --filter-primary: brightness(0) saturate(100%) invert(18%) sepia(90%) saturate(2400%) hue-rotate(218deg) brightness(88%) contrast(105%);
+  --filter-muted: brightness(0) saturate(100%) invert(42%) sepia(12%) saturate(1000%) hue-rotate(182deg) brightness(92%) contrast(88%);
+  --filter-error: brightness(0) saturate(100%) invert(24%) sepia(85%) saturate(3100%) hue-rotate(345deg) brightness(90%) contrast(95%);
+
+  /* Compatibility Aliases */
+  --surface-primary: var(--color-surface);
+  --border-color: var(--color-border);
+  --primary-color: var(--color-primary);
+  --text-primary: var(--color-text);
+  --text-tertiary: var(--color-text-muted);
+  --color-valid: var(--color-info);
+  --color-valid-surface: var(--color-info-surface);
+  --error-color: var(--color-error);
+}
+
+

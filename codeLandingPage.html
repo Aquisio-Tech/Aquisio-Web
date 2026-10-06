@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Montserrat:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"error":"#ba1a1a","surface-variant":"#dae2fd","on-secondary-fixed-variant":"#5b00c5","surface-container":"#eaedff","tertiary-container":"#004f7a","background":"#faf8ff","secondary-fixed-dim":"#d3bbff","on-error-container":"#93000a","surface":"#faf8ff","inverse-primary":"#b8c4ff","on-surface":"#131b2e","tertiary-fixed-dim":"#93ccff","on-tertiary":"#ffffff","primary-fixed-dim":"#b8c4ff","on-secondary-container":"#fffbff","on-tertiary-fixed-variant":"#004b73","on-primary":"#ffffff","surface-dim":"#d2d9f4","surface-container-low":"#f2f3ff","primary-fixed":"#dde1ff","error-container":"#ffdad6","outline-variant":"#c4c5d5","on-primary-fixed":"#001453","secondary-container":"#8b4ef7","secondary-fixed":"#ebddff","on-primary-container":"#a8b8ff","tertiary":"#003757","on-background":"#131b2e","surface-bright":"#faf8ff","inverse-surface":"#283044","on-error":"#ffffff","surface-tint":"#3755c3","on-tertiary-container":"#77c2ff","surface-container-highest":"#dae2fd","surface-container-high":"#e2e7ff","primary":"#00288e","primary-container":"#1e40af","tertiary-fixed":"#cce5ff","on-secondary":"#ffffff","on-primary-fixed-variant":"#173bab","secondary":"#712edd","inverse-on-surface":"#eef0ff","on-secondary-fixed":"#250059","on-surface-variant":"#444653","outline":"#757684","on-tertiary-fixed":"#001d31","surface-container-lowest":"#ffffff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"gutter-normal":"1rem","margin-screen":"1.5rem","space-sm":"0.5rem","space-xs":"0.25rem","space-2xl":"2rem","space-base":"1rem","gutter-compact":"0.75rem","space-2xs":"0.125rem","space-xl":"1.5rem","space-lg":"1.25rem","space-md":"0.75rem"},"fontFamily":{"headline-lg":["Montserrat"],"headline-md":["Montserrat"],"body-sm":["Inter"],"body-md":["Inter"],"display-lg-mobile":["Montserrat"],"label-lg":["Inter"],"label-md":["Inter"],"body-lg":["Inter"],"label-tabular":["Inter"],"display-lg":["Montserrat"],"headline-sm":["Montserrat"]},"fontSize":{"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"body-md":["13px",{"lineHeight":"18px","fontWeight":"400"}],"display-lg-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.01em","fontWeight":"700"}],"label-lg":["13px",{"lineHeight":"18px","letterSpacing":"0.01em","fontWeight":"600"}],"label-md":["11px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"22px","fontWeight":"400"}],"label-tabular":["12px",{"lineHeight":"16px","letterSpacing":"0","fontWeight":"500"}],"display-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}]}}}}</script></head><body class="bg-surface text-on-surface antialiased font-body-md text-body-md"><header class="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-20 max-w-7xl mx-auto px-margin-screen flex items-center justify-between"><a class="flex items-center gap-space-sm group focus:outline-none" data-path="solucao" href="#"><div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[22px]">inventory_2</span></div><span class="font-headline-lg text-headline-lg font-extrabold tracking-tight text-primary-container uppercase">AQUISIO</span></a><nav class="hidden lg:flex items-center gap-space-xl" data-active-classes="text-primary-container font-semibold"><a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" data-path="solucao" href="#">Solução</a><a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" data-path="fluxo-de-compras" href="#">Fluxo de Compras</a><a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" data-path="funcionalidades" href="#">Funcionalidades</a><a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" data-path="metricas" href="#">Métricas</a><a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" data-path="contato" href="#">Contato</a></nav><div class="flex items-center gap-space-base"><a class="hidden sm:inline-flex items-center justify-center px-space-lg py-space-sm rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg shadow-sm hover:bg-primary transition-colors focus:outline-none" data-path="login" href="#">Acessar Plataforma / Entrar</a><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="w-full pt-20 bg-surface min-h-[calc(100vh-20rem)]"><div class="flex flex-col w-full">
+<!-- Top Anchored Notification / Status Bar -->
+<div class="w-full bg-surface-container-low border-b border-surface-container py-space-xs px-margin-screen">
+<div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-space-sm text-on-surface-variant font-label-md text-label-md">
+<div class="flex items-center gap-space-sm">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-primary text-on-primary font-label-tabular text-[10px] uppercase font-bold tracking-wider">Aquisio v4.8</span>
+<span class="text-on-surface font-medium">Plataforma Enterprise de Gestão de Suprimentos B2B</span>
+<span class="hidden md:inline text-outline-variant">|</span>
+<span class="hidden md:inline text-on-surface-variant">Anteriormente SCOPi Software Corporativo</span>
+</div>
+<div class="flex items-center gap-space-lg">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span class="font-label-tabular text-on-surface">SLA Operacional: 99.8%</span>
+</div>
+<span class="hidden sm:inline font-label-tabular text-on-surface-variant">Conformidade LGPD &amp; SOC2 Type II</span>
+</div>
+</div>
+</div>
+<!-- Hero Section with Corporate Dot-Grid Pattern -->
+<section class="relative w-full py-space-2xl md:py-20 px-margin-screen overflow-hidden bg-surface" id="solucao" style="background-image: radial-gradient(#cbd5e1 0.75px, transparent 0.75px); background-size: 30px 30px;">
+<div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-space-2xl relative z-10">
+<!-- Left Column: Value Proposition & CTAs -->
+<div class="w-full lg:w-7/12 flex flex-col items-start space-y-space-lg">
+<div class="inline-flex items-center gap-space-xs px-space-md py-1 rounded bg-surface-container text-primary-container font-label-tabular text-label-md uppercase tracking-wider shadow-sm">
+<span class="material-symbols-outlined text-[14px]">verified_user</span>
+<span>SISTEMA INTEGRADO DE SUPRIMENTOS E COTAÇÕES B2B</span>
+</div>
+<h1 class="font-headline-lg text-display-lg text-on-surface tracking-tight leading-tight">
+          Gestão Inteligente de Compras Corporativas: <span class="text-primary-container">Da Requisição ao Fechamento Fiscal</span>
+</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl leading-relaxed">
+          Controle de ponta a ponta sem planilhas ou redigitações manuais. O Aquisio centraliza solicitações departamentais, cotações bilaterais com fornecedores via links tokenizados, emissão de ordens de compra e conciliação automática de NF-e.
+        </p>
+<!-- Structured Action Triggers -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-space-md w-full pt-space-xs">
+<a class="inline-flex items-center justify-center gap-space-sm px-space-xl py-space-md rounded bg-primary-container text-on-primary font-headline-sm text-headline-sm hover:bg-primary transition-all shadow-sm" href="#contato">
+<span>Solicitar Demonstração Executiva</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</a>
+<a class="inline-flex items-center justify-center gap-space-sm px-space-xl py-space-md rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-headline-sm text-headline-sm shadow-sm transition-all" href="#fluxo">
+<span class="material-symbols-outlined text-[18px] text-primary-container">account_tree</span>
+<span>Conhecer o Fluxo de Trabalho</span>
+</a>
+</div>
+<!-- Compliance & SLA Badges Strip -->
+<div class="pt-space-md flex flex-wrap items-center gap-space-xl text-on-surface-variant font-label-md text-label-md">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary-container text-[18px]">lock</span>
+<span>Criptografia SHA-256</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary-container text-[18px]">speed</span>
+<span>Tempo de Resposta &lt; 3 seg</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary-container text-[18px]">sync_alt</span>
+<span>Integrador Direto SEFAZ</span>
+</div>
+</div>
+</div>
+<!-- Right Column: High-Density Executive Cockpit Mockup -->
+<div class="w-full lg:w-5/12">
+<div class="w-full bg-surface-container-lowest rounded-xl shadow-xl overflow-hidden">
+<!-- Window Bar -->
+<div class="bg-surface-container-low px-space-md py-space-sm flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-tabular text-[11px]">
+<span class="material-symbols-outlined text-[13px] text-primary-container">shield</span>
+<span>painel.aquisio.cloud/executivo/painel-geral</span>
+</div>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-bold">PROD</span>
+</div>
+<!-- Internal Cockpit Canvas -->
+<div class="p-space-lg space-y-space-md">
+<!-- Executive Metrics Row -->
+<div class="grid grid-cols-3 gap-space-sm">
+<div class="p-space-sm rounded bg-surface-container-low">
+<span class="block font-label-md text-[10px] text-on-surface-variant uppercase tracking-wider">Cotações Abertas</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface font-label-tabular">42</span>
+<span class="font-label-md text-[10px] text-primary-container flex items-center gap-0.5 font-semibold">
+<span class="material-symbols-outlined text-[12px]">trending_up</span> 14 ativas hoje
+                </span>
+</div>
+<div class="p-space-sm rounded bg-surface-container-low">
+<span class="block font-label-md text-[10px] text-on-surface-variant uppercase tracking-wider">Aprovações Pend.</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface font-label-tabular">08</span>
+<span class="font-label-md text-[10px] text-on-surface-variant font-medium">Alçada Diretoria</span>
+</div>
+<div class="p-space-sm rounded bg-surface-container-low">
+<span class="block font-label-md text-[10px] text-on-surface-variant uppercase tracking-wider">NF-e Conciliadas</span>
+<span class="font-headline-lg text-headline-lg font-bold text-primary font-label-tabular">99.4%</span>
+<span class="font-label-md text-[10px] text-primary-container font-semibold">Zero Divergência</span>
+</div>
+</div>
+<!-- Mini Interactive-Style Comparative Matrix -->
+<div class="rounded bg-surface-container-lowest p-space-sm">
+<div class="flex items-center justify-between pb-space-xs">
+<span class="font-label-lg text-label-md text-on-surface font-semibold">Cotação Ativa: RFQ-2025-0894</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-semibold">Em Análise</span>
+</div>
+<!-- Comparative Table -->
+<div class="w-full text-left font-label-tabular text-body-sm overflow-x-auto">
+<div class="grid grid-cols-4 py-1.5 px-2 bg-surface-container-low text-on-surface-variant font-label-md text-[10px] uppercase tracking-wider rounded">
+<span>Fornecedor</span>
+<span class="text-right">Vlr. Unitário</span>
+<span class="text-right">ICMS/IPI</span>
+<span class="text-right">Total Final</span>
+</div>
+<div class="grid grid-cols-4 py-2 px-2 items-center text-on-surface text-[11px] bg-surface-container/60 rounded mt-1">
+<div class="flex items-center gap-1 font-semibold truncate">
+<span class="material-symbols-outlined text-primary-container text-[14px]">check_circle</span>
+<span>TechSupply BR</span>
+</div>
+<span class="text-right font-medium">R$ 1.240,00</span>
+<span class="text-right text-on-surface-variant">12% / 5%</span>
+<span class="text-right font-bold text-primary-container">R$ 14.280,00</span>
+</div>
+<div class="grid grid-cols-4 py-2 px-2 items-center text-on-surface text-[11px] mt-1">
+<div class="flex items-center gap-1 text-on-surface-variant truncate">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+<span>Global Distrib.</span>
+</div>
+<span class="text-right font-medium">R$ 1.310,00</span>
+<span class="text-right text-on-surface-variant">18% / 5%</span>
+<span class="text-right font-medium text-on-surface">R$ 15.690,00</span>
+</div>
+<div class="grid grid-cols-4 py-2 px-2 items-center text-on-surface text-[11px] mt-1">
+<div class="flex items-center gap-1 text-on-surface-variant truncate">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+<span>Aliança Suprim.</span>
+</div>
+<span class="text-right font-medium">R$ 1.295,00</span>
+<span class="text-right text-on-surface-variant">12% / 10%</span>
+<span class="text-right font-medium text-on-surface">R$ 15.120,00</span>
+</div>
+</div>
+</div>
+<!-- Operational Activity Log Footer -->
+<div class="pt-space-xs flex items-center justify-between text-on-surface-variant font-label-tabular text-[11px]">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-primary-container">qr_code_2</span>
+<span>Token SHA-256 ativo para 3 fornecedores</span>
+</div>
+<span class="text-primary-container font-semibold">OC #4912 pronta</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Interactive Workflow Section: 5 Linear Horizontal Steps -->
+<section class="w-full py-space-2xl px-margin-screen bg-surface-container-low" id="fluxo">
+<div class="max-w-7xl mx-auto space-y-space-2xl">
+<!-- Section Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-space-lg">
+<div>
+<span class="font-label-tabular text-label-md uppercase tracking-wider text-primary-container font-bold block mb-space-xs">FLUXO OPERACIONAL INTEGRADO</span>
+<h2 class="font-headline-lg text-display-lg text-on-surface">Do Requerimento ao Lançamento Contábil</h2>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-md">
+          Elimine ruídos de comunicação interna e garanta trilha de auditoria completa em todas as etapas de contratação corporativa.
+        </p>
+</div>
+<!-- Linear Process Pipeline -->
+<div class="grid grid-cols-1 md:grid-cols-5 gap-space-md relative">
+<!-- Step 1 -->
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-lg text-headline-lg font-bold text-primary-container">01</span>
+<span class="material-symbols-outlined text-primary-container text-[24px]">assignment</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Solicitação de Produto</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Abertura descentralizada por centros de custo e alçada hierárquica automática configurada por departamento.
+            </p>
+</div>
+<div class="pt-space-sm">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-semibold">
+<span class="material-symbols-outlined text-[12px]">done_all</span> Aprovação Gerencial
+            </span>
+</div>
+</div>
+<!-- Step 2 -->
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-lg text-headline-lg font-bold text-primary-container">02</span>
+<span class="material-symbols-outlined text-primary-container text-[24px]">vpn_key</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Cotação Multilateral</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Disparo seguro para fornecedores via links e tokens temporários únicos, sem exigir login prévio ou cadastros burocráticos.
+            </p>
+</div>
+<div class="pt-space-sm">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-semibold">
+<span class="material-symbols-outlined text-[12px]">link</span> Token SHA-256
+            </span>
+</div>
+</div>
+<!-- Step 3 -->
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-lg text-headline-lg font-bold text-primary-container">03</span>
+<span class="material-symbols-outlined text-primary-container text-[24px]">table_chart</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Comparativo de Propostas</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Matriz comparativa lado a lado com equiparação tributária (ICMS, IPI, PIS/COFINS), custo de frete e sugestão de vencedor.
+            </p>
+</div>
+<div class="pt-space-sm">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-semibold">
+<span class="material-symbols-outlined text-[12px]">balance</span> Análise Tributária
+            </span>
+</div>
+</div>
+<!-- Step 4 -->
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-lg text-headline-lg font-bold text-primary-container">04</span>
+<span class="material-symbols-outlined text-primary-container text-[24px]">description</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Ordem de Compra (OC)</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Emissão formal da OC com autorização da diretoria financeira, disparo automático em PDF ao fornecedor com registro de entrega.
+            </p>
+</div>
+<div class="pt-space-sm">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-semibold">
+<span class="material-symbols-outlined text-[12px]">verified</span> PDF Criptografado
+            </span>
+</div>
+</div>
+<!-- Step 5 -->
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-lg text-headline-lg font-bold text-primary-container">05</span>
+<span class="material-symbols-outlined text-primary-container text-[24px]">receipt_long</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Entrada Fiscal &amp; NF-e</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Importação direta do XML da NF-e com conciliação automática de itens, bloqueio de divergências e encerramento auditável.
+            </p>
+</div>
+<div class="pt-space-sm">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-primary-container font-label-tabular text-[10px] font-semibold">
+<span class="material-symbols-outlined text-[12px]">fact_check</span> Chave 44 Dígitos
+            </span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Functional Grid: 6 Core Enterprise Modules -->
+<section class="w-full py-space-2xl px-margin-screen bg-surface" id="funcionalidades">
+<div class="max-w-7xl mx-auto space-y-space-2xl">
+<div class="text-center max-w-3xl mx-auto space-y-space-sm">
+<span class="font-label-tabular text-label-md uppercase tracking-wider text-primary-container font-bold">ARQUITETURA DE GOVERNANÇA B2B</span>
+<h2 class="font-headline-lg text-display-lg text-on-surface">Módulos Estratégicos Feitos para Escalar Operações Críticas</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          Construído sob especificações técnicas de conformidade fiscal e alçadas organizacionais corporativas.
+        </p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
+<!-- Feature 1 -->
+<div class="p-space-xl rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow space-y-space-md">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[26px]">key</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Portal do Fornecedor por Token</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Acesso seguro e temporário por links criptografados SHA-256 para preenchimento de cotações comerciais e aceite formal de Ordens de Compra sem atrito.
+            </p>
+</div>
+<div class="pt-space-xs">
+<span class="font-label-tabular text-[11px] text-primary-container font-semibold">Zero licença adicional de parceiros</span>
+</div>
+</div>
+<!-- Feature 2 -->
+<div class="p-space-xl rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow space-y-space-md">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[26px]">policy</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Alçadas Hierárquicas e Governança</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Regras rígidas de autorização matricial por centro de custo, valor financeiro e tipo de item, garantindo compliance orçamentário prévio.
+            </p>
+</div>
+<div class="pt-space-xs">
+<span class="font-label-tabular text-[11px] text-primary-container font-semibold">Bloqueio preventivo de estouro de Capex/Opex</span>
+</div>
+</div>
+<!-- Feature 3 -->
+<div class="p-space-xl rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow space-y-space-md">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[26px]">domain</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Gestão Multi-Empresa e Filiais</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Isolamento rigoroso de permissões e relatórios por matrizes, unidades fabris e estabelecimentos regionais (especificação RF20).
+            </p>
+</div>
+<div class="pt-space-xs">
+<span class="font-label-tabular text-[11px] text-primary-container font-semibold">Controle multi-CNPJ consolidado</span>
+</div>
+</div>
+<!-- Feature 4 -->
+<div class="p-space-xl rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow space-y-space-md">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[26px]">qr_code_scanner</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Validação de XML de NF-e</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Leitura instantânea da chave de 44 dígitos com conferência de preço unitário, NCM, quantitativo e detecção automática de discrepâncias.
+            </p>
+</div>
+<div class="pt-space-xs">
+<span class="font-label-tabular text-[11px] text-primary-container font-semibold">Blindagem contra recebimento incorreto</span>
+</div>
+</div>
+<!-- Feature 5 -->
+<div class="p-space-xl rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow space-y-space-md">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[26px]">history_edu</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Trilha de Auditoria Imutável</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Registro cronológico inalterável de todas as cotações recusadas, justificativas de escolha técnica e aprovações com carimbo temporal.
+            </p>
+</div>
+<div class="pt-space-xs">
+<span class="font-label-tabular text-[11px] text-primary-container font-semibold">100% em conformidade com auditoria Big Four</span>
+</div>
+</div>
+<!-- Feature 6 -->
+<div class="p-space-xl rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow space-y-space-md">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[26px]">integration_instructions</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Integrações Automáticas de Dados</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Consulta síncrona a bases oficiais da Receita Federal para validação cadastral de CNPJ, Sintegra e integração de logradouro via CEP em tempo real.
+            </p>
+</div>
+<div class="pt-space-xs">
+<span class="font-label-tabular text-[11px] text-primary-container font-semibold">Redução a zero de erros de preenchimento</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Performance & SLA Metrics (Institutional Proof) -->
+<section class="w-full py-space-2xl px-margin-screen bg-surface-container-low" id="metricas">
+<div class="max-w-7xl mx-auto">
+<div class="p-space-xl md:p-space-2xl rounded-xl bg-surface-container-lowest shadow-md space-y-space-xl">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-base pb-space-lg border-b border-surface-container">
+<div>
+<span class="font-label-tabular text-label-md uppercase tracking-wider text-primary-container font-bold">REQUISITOS NÃO-FUNCIONAIS COMPROVADOS</span>
+<h2 class="font-headline-md text-headline-lg font-bold text-on-surface">Indicadores de Desempenho e Confiabilidade</h2>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-tabular text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-primary-container">terminal</span>
+<span>Métricas auferidas em cluster corporativo</span>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-xl">
+<div class="space-y-space-xs">
+<div class="flex items-baseline gap-1">
+<span class="font-headline-lg text-display-lg font-extrabold text-primary-container font-label-tabular">&lt; 3s</span>
+</div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Tempo de Resposta</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Pesquisas tabulares complexas e processamentos em massa em conformidade com o requisito técnico RNF03.
+            </p>
+</div>
+<div class="space-y-space-xs">
+<div class="flex items-baseline gap-1">
+<span class="font-headline-lg text-display-lg font-extrabold text-primary-container font-label-tabular">99.8%</span>
+</div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Disponibilidade Garantida</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Acordo de nível de serviço com redundância geográfica e arquitetura conteinerizada isolada (RNF04).
+            </p>
+</div>
+<div class="space-y-space-xs">
+<div class="flex items-baseline gap-1">
+<span class="font-headline-lg text-display-lg font-extrabold text-primary-container font-label-tabular">100%</span>
+</div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Trilha Auditável</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Rastreabilidade detalhada de cada centavo cotado, aprovado e faturado na organização (RNF05).
+            </p>
+</div>
+<div class="space-y-space-xs">
+<div class="flex items-baseline gap-1">
+<span class="font-headline-lg text-display-lg font-extrabold text-primary font-label-tabular">0%</span>
+</div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Inconsistência Fiscal</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+              Bloqueio sistêmico estrito de notas fiscais sem Ordem de Compra prévia e conformidade integral LGPD.
+            </p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Lead Capture & Institutional Contact -->
+<section class="w-full py-space-2xl px-margin-screen bg-surface" id="contato">
+<div class="max-w-7xl mx-auto">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-2xl">
+<!-- Institutional Details & Corporate Support -->
+<div class="lg:col-span-5 space-y-space-xl">
+<div class="space-y-space-sm">
+<span class="font-label-tabular text-label-md uppercase tracking-wider text-primary-container font-bold">ATENDIMENTO CORPORATIVO</span>
+<h2 class="font-headline-lg text-display-lg text-on-surface">Agende uma Demonstração com Especialistas</h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+              Descubra como o Aquisio adapta alçadas complexas de aprovação, centros de custos consolidados e automatização de RFQ na realidade da sua organização.
+            </p>
+</div>
+<div class="space-y-space-md">
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary-container shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+</div>
+<div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Auditoria &amp; Governança</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Conformidade com os padrões de segurança da informação ISO 27001 e normas do SPED Fiscal.</p>
+</div>
+</div>
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary-container shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">support_agent</span>
+</div>
+<div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Suporte Enterprise Dedicado</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Gerente de sucesso de contas corporativas e SLA de resposta emergencial em até 1 hora.</p>
+</div>
+</div>
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary-container shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">cloud_sync</span>
+</div>
+<div>
+<h4 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Onboarding e Migração Segura</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Plano estruturado para transição suave de históricos e homologação de fornecedores legados.</p>
+</div>
+</div>
+</div>
+<!-- Technical Specs Note -->
+<div class="p-space-md rounded bg-surface-container-low text-on-surface-variant font-label-tabular text-body-sm space-y-1">
+<span class="font-bold text-on-surface block">Central de Contato Institucional:</span>
+<span>suprimentos@aquisio.com.br</span>
+<span class="block">São Paulo, SP • Atendimento Nacional B2B</span>
+</div>
+</div>
+<!-- Demonstration Form -->
+<div class="lg:col-span-7">
+<div class="p-space-xl md:p-space-2xl rounded-xl bg-surface-container-lowest shadow-lg space-y-space-lg">
+<div class="border-b border-surface-container pb-space-sm">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface">Solicitação de Demonstração Guiada</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Preencha os dados corporativos para montarmos um ambiente de simulação com os parâmetros de sua empresa.</p>
+</div>
+<form class="space-y-space-md" onsubmit="event.preventDefault(); document.getElementById('form-feedback').classList.remove('hidden');">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">Nome Completo *</label>
+<input class="w-full h-10 px-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Ex: Roberto Silva" required="" type="text"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">E-mail Corporativo *</label>
+<input class="w-full h-10 px-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="nome@empresa.com.br" required="" type="email"/>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">Empresa / Razão Social *</label>
+<input class="w-full h-10 px-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Ex: Grupo Industrial S.A." required="" type="text"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">Telefone / Ramal Comercial *</label>
+<input class="w-full h-10 px-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="(11) 99999-0000" required="" type="tel"/>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">Volume Mensal Estimado em Compras</label>
+<select class="w-full h-10 px-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary-container">
+<option>Até R$ 200.000 / mês</option>
+<option>De R$ 200.000 a R$ 1 milhão / mês</option>
+<option>De R$ 1 milhão a R$ 5 milhões / mês</option>
+<option>Acima de R$ 5 milhões / mês</option>
+</select>
+</div>
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">Número de Estabelecimentos / CNPJs</label>
+<select class="w-full h-10 px-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary-container">
+<option>1 a 3 unidades</option>
+<option>4 a 10 unidades</option>
+<option>Mais de 10 filiais corporativas</option>
+</select>
+</div>
+</div>
+<div class="space-y-1">
+<label class="block font-label-md text-label-md text-on-surface font-semibold">Desafios Operacionais Recorrentes</label>
+<textarea class="w-full p-3 rounded bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Ex: Dificuldade em comparar alíquotas de ICMS entre fornecedores de estados diferentes..." rows="3"></textarea>
+</div>
+<button class="w-full py-space-md rounded bg-primary-container text-on-primary font-headline-sm text-headline-sm hover:bg-primary transition-all shadow-sm flex items-center justify-center gap-space-xs" type="submit">
+<span>Agendar Apresentação Executiva</span>
+<span class="material-symbols-outlined text-[18px]">send</span>
+</button>
+<div class="hidden p-space-sm rounded bg-surface-container text-primary-container font-label-tabular text-body-sm flex items-center gap-space-xs" id="form-feedback">
+<span class="material-symbols-outlined text-[18px]">task_alt</span>
+<span>Solicitação registrada com sucesso. Um especialista entrará em contato via e-mail corporativo em até 2 horas úteis.</span>
+</div>
+<p class="font-label-md text-[11px] text-on-surface-variant text-center">
+                Seus dados corporativos serão tratados sob sigilo absoluto em conformidade com as diretrizes da LGPD (Lei nº 13.709/2018).
+              </p>
+</form>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div></main><footer class="w-full bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="max-w-7xl mx-auto px-margin-screen py-space-2xl"><div class="grid grid-cols-1 md:grid-cols-4 gap-space-2xl pb-space-xl"><div class="space-y-space-md"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary"><span class="material-symbols-outlined text-[18px]">inventory_2</span></div><span class="font-headline-sm text-headline-sm font-bold text-primary-container uppercase">AQUISIO</span></div><p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">Infraestrutura enterprise de inteligência em suprimentos B2B, governança de compras e homologação estratégica de ponta a ponta.</p></div><div><h3 class="font-headline-sm text-headline-sm text-on-surface mb-space-base">Plataforma</h3><ul class="space-y-space-sm"><li class="font-body-sm text-body-sm text-on-surface-variant">Sourcing Estratégico</li><li class="font-body-sm text-body-sm text-on-surface-variant">Auditoria de Pedidos</li><li class="font-body-sm text-body-sm text-on-surface-variant">Gestão de Fornecedores</li><li class="font-body-sm text-body-sm text-on-surface-variant">Workflow de Aprovações</li></ul></div><div><h3 class="font-headline-sm text-headline-sm text-on-surface mb-space-base">Governança &amp; Segurança</h3><ul class="space-y-space-sm"><li class="font-body-sm text-body-sm text-on-surface-variant">Conformidade LGPD &amp; GDPR</li><li class="font-body-sm text-body-sm text-on-surface-variant">Políticas de Compliance</li><li class="font-body-sm text-body-sm text-on-surface-variant">Certificação SOC 2 Type II</li><li class="font-body-sm text-body-sm text-on-surface-variant">Auditorias de Transparência</li></ul></div><div><h3 class="font-headline-sm text-headline-sm text-on-surface mb-space-base">Jurídico &amp; Suporte</h3><ul class="space-y-space-sm"><li class="font-body-sm text-body-sm text-on-surface-variant">Termos de Uso Empresarial</li><li class="font-body-sm text-body-sm text-on-surface-variant">Privacidade Corporativa</li><li class="font-body-sm text-body-sm text-on-surface-variant">SLA &amp; Acordos de Nível</li><li class="font-body-sm text-body-sm text-on-surface-variant">Central de Atendimento B2B</li></ul></div></div><div class="pt-space-lg flex flex-col sm:flex-row items-center justify-between gap-space-base"><p class="font-body-sm text-body-sm text-on-surface-variant">© 2025 Aquisio Enterprise Procurement Systems. Todos os direitos reservados.</p><div class="flex items-center gap-space-lg"><span class="font-label-tabular text-label-tabular text-on-surface-variant">ISO 27001 Certified</span><span class="font-label-tabular text-label-tabular text-on-surface-variant">LGPD Compliant</span></div></div></div></footer></body></html>

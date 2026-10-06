@@ -10,7 +10,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
-                'scopi/scopi/src/main.tsx',
+                'aquisio/src/main.tsx',
             ],
             refresh: true,
             fonts: [

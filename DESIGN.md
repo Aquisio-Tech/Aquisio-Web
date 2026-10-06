@@ -213,6 +213,7 @@ A linguagem de formas do SCOPI reflete a seriedade e o rigor do ambiente contáb
 - **Focus:** Borda ativa em Cobalt (#1e40af) e anel de foco `box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.08)`.
 - **Selects:** Chevron customizado embutido em SVG inline, com transição de cor no foco para cobalto.
 - **Error State:** Borda em #ef4444 e anel de foco em `rgba(239, 68, 68, 0.10)`.
+- **Lookup/Busca Aninhada (`type="lookup"`):** Qualquer campo que exija seleção complexa ou busca aninhada DEVE utilizar o padrão de lookup. A regra estrutural chave é: **apenas o código/matrícula deve aparecer dentro do campo de input**, enquanto o **nome/descrição da entidade deve ser exibido logo abaixo dele**. Ele também incorpora o botão com o `IconeLupa` à direita e fornece feedback de erro quando não encontrado. Não crie soluções paralelas.
 
 ### Status Pills
 - **Style:** Badges compactos com padding de 2px 8px, raio de 4px, peso 600 e tamanho 13px.

@@ -33,11 +33,11 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-COPY scopi/scopi/package.json scopi/scopi/package-lock.json ./scopi/scopi/
+COPY aquisio/package.json aquisio/package-lock.json ./aquisio/
 
 RUN npm ci --no-audit --no-fund
 
-RUN cd scopi/scopi && npm ci --no-audit --no-fund
+RUN cd aquisio && npm ci --no-audit --no-fund
 
 COPY . .
 

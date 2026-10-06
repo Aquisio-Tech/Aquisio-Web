@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
     <title>AQUISIO</title>
     @viteReactRefresh
-    @vite('scopi/scopi/src/main.tsx')
+    @vite('aquisio/src/main.tsx')
 </head>
 <body>
     <div id="root"></div>

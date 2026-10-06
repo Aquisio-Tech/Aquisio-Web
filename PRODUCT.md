@@ -16,7 +16,7 @@ web
 
 ## Product Purpose
 
-O SCOPI (Sistema de Compras e Cotações) é um sistema corporativo empresarial concebido para estruturar, gerenciar e auditar com rigor todo o ciclo de suprimentos e aquisições de uma organização. O sucesso do produto traduz-se em:
+O AQUISIO (Sistema de Aquisições Integradas de Suprimentos e Ordens) é um sistema corporativo empresarial concebido para estruturar, gerenciar e auditar com rigor todo o ciclo de suprimentos e aquisições de uma organização. O sucesso do produto traduz-se em:
 - Controle e conformidade orçamentária prévia, impedindo compras não autorizadas.
 - Otimização de custos mediante concorrência transparente no processo de cotação com múltiplos fornecedores.
 - Redução de tempo e erros operacionais através de um portal direto para fornecedores responderem propostas.
@@ -50,15 +50,15 @@ Diferencia-se por oferecer um fluxo contínuo e integrado de ponta a ponta (Soli
 
 ## Brand Commitments
 
-- **Nome**: SCOPI (Sistema de Compras e Cotações).
+- **Nome**: AQUISIO (Sistema de Compras e Cotações).
 - **Voz e Tom**: Corporativo, profissional, objetivo, focado em clareza, alta usabilidade e eficiência de processos administrativos.
 
 ## Evidence on Hand
 
 - **Modelo do Banco de Dados**: arquivo do MySQL Workbench em `scopi/scopi/scopi_final (1).mwb`.
 - **Levantamento de Requisitos**: planilha consolidada em `scopi/scopi/Requisitos_SCOPi_consolidado.xlsx`.
-- **Rotas e Estrutura de Telas**: implementadas em [Routes.tsx](file:///c:/Users/matheus.vieira/Documents/Projetos-IF/SCOPI-6P/scopi/scopi/src/routes/Routes.tsx).
-- **Design Tokens**: base já iniciada em [tokens.css](file:///c:/Users/matheus.vieira/Documents/Projetos-IF/SCOPI-6P/scopi/scopi/src/styles/tokens.css).
+- **Rotas e Estrutura de Telas**: implementadas em [Routes.tsx](file:///c:/Users/matheus.vieira/Documents/Projetos-IF/AQUISIO-6P/scopi/scopi/src/routes/Routes.tsx).
+- **Design Tokens**: base já iniciada em [tokens.css](file:///c:/Users/matheus.vieira/Documents/Projetos-IF/AQUISIO-6P/scopi/scopi/src/styles/tokens.css).
 
 ## Product Principles
 

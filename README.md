@@ -1,6 +1,6 @@
-# SCOPI
+# AQUISIO
 
-Sistema de compras e cotações (SCOPI) — Laravel 13 + MySQL 8.0, ambiente 100% Docker.
+Sistema de compras e cotações (AQUISIO) — Laravel 13 + MySQL 8.0, ambiente 100% Docker.
 
 ## Pré-requisitos
 
