@@ -17,7 +17,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
     codigo: '',
     descricao: '',
     categoriaNome: '',
+    categoriaId: '',
     unidadeNome: '',
+    unidadeId: '',
     ncm: '',
     precoEstimado: '',
     status: 'Ativo',
@@ -32,7 +34,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         codigo: '',
         descricao: '',
         categoriaNome: '',
+        categoriaId: '',
         unidadeNome: '',
+        unidadeId: '',
         ncm: '',
         precoEstimado: '',
         status: 'Ativo',
@@ -63,6 +67,7 @@ await onSave({
         codigo: form.codigo,
         descricao: form.descricao,
         categoria: form.categoriaNome,
+        categoriaId: form.categoriaId,
         unidade: form.unidadeNome,
         ncm: form.ncm,
         precoEstimado: form.precoEstimado || 'R$ 0,00',
@@ -105,29 +110,29 @@ await onSave({
           label="Categoria" required error={fieldErrors.categoriaNome}
           type="lookup"
           value={form.categoriaNome}
-          onChange={(v) => setForm({ ...form, categoriaNome: v })}
+          onChange={(v) => setForm({ ...form, categoriaNome: v, categoriaId: '' })}
           placeholder="Buscar categoria..."
           lookupEntity="categorias"
               onLookup={() => {
-            onOpenLookup('categorias', (_id, display) => {
-              setForm({ ...form, categoriaNome: display })
+            onOpenLookup('categorias', (id, display) => {
+              setForm(prev => ({ ...prev, categoriaNome: display, categoriaId: id }))
             })
           }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome }))}
+              onLookupMatch={(id, display) => setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome, categoriaId: id || prev.categoriaId }))}
         />
         <FormField
           label="Unidade de Medida" required error={fieldErrors.unidadeNome}
           type="lookup"
           value={form.unidadeNome}
-          onChange={(v) => setForm({ ...form, unidadeNome: v })}
+          onChange={(v) => setForm({ ...form, unidadeNome: v, unidadeId: '' })}
           placeholder="Buscar unidade..."
           lookupEntity="unidadesMedida"
               onLookup={() => {
-            onOpenLookup('unidadesMedida', (_id, display) => {
-              setForm({ ...form, unidadeNome: display })
+            onOpenLookup('unidadesMedida', (id, display) => {
+              setForm(prev => ({ ...prev, unidadeNome: display, unidadeId: id }))
             })
           }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome }))}
+              onLookupMatch={(id, display) => setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome, unidadeId: id || prev.unidadeId }))}
         />
         <FormField
           label="NCM"

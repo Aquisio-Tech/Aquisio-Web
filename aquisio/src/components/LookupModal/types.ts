@@ -23,6 +23,7 @@ export type LookupEntityConfig = {
   filters: LookupFilterField[]
   rows: LookupRow[]
   filterFn?: (rows: LookupRow[], term: string, filterValues: Record<string, string>) => LookupRow[]
+  loadRows?: () => Promise<LookupRow[]>
 }
 
 export type SearchFrame = {

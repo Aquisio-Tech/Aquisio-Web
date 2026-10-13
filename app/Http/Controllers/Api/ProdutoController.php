@@ -57,6 +57,25 @@ class ProdutoController extends BaseApiController
             $data['nome'] = trim($data['descricao']);
         }
 
+        if (! $isUpdate && (! isset($data['codigo']) || trim((string) $data['codigo']) === '')) {
+            $data['codigo'] = $this->generateNextCodigo();
+        }
+
         return $data;
+    }
+
+    /**
+     * Gera o proximo codigo sequencial no formato P-0001, incluindo os
+     * registros removidos, pois o indice unico de codigo os considera.
+     */
+    private function generateNextCodigo(): string
+    {
+        $lastNumber = Produto::withTrashed()
+            ->where('codigo', 'like', 'P-%')
+            ->pluck('codigo')
+            ->map(fn (string $codigo): int => (int) substr($codigo, 2))
+            ->max() ?? 0;
+
+        return 'P-'.str_pad((string) ($lastNumber + 1), 4, '0', STR_PAD_LEFT);
     }
 }

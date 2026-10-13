@@ -19,6 +19,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
   const [form, setForm] = useState({
     descricao: '',
     categoriaNome: '',
+    categoriaId: '',
     unidadeNome: '',
     ncm: '',
     precoEstimado: '',
@@ -34,6 +35,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
       setForm({
         descricao: produto.descricao,
         categoriaNome: produto.categoria,
+        categoriaId: produto.categoriaId || '',
         unidadeNome: produto.unidade,
         ncm: produto.ncm || '',
         precoEstimado: produto.precoEstimado || '',
@@ -77,6 +79,7 @@ try {
             await onSave(produto.id, {
         descricao: form.descricao,
         categoria: form.categoriaNome,
+        categoriaId: form.categoriaId,
         unidade: form.unidadeNome,
         ncm: form.ncm,
         precoEstimado: form.precoEstimado,
@@ -129,15 +132,15 @@ try {
           label="Categoria" required error={fieldErrors.categoriaNome}
           type="lookup"
           value={form.categoriaNome}
-          onChange={(v) => setForm({ ...form, categoriaNome: v })}
+          onChange={(v) => setForm({ ...form, categoriaNome: v, categoriaId: '' })}
           placeholder="Buscar categoria..."
           lookupEntity="categorias"
               onLookup={() => {
-            onOpenLookup('categorias', (_id, display) => {
-              setForm({ ...form, categoriaNome: display })
+            onOpenLookup('categorias', (id, display) => {
+              setForm(prev => ({ ...prev, categoriaNome: display, categoriaId: id }))
             })
           }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome }))}
+              onLookupMatch={(id, display) => setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome, categoriaId: id || prev.categoriaId }))}
         />
         <FormField
           label="Unidade de Medida" required error={fieldErrors.unidadeNome}
@@ -148,7 +151,7 @@ try {
           lookupEntity="unidadesMedida"
               onLookup={() => {
             onOpenLookup('unidadesMedida', (_id, display) => {
-              setForm({ ...form, unidadeNome: display })
+              setForm(prev => ({ ...prev, unidadeNome: display }))
             })
           }}
               onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome }))}

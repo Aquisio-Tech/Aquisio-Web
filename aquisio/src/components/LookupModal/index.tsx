@@ -90,6 +90,25 @@ function LookupModal({
     }
   }, [isOpen, entity, title, headers, rows, searchPlaceholder, isMultiSelect, initialSelectedItems])
 
+  // Load rows from the API for entities that declare a remote loader
+  useEffect(() => {
+    if (!isOpen) return
+    const resolvedKey = entity || inferEntityKey(title)
+    const loadRows = resolvedKey ? ENTITY_REGISTRY[resolvedKey]?.loadRows : undefined
+    if (!loadRows) return
+
+    let cancelled = false
+    loadRows()
+      .then((loaded) => {
+        if (cancelled) return
+        setCurrentFrame((prev) => (prev.entityKey === resolvedKey ? { ...prev, rows: loaded } : prev))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, entity, title])
+
   // Handle ESC key: go back if nested, otherwise close
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -152,6 +171,16 @@ function LookupModal({
     })
 
     setTimeout(() => inputRef.current?.focus(), 80)
+
+    if (childConfig.loadRows) {
+      const childKey = childConfig.entityKey
+      childConfig
+        .loadRows()
+        .then((loaded) => {
+          setCurrentFrame((prev) => (prev.entityKey === childKey ? { ...prev, rows: loaded } : prev))
+        })
+        .catch(() => {})
+    }
   }
 
   // Go back to the previous search frame in the stack
@@ -414,7 +443,7 @@ function LookupModal({
 
                       if (field.nestedEntity) {
                         const config = ENTITY_REGISTRY[field.nestedEntity];
-                        if (config) {
+                        if (config && config.rows.length > 0) {
                           const match = config.rows.find((r: any) => 
                             r.id.toLowerCase() === inputValue.toLowerCase() || 
                             r.display.toLowerCase() === inputValue.toLowerCase() ||

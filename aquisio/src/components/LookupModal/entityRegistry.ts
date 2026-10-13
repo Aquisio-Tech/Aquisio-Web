@@ -1,6 +1,45 @@
 import { LookupEntityConfig, LookupRow } from './types'
+import { CategoriasService, UnidadesMedidaService } from '../../services/apiServices'
 
 export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
+  unidadesMedida: {
+    entityKey: 'unidadesMedida',
+    title: 'Buscar Unidade de Medida',
+    headers: ['Sigla', 'Descrição', 'Tipo', 'Status'],
+    searchPlaceholder: 'Buscar unidade por sigla, descrição ou tipo...',
+    filters: [
+      { key: 'sigla', label: 'Sigla', type: 'text', placeholder: 'Ex: UN' },
+      { key: 'descricao', label: 'Descrição', type: 'text', placeholder: 'Descrição da unidade...' },
+      { key: 'tipo', label: 'Tipo', type: 'text', placeholder: 'Ex: unidade' },
+      {
+        key: 'status',
+        label: 'Status',
+        type: 'select',
+        options: [
+          { value: '', label: 'Todos' },
+          { value: 'ativo', label: 'Ativo' },
+          { value: 'inativo', label: 'Inativo' },
+        ],
+      },
+    ],
+    rows: [],
+    loadRows: async () => {
+      const items = await UnidadesMedidaService.list()
+      return items
+        .filter((u) => u.status)
+        .map((u): LookupRow => {
+          const descricao = u.descricao ?? ''
+          const tipo = u.tipo ?? ''
+          return {
+            id: String(u.id),
+            display: descricao ? `${u.sigla} - ${descricao}` : u.sigla,
+            cells: [u.sigla, descricao, tipo, 'Ativo'],
+            data: { sigla: u.sigla, descricao, tipo, status: 'Ativo' },
+          }
+        })
+    },
+  },
+
   produtos: {
     entityKey: 'produtos',
     title: 'Buscar Produto',
@@ -59,14 +98,21 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
         ],
       },
     ],
-    rows: [
-      { id: 'cat-1', display: 'CAT-001 - Material de Escritório', cells: ['CAT-001', 'Material de Escritório', 'Ativo'], data: { codigo: 'CAT-001', nome: 'Material de Escritório', status: 'Ativo' } },
-      { id: 'cat-2', display: 'CAT-002 - Informática / TI', cells: ['CAT-002', 'Informática / TI', 'Ativo'], data: { codigo: 'CAT-002', nome: 'Informática / TI', status: 'Ativo' } },
-      { id: 'cat-3', display: 'CAT-003 - Limpeza e Copa', cells: ['CAT-003', 'Limpeza e Copa', 'Ativo'], data: { codigo: 'CAT-003', nome: 'Limpeza e Copa', status: 'Ativo' } },
-      { id: 'cat-4', display: 'CAT-004 - Serviços Gerais', cells: ['CAT-004', 'Serviços Gerais', 'Ativo'], data: { codigo: 'CAT-004', nome: 'Serviços Gerais', status: 'Ativo' } },
-      { id: 'cat-5', display: 'CAT-005 - Insumos Industriais', cells: ['CAT-005', 'Insumos Industriais', 'Ativo'], data: { codigo: 'CAT-005', nome: 'Insumos Industriais', status: 'Ativo' } },
-      { id: 'cat-6', display: 'CAT-006 - Equipamentos', cells: ['CAT-006', 'Equipamentos', 'Ativo'], data: { codigo: 'CAT-006', nome: 'Equipamentos', status: 'Ativo' } },
-    ],
+    rows: [],
+    loadRows: async () => {
+      const items = await CategoriasService.list()
+      return items
+        .filter((c) => c.status)
+        .map((c): LookupRow => {
+          const codigo = `CAT-${String(c.id).padStart(3, '0')}`
+          return {
+            id: String(c.id),
+            display: c.nome,
+            cells: [codigo, c.nome, 'Ativo'],
+            data: { codigo, nome: c.nome, status: 'Ativo' },
+          }
+        })
+    },
   },
 
   condicoes: {

@@ -65,7 +65,7 @@ export default function FormField({
 
   if (type === 'lookup' && lookupEntity) {
     const config = ENTITY_REGISTRY[lookupEntity]
-    if (config) {
+    if (config && config.rows.length > 0) {
       const match = config.rows.find((r: any) => 
         r.id.toLowerCase() === inputValue.toLowerCase() || 
         r.display.toLowerCase() === inputValue.toLowerCase() ||
