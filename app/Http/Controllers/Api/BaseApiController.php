@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 abstract class BaseApiController extends Controller
 {
@@ -60,7 +61,7 @@ abstract class BaseApiController extends Controller
                 'departamento' => ['codigo', 'nome'],
                 'nota_fiscal' => ['chave_acesso', 'numero', 'serie'],
                 'solicitacao_produto', 'cotacao', 'ordem_compra' => ['numero', 'status'],
-                'condicao_pagamento' => ['codigo', 'nome'],
+                'condicao_pagamento' => ['codigo', 'descricao'],
                 'unidade_medida' => ['sigla', 'descricao'],
                 'modalidade_frete' => ['codigo', 'descricao'],
                 'transportadora' => ['codigo', 'razao_social', 'nome_fantasia', 'cnpj'],
@@ -96,7 +97,11 @@ abstract class BaseApiController extends Controller
         $query = $this->model()::query();
         $context = app(EmpresaContext::class);
         $table = $query->getModel()->getTable();
-        if ($context->empresaId() !== null && in_array($table, ['usuario', 'departamento', 'categoria', 'produto', 'fornecedor', 'condicao_pagamento', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+        if ($context->empresaId() !== null && in_array($table, ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
+            $query->where(function (Builder $catalogQuery) use ($table, $context): void {
+                $catalogQuery->whereNull($table.'.empresa_id')->orWhere($table.'.empresa_id', $context->empresaId());
+            });
+        } elseif ($context->empresaId() !== null && in_array($table, ['usuario', 'departamento', 'produto', 'fornecedor', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
             $query->where($table.'.empresa_id', $context->empresaId());
         }
         if ($context->estabelecimentoId() !== null && in_array($table, ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
@@ -114,6 +119,7 @@ abstract class BaseApiController extends Controller
     protected function persistData(array $data): array
     {
         unset($data['itens'], $data['fornecedores'], $data['ordens_compra']);
+        unset($data['empresa_id']);
 
         return $data;
     }
@@ -219,6 +225,7 @@ abstract class BaseApiController extends Controller
     public function update(Request $request, $id): JsonResponse
     {
         $record = $this->findOrFailById($id);
+        $this->assertCatalogRecordIsOwned($record);
         $this->authorizeAction('update', $record);
 
         $data = $this->validated($this->prepareData($request->all(), true), $this->updateRules((int) $record->id));
@@ -235,6 +242,7 @@ abstract class BaseApiController extends Controller
     public function destroy($id): Response
     {
         $record = $this->findOrFailById($id);
+        $this->assertCatalogRecordIsOwned($record);
         $this->authorizeAction('delete', $record);
 
         DB::transaction(function () use ($record) {
@@ -282,6 +290,7 @@ abstract class BaseApiController extends Controller
             'aprovador_id' => 'usuario',
             'departamento_id' => 'departamento',
             'categoria_id' => 'categoria',
+            'unidade_medida_id' => 'unidade_medida',
             'produto_id' => 'produto',
             'fornecedor_id' => 'fornecedor',
             'condicao_pagamento_id' => 'condicao_pagamento',
@@ -322,7 +331,27 @@ abstract class BaseApiController extends Controller
 
     private function belongsToEmpresa(string $table, mixed $id, int $empresaId): bool
     {
-        return DB::table($table)->where('id', $id)->where('empresa_id', $empresaId)->exists();
+        $query = DB::table($table)->where('id', $id);
+
+        if (in_array($table, ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
+            $query->where(function ($relationQuery) use ($empresaId): void {
+                $relationQuery->whereNull('empresa_id')->orWhere('empresa_id', $empresaId);
+            });
+        } else {
+            $query->where('empresa_id', $empresaId);
+        }
+
+        return $query->exists();
+    }
+
+    private function assertCatalogRecordIsOwned(Model $record): void
+    {
+        $empresaId = app(EmpresaContext::class)->empresaId();
+
+        if (in_array($record->getTable(), ['categoria', 'condicao_pagamento', 'unidade_medida'], true)
+            && ($empresaId === null || (int) $record->empresa_id !== $empresaId)) {
+            throw new AccessDeniedHttpException('Registros globais são somente leitura.');
+        }
     }
 
     private function childBelongsToEmpresa(string $table, mixed $id, int $empresaId): bool
@@ -350,7 +379,11 @@ abstract class BaseApiController extends Controller
         }
         // PK nativa 'id' + timestamps criado_em/modificado_em via consts
         // dos models: Eloquent gerencia chaves e datas sem workarounds.
-        $record->fill($data)->save();
+        $record->fill($data);
+        if (in_array($record->getTable(), ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
+            $record->forceFill(['empresa_id' => $context->empresaId() ?? $user?->empresa_id]);
+        }
+        $record->save();
 
         // Rehidrata campos com default do banco (ex.: status) apos salvar.
         return $record->refresh();

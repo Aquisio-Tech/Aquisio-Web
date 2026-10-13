@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { Navigate, Route, Routes as ReactRoutes } from 'react-router-dom'
+import { Route, Routes as ReactRoutes } from 'react-router-dom'
 import DashboardLayout from '../layouts/DashboardLayout'
 import ErrorBoundary from '../components/ErrorBoundary'
 import GlobalLoader from '../components/GlobalLoader'
@@ -80,7 +80,7 @@ function Routes() {
       <Suspense fallback={<GlobalLoader />}>
         <ReactRoutes>
           {/* Rotas Públicas */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/sobre" element={<LandingPage />} />
           <Route path="/login" element={<LoginUsuario />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />

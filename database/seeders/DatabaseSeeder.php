@@ -61,7 +61,7 @@ class DatabaseSeeder extends Seeder
         app(DepartamentoSeeder::class)->run($empresa->id);
 
         // RF08/RF19 — Categorias (incluindo "Transportadora" reservada)
-        app(CategoriaSeeder::class)->run($empresa->id);
+        app(CategoriaSeeder::class)->run();
 
         // ── Usuário raiz do sistema ──────────────────────────────────────────
         $dep = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'TI')->firstOrFail();

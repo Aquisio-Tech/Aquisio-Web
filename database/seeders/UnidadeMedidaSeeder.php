@@ -28,7 +28,7 @@ class UnidadeMedidaSeeder extends Seeder
         foreach (self::UNIDADES as $unidade) {
             DB::table('unidade_medida')->updateOrInsert(
                 ['sigla' => $unidade['sigla']],
-                $unidade + ['status' => true, 'deletado_em' => null]
+                $unidade + ['empresa_id' => null, 'status' => true, 'deletado_em' => null]
             );
         }
     }

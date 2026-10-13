@@ -18,6 +18,11 @@ class UnidadeMedida extends Model
         'status',
     ];
 
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class);
+    }
+
     public $timestamps = true;
 
     const CREATED_AT = 'criado_em';

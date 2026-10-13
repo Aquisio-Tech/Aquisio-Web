@@ -28,15 +28,11 @@ class CategoriaSeeder extends Seeder
         ['nome' => 'Construção Civil',            'reservada' => false],
     ];
 
-    public function run(?int $empresaId = null): void
+    public function run(): void
     {
         foreach (self::CATEGORIAS as $cat) {
-            $where = ['nome' => $cat['nome']];
-            if ($empresaId !== null) {
-                $where['empresa_id'] = $empresaId;
-            }
-
-            $values = $cat + ['empresa_id' => $empresaId, 'status' => true, 'deletado_em' => null];
+            $where = ['empresa_id' => null, 'nome' => $cat['nome']];
+            $values = $cat + ['empresa_id' => null, 'status' => true, 'deletado_em' => null];
             DB::table('categoria')->updateOrInsert($where, $values);
         }
     }

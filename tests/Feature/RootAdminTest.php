@@ -87,6 +87,26 @@ class RootAdminTest extends TestCase
         ])->assertOk()->assertJsonPath('data.estabelecimento.id', $outroEstabelecimento->id);
     }
 
+    public function test_root_visualiza_e_seleciona_empresa_ativa_sem_cliente_saas(): void
+    {
+        $root = $this->createRoot();
+        $empresaSemCliente = Empresa::factory()->create(['status' => true, 'cliente_saas_id' => null]);
+        $estabelecimento = Estabelecimento::factory()->create(['empresa_id' => $empresaSemCliente->id, 'status' => true]);
+        $empresaInativa = Empresa::factory()->create(['status' => false, 'cliente_saas_id' => null]);
+        Sanctum::actingAs($root);
+
+        $this->getJson(route('auth.contextos'))
+            ->assertOk()
+            ->assertJsonFragment(['id' => $empresaSemCliente->id, 'status' => true])
+            ->assertJsonFragment(['id' => $estabelecimento->id, 'status' => true])
+            ->assertJsonMissing(['id' => $empresaInativa->id, 'status' => false]);
+
+        $this->postJson(route('auth.contexto.selecionar'), [
+            'empresa_id' => $empresaSemCliente->id,
+            'estabelecimento_id' => $estabelecimento->id,
+        ])->assertOk()->assertJsonPath('data.empresa.id', $empresaSemCliente->id);
+    }
+
     public function test_usuario_comum_visualiza_apenas_estabelecimentos_vinculados(): void
     {
         $departamento = Departamento::create(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-SCOPE', 'nome' => 'Root Scope', 'status' => true]);

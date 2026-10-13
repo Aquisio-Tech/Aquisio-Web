@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Categoria;
+use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +27,7 @@ class CategoriaController extends BaseApiController
     protected function storeRules(): array
     {
         return [
-            'nome' => ['required', 'string', 'max:100', Rule::unique('categoria', 'nome')->whereNull('deletado_em')],
+            'nome' => ['required', 'string', 'max:100', Rule::unique('categoria', 'nome')->whereNull('deletado_em')->where(fn ($query) => $query->whereNull('empresa_id')->orWhere('empresa_id', app(EmpresaContext::class)->empresaId()))],
             'status' => ['sometimes', 'boolean'],
         ];
     }
@@ -34,7 +35,7 @@ class CategoriaController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'nome' => ['sometimes', 'string', 'max:100', Rule::unique('categoria', 'nome')->ignore($id)->whereNull('deletado_em')],
+            'nome' => ['sometimes', 'string', 'max:100', Rule::unique('categoria', 'nome')->ignore($id)->whereNull('deletado_em')->where(fn ($query) => $query->whereNull('empresa_id')->orWhere('empresa_id', app(EmpresaContext::class)->empresaId()))],
             'status' => ['sometimes', 'boolean'],
         ];
     }

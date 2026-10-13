@@ -12,12 +12,16 @@ class CondicaoPagamento extends Model
     protected $table = 'condicao_pagamento';
 
     protected $fillable = [
-        'empresa_id',
         'codigo',
         'descricao',
         'dias_medio',
         'status',
     ];
+
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class);
+    }
 
     public $timestamps = true;
 

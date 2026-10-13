@@ -2,7 +2,6 @@
 
 namespace App\Support\Tenancy;
 
-use App\Enums\ClienteSaasStatus;
 use App\Models\Empresa;
 use App\Models\Estabelecimento;
 use App\Models\Usuario;
@@ -20,12 +19,7 @@ final class EmpresaContext
         $empresaId = $request->header('X-Empresa-Id');
         $empresaId = $empresaId !== null ? (int) $empresaId : $usuario->empresa_id;
         if ($empresaId === null && $usuario->isRoot()) {
-            $empresaId = Empresa::query()
-                ->where('status', true)
-                ->where(function ($query): void {
-                    $query->whereNull('cliente_saas_id')
-                        ->orWhereHas('clienteSaas', fn ($cliente) => $cliente->where('status', ClienteSaasStatus::Ativo->value));
-                })
+            $empresaId = Empresa::query()->ativaParaContexto()
                 ->value('id');
         }
 
@@ -37,13 +31,8 @@ final class EmpresaContext
             throw new AccessDeniedHttpException('Empresa não autorizada para este usuário.');
         }
 
-        $empresa = Empresa::query()
+        $empresa = Empresa::query()->ativaParaContexto()
             ->whereKey($empresaId)
-            ->where('status', true)
-            ->where(function ($query): void {
-                $query->whereNull('cliente_saas_id')
-                    ->orWhereHas('clienteSaas', fn ($cliente) => $cliente->where('status', ClienteSaasStatus::Ativo->value));
-            })
             ->first();
         if (! $empresa) {
             throw new AccessDeniedHttpException('Empresa não encontrada ou inativa.');
@@ -56,12 +45,7 @@ final class EmpresaContext
             : $usuario->estabelecimentos()->where('empresa_id', $empresaId)->wherePivot('status', true);
         $estabelecimentos
             ->where('estabelecimento.status', true)
-            ->whereHas('empresa', fn ($empresaQuery) => $empresaQuery
-                ->where('status', true)
-                ->where(function ($query): void {
-                    $query->whereNull('cliente_saas_id')
-                        ->orWhereHas('clienteSaas', fn ($cliente) => $cliente->where('status', ClienteSaasStatus::Ativo->value));
-                }));
+            ->whereHas('empresa', fn ($empresaQuery) => $empresaQuery->ativaParaContexto());
 
         if ($estabelecimentoId !== null) {
             $estabelecimento = $estabelecimentos->whereKey((int) $estabelecimentoId)->first();

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\ClienteSaasStatus;
 use App\Events\EstabelecimentoInativado;
 use App\Models\ClienteSaas;
 use App\Models\Empresa;
@@ -38,9 +37,7 @@ final class TenantController extends BaseApiController
     public function empresas(Request $request): JsonResponse
     {
         $usuario = $request->user();
-        $query = Empresa::query()
-            ->where('status', true)
-            ->whereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value));
+        $query = Empresa::query()->ativaParaContexto();
 
         if ($usuario->isRoot()) {
             $query->with(['estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true)]);
@@ -137,18 +134,15 @@ final class TenantController extends BaseApiController
         $estabelecimentoId = $validated['estabelecimento_id'] ?? null;
         if (! Empresa::query()
             ->whereKey($validated['empresa_id'])
-            ->where('status', true)
-            ->whereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value))
+            ->ativaParaContexto()
             ->exists()) {
-            throw ValidationException::withMessages(['empresa_id' => ['A empresa deve estar ativa e vinculada a um cliente SaaS ativo.']]);
+            throw ValidationException::withMessages(['empresa_id' => ['A empresa deve estar ativa e, quando vinculada, possuir um cliente SaaS ativo.']]);
         }
         if ($estabelecimentoId !== null && ! Estabelecimento::query()
             ->whereKey($estabelecimentoId)
             ->where('empresa_id', $validated['empresa_id'])
             ->where('status', true)
-            ->whereHas('empresa', fn (Builder $empresa): Builder => $empresa
-                ->where('status', true)
-                ->whereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value)))
+            ->whereHas('empresa', fn (Builder $empresa): Builder => $empresa->ativaParaContexto())
             ->exists()) {
             throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento não pertence à empresa ativa selecionada.']]);
         }

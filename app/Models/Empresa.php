@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\ClienteSaasStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +29,15 @@ class Empresa extends Model
     protected function casts(): array
     {
         return ['status' => 'boolean'];
+    }
+
+    public function scopeAtivaParaContexto(Builder $query): Builder
+    {
+        return $query->where('status', true)
+            ->where(function (Builder $query): void {
+                $query->whereNull('cliente_saas_id')
+                    ->orWhereHas('clienteSaas', fn (Builder $cliente): Builder => $cliente->where('status', ClienteSaasStatus::Ativo->value));
+            });
     }
 
     public function estabelecimentos(): HasMany
