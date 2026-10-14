@@ -84,6 +84,13 @@ class PortalCotacaoController extends Controller
             ->get()
             ->keyBy('cotacao_item_id');
 
+        $condicoes = DB::table('condicao_pagamento')
+            ->where('empresa_id', $convite->cotacao->empresa_id)
+            ->where('status', true)
+            ->whereNull('deletado_em')
+            ->select(['id', 'codigo', 'descricao'])
+            ->get();
+
         return response()->json([
             'data' => [
                 'cotacao_numero' => $convite->cotacao->numero,
@@ -93,6 +100,7 @@ class PortalCotacaoController extends Controller
                 'observacao' => $convite->cotacao->observacao,
                 'itens' => $itens,
                 'propostas' => $propostas,
+                'condicoes_pagamento' => $condicoes,
             ],
         ]);
     }

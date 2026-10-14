@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\FornecedorController;
 use App\Http\Controllers\Api\NotaFiscalController;
 use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OrdemCompraController;
+use App\Http\Controllers\Api\PortalCotacaoController;
 use App\Http\Controllers\Api\ProdutoController;
 use App\Http\Controllers\Api\RootAdminController;
 use App\Http\Controllers\Api\SolicitacaoProdutoController;
@@ -48,16 +49,14 @@ Route::prefix('auth')->middleware('web')->group(function () {
         ->middleware('throttle:5,1')->name('auth.redefinir-senha');
 });
 
-// O portal permanece bloqueado até que o convite seja trocado no backend por
-// uma sessão temporária HttpOnly. Tokens em URL não são uma credencial segura.
+// Portal público do fornecedor para visualização e envio de proposta
 Route::prefix('portal')->group(function () {
-    $portalBloqueado = function (): JsonResponse {
-        return response()->json([
-            'message' => 'O portal do fornecedor está temporariamente indisponível.',
-        ], 410);
-    };
-    Route::get('cotacao/{token}', $portalBloqueado)->name('portal.cotacao.show');
-    Route::post('cotacao/{token}/proposta', $portalBloqueado)->name('portal.cotacao.proposta');
+    Route::get('cotacao/{token}', [PortalCotacaoController::class, 'show'])
+        ->middleware('throttle:30,1')
+        ->name('portal.cotacao.show');
+    Route::post('cotacao/{token}/proposta', [PortalCotacaoController::class, 'enviarProposta'])
+        ->middleware('throttle:15,1')
+        ->name('portal.cotacao.proposta');
 });
 
 // Rotas protegidas por autenticação Sanctum (Bearer Token para Web e Mobile)

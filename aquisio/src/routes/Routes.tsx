@@ -14,6 +14,7 @@ const Inicio = lazy(() => import('../pages/Inicio'))
 const Superadmin = lazy(() => import('../pages/Superadmin'))
 const SaasCustomers = lazy(() => import('../pages/Superadmin/Clientes'))
 const OnboardingEmpresa = lazy(() => import('../pages/Onboarding/Empresa'))
+const PortalCotacao = lazy(() => import('../pages/PortalFornecedor/Cotacao'))
 
 // Páginas de Erro
 const Erro403 = lazy(() => import('../pages/Erros/Erro403'))
@@ -85,6 +86,7 @@ function Routes() {
           <Route path="/login" element={<LoginUsuario />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
+          <Route path="/portal/cotacao/:token" element={<PortalCotacao />} />
           {/* Páginas de Erro Públicas ou Diretas */}
           <Route path="/500" element={<Erro500 />} />
           <Route path="/503" element={<Erro503 />} />
