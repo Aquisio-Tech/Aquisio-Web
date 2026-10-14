@@ -228,17 +228,23 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
   color: var(--color-text-muted);
+  font-family: var(--font-body, 'Inter', sans-serif);
   font-size: 15px;
   font-weight: 600;
+  text-decoration: none;
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: all 0.15s ease;
+  user-select: none;
 }
 
 .landing__back-link .landing__icon {
   width: 16px;
   height: 16px;
   filter: var(--filter-muted);
+  transition: filter 0.15s ease, transform 0.15s ease;
 }
 
 .landing__icon--back {
@@ -246,11 +252,14 @@
 }
 
 .landing__back-link:hover {
+  background: var(--color-muted-surface);
   color: var(--color-primary);
+  text-decoration: none;
 }
 
 .landing__back-link:hover .landing__icon {
   filter: var(--filter-primary);
+  transform: rotate(90deg) translateX(2px);
 }
 
 .landing__back-link:focus-visible {
@@ -677,6 +686,47 @@
 
 .landing__form .landing__btn {
   margin-top: 4px;
+}
+
+.landing__form-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  padding: 36px 20px;
+}
+
+.landing__form-success h3 {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: 8px;
+}
+
+.landing__form-success p {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 360px;
+}
+
+.landing__form-success .landing__icon-box {
+  width: 56px;
+  height: 56px;
+  background: var(--color-success-surface);
+  border-color: var(--color-success-border);
+}
+
+.landing__form-success .landing__icon-box .landing__icon {
+  filter: brightness(0) saturate(100%) invert(38%) sepia(85%) saturate(540%) hue-rotate(95deg) brightness(92%) contrast(92%);
+}
+
+.landing__form-success .landing__btn {
+  margin-top: 8px;
 }
 
 /* ─── Footer ─── */
