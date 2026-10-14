@@ -19,7 +19,6 @@ use App\Http\Controllers\Api\SolicitacaoProdutoController;
 use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\UnidadeMedidaController;
 use App\Http\Controllers\Api\UsuarioController;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 
@@ -78,7 +77,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
         Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
 
-        // Solicitações: todos os perfis autenticados podem solicitar produtos
+        // Solicitações: autorização de leitura/escrita é aplicada pela policy.
         Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
 
         // Leitura de usuários: gerente possui usuarios.view, mas não usuarios.manage.

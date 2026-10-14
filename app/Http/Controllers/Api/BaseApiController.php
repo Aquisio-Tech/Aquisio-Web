@@ -392,11 +392,12 @@ abstract class BaseApiController extends Controller
     protected function nextNumero(string $table): int
     {
         $user = Auth::user();
-        if ($user === null || $user->empresa_id === null) {
+        $context = app(EmpresaContext::class);
+        $empresaId = $context->empresaId() ?? $user?->empresa_id;
+        if ($user === null || $empresaId === null) {
             throw new \LogicException('Não foi possível determinar o tenant para gerar a numeração.');
         }
 
-        $context = app(EmpresaContext::class);
         $estabelecimentoId = $context->estabelecimentoId();
         $tipo = match ($table) {
             'solicitacao_produto' => 'solicitacao',
@@ -406,16 +407,16 @@ abstract class BaseApiController extends Controller
             default => throw new \InvalidArgumentException('Tabela sem numeração configurada: '.$table),
         };
 
-        return DB::transaction(function () use ($context, $estabelecimentoId, $tipo): int {
+        return DB::transaction(function () use ($empresaId, $estabelecimentoId, $tipo): int {
             DB::table('numeracao_documento')->insertOrIgnore([
-                'empresa_id' => $context->empresaId(),
+                'empresa_id' => $empresaId,
                 'estabelecimento_id' => $estabelecimentoId,
                 'tipo' => $tipo,
                 'exercicio' => now()->year,
                 'proximo_numero' => 1,
             ]);
             $sequence = NumeracaoDocumento::query()
-                ->where('empresa_id', $context->empresaId())
+                ->where('empresa_id', $empresaId)
                 ->where('estabelecimento_id', $estabelecimentoId)
                 ->where('tipo', $tipo)
                 ->where('exercicio', now()->year)

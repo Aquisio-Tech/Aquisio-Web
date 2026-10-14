@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
+use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SolicitacaoProdutoController extends BaseApiController
 {
@@ -26,10 +28,18 @@ class SolicitacaoProdutoController extends BaseApiController
     {
         $query = $this->newQuery()
             ->select('solicitacao_produto.*')
-            ->selectRaw('d.nome as departamento_nome')
-            ->selectRaw('u.nome as solicitante_nome')
-            ->leftJoin('departamento as d', 'd.id', '=', 'solicitacao_produto.departamento_solicitante_id')
-            ->leftJoin('usuario as u', 'u.id', '=', 'solicitacao_produto.usuario_solicitante_id');
+            ->selectSub(
+                DB::table('departamento as d')
+                    ->select('d.nome')
+                    ->whereColumn('d.id', 'solicitacao_produto.departamento_solicitante_id'),
+                'departamento_nome'
+            )
+            ->selectSub(
+                DB::table('usuario as u')
+                    ->select('u.nome')
+                    ->whereColumn('u.id', 'solicitacao_produto.usuario_solicitante_id'),
+                'solicitante_nome'
+            );
 
         $user = auth()->user();
         if ($user && $user->perfil === 'usuario') {
@@ -53,6 +63,7 @@ class SolicitacaoProdutoController extends BaseApiController
             'status' => ['sometimes', 'string', 'in:aberto,autorizado,em_cotacao,concluido,cancelado'],
             'data_autorizacao' => ['nullable', 'date'],
             'itens' => ['required', 'array', 'min:1'],
+            'itens.*' => ['required', 'array'],
             'itens.*.produto_id' => ['required_with:itens', 'integer', 'exists:produto,id'],
             'itens.*.quantidade' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.observacao' => ['nullable', 'string'],
@@ -79,11 +90,40 @@ class SolicitacaoProdutoController extends BaseApiController
     {
         $data = $this->mapCodigoParaNumero(parent::prepareData($data, $isUpdate), $isUpdate);
 
+        $user = auth()->user();
+        if ($user?->perfil === 'usuario') {
+            $data['usuario_solicitante_id'] = $user->id;
+            $data['departamento_solicitante_id'] = $user->departamento_id;
+            unset($data['gerente_responsavel_id'], $data['data_autorizacao'], $data['status']);
+        } elseif (! $isUpdate) {
+            $data['status'] = 'aberto';
+            $data['data_autorizacao'] = null;
+        }
+
         if (! $isUpdate && empty($data['numero'])) {
             $data['numero'] = $this->nextNumero('solicitacao_produto');
         }
 
         return $data;
+    }
+
+    protected function beforeStore(Request $request): void
+    {
+        $data = $request->all();
+        $usuario = $request->user();
+        if ($usuario?->perfil === 'usuario') {
+            $data['usuario_solicitante_id'] = $usuario->id;
+            $data['departamento_solicitante_id'] = $usuario->departamento_id;
+        }
+
+        $this->assertSolicitanteRelations($data);
+
+        if ($usuario !== null && ! in_array('solicitacoes.authorize', $usuario->permissoes, true)
+            && (($data['status'] ?? 'aberto') !== 'aberto' || ! empty($data['data_autorizacao'] ?? null))) {
+            throw ValidationException::withMessages([
+                'status' => ['Este perfil não pode autorizar solicitações durante a criação.'],
+            ]);
+        }
     }
 
     protected function afterStore(Model $record, Request $request): void
@@ -120,6 +160,31 @@ class SolicitacaoProdutoController extends BaseApiController
                 ])
                 ->all()
         );
+    }
+
+    private function assertSolicitanteRelations(array $data): void
+    {
+        $empresaId = app(EmpresaContext::class)->empresaId();
+        $departamentoId = (int) ($data['departamento_solicitante_id'] ?? 0);
+        $usuarioId = (int) ($data['usuario_solicitante_id'] ?? 0);
+
+        $departamento = DB::table('departamento')->where('id', $departamentoId)->where('empresa_id', $empresaId)
+            ->where('status', true)->whereNull('deletado_em')->first();
+        $usuario = DB::table('usuario')->where('id', $usuarioId)->where('empresa_id', $empresaId)
+            ->where('status', true)->whereNull('deletado_em')->first();
+
+        if ($departamento === null) {
+            throw ValidationException::withMessages(['departamento_solicitante_id' => ['O departamento deve pertencer à empresa selecionada e estar ativo.']]);
+        }
+        if ($usuario === null || (int) $usuario->departamento_id !== $departamentoId) {
+            throw ValidationException::withMessages(['usuario_solicitante_id' => ['O usuário deve pertencer à empresa, estar ativo e estar vinculado ao departamento informado.']]);
+        }
+
+        $gerenteId = $data['gerente_responsavel_id'] ?? null;
+        if ($gerenteId !== null && ! DB::table('usuario')->where('id', $gerenteId)->where('empresa_id', $empresaId)
+            ->where('status', true)->whereNull('deletado_em')->exists()) {
+            throw ValidationException::withMessages(['gerente_responsavel_id' => ['O responsável deve pertencer à empresa selecionada e estar ativo.']]);
+        }
     }
 
     protected function loadRelations(Model $record): Model
