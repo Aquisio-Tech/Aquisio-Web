@@ -32,53 +32,12 @@ export default function HistoryModal({
   entityId,
 }: HistoryModalProps) {
   const [events, setEvents] = useState<HistoryEvent[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
-      setIsLoading(true)
-      // Mock fetch
-      setTimeout(() => {
-        const idLength = entityId.length
-        const isEven = idLength % 2 === 0
-
-        const baseEvents: HistoryEvent[] = [
-          { 
-            id: '1', 
-            date: '25/09/2026 14:30', 
-            user: 'Admin', 
-            type: 'creation',
-            description: `Cadastro inicial do item #${entityId}` 
-          }
-        ]
-
-        if (isEven || idLength > 2) {
-          baseEvents.push({ 
-            id: '2', 
-            date: '26/09/2026 09:15', 
-            user: 'Admin',
-            type: 'edit',
-            description: 'Edição de campos',
-            changes: [
-              { field: 'Nome', oldValue: `Exemplo Antigo ${entityId}`, newValue: `Exemplo Novo ${entityId}` }
-            ]
-          })
-        }
-
-        if (isEven) {
-          baseEvents.push({
-            id: '3',
-            date: '27/09/2026 10:00',
-            user: 'João Silva',
-            type: 'status_change',
-            actionLabel: 'Inativação de Cadastro',
-            description: `Registro inativado no sistema (ID: ${entityId}).`
-          })
-        }
-
-        setEvents(baseEvents)
-        setIsLoading(false)
-      }, 400)
+      setEvents([])
+      setIsLoading(false)
     }
   }, [isOpen, entity, entityId])
 
@@ -93,7 +52,7 @@ export default function HistoryModal({
         {isLoading ? (
           <div className="hm-loading">Carregando histórico...</div>
         ) : events.length === 0 ? (
-          <div className="hm-empty">Nenhum evento registrado.</div>
+          <div className="hm-empty">Histórico indisponível: a API ainda não fornece eventos para esta entidade.</div>
         ) : (
           <ul className="hm-timeline">
             {events.map((ev) => (

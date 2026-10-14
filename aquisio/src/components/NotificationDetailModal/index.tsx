@@ -15,12 +15,6 @@ export default function NotificationDetailModal({ isOpen, onClose, notification 
       isOpen={isOpen}
       onClose={onClose}
       title="Detalhes da Notificação"
-      primaryLabel="Ir para o registro"
-      onPrimary={() => {
-        // Mock navigation
-        alert(`Navegando para o registro relacionado a: ${notification.title}`)
-        onClose()
-      }}
       secondaryLabel="Fechar"
       onSecondary={onClose}
       width="500px"

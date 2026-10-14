@@ -21,15 +21,13 @@ function createInitialFrame(
 
   if (registeredConfig) {
     const shouldUseRegisteredHeaders = !headersProp || headersProp.length <= 2 || headersProp.length < registeredConfig.headers.length
-    const shouldUseRegisteredRows = !rowsProp || rowsProp.length === 0 || (rowsProp[0]?.cells.length ?? 0) < registeredConfig.headers.length
-
     return {
       entityKey: registeredConfig.entityKey,
       title: titleProp || registeredConfig.title,
-      headers: shouldUseRegisteredHeaders ? registeredConfig.headers : headersProp,
+      headers: resolvedKey === 'departamentos' || shouldUseRegisteredHeaders ? registeredConfig.headers : headersProp,
       searchPlaceholder: searchPlaceholderProp || registeredConfig.searchPlaceholder || 'Pesquisar...',
       filters: registeredConfig.filters,
-      rows: shouldUseRegisteredRows ? registeredConfig.rows : rowsProp,
+      rows: [],
       query: '',
       filterValues: {},
     }
@@ -64,6 +62,8 @@ function LookupModal({
   const [currentFrame, setCurrentFrame] = useState<SearchFrame>(() =>
     createInitialFrame(entity, title, headers, rows, searchPlaceholder)
   )
+  const [isLoadingRows, setIsLoadingRows] = useState(false)
+  const [rowsError, setRowsError] = useState<string | null>(null)
   const [selectedItemsMap, setSelectedItemsMap] = useState<Map<string, {id: string, display: string, data?: any}>>(new Map())
   const modalId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -78,6 +78,8 @@ function LookupModal({
       setStack([])
       const frame = createInitialFrame(entity, title, headers, rows, searchPlaceholder)
       setCurrentFrame(frame)
+      setIsLoadingRows(false)
+      setRowsError(null)
       setTimeout(() => inputRef.current?.focus(), 80)
       
       if (isMultiSelect) {
@@ -86,7 +88,7 @@ function LookupModal({
         setSelectedItemsMap(map)
       } else {
         setSelectedItemsMap(new Map())
-      }
+    }
     }
   }, [isOpen, entity, title, headers, rows, searchPlaceholder, isMultiSelect, initialSelectedItems])
 
@@ -98,12 +100,31 @@ function LookupModal({
     if (!loadRows) return
 
     let cancelled = false
+    setIsLoadingRows(true)
+    setRowsError(null)
     loadRows()
       .then((loaded) => {
         if (cancelled) return
         setCurrentFrame((prev) => (prev.entityKey === resolvedKey ? { ...prev, rows: loaded } : prev))
+
+        // Preload any nested entities defined in the filters
+        const currentConfig = resolvedKey ? ENTITY_REGISTRY[resolvedKey] : undefined
+        currentConfig?.filters?.forEach((f) => {
+          if (f.type === 'lookup' && f.nestedEntity) {
+            const nested = ENTITY_REGISTRY[f.nestedEntity]
+            if (nested?.loadRows && nested.rows.length === 0) {
+              nested.loadRows().catch(() => {})
+            }
+          }
+        })
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setRowsError(error instanceof Error ? error.message : 'Não foi possível carregar os registros.')
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingRows(false)
+      })
     return () => {
       cancelled = true
     }
@@ -163,12 +184,14 @@ function LookupModal({
       headers: childConfig.headers,
       searchPlaceholder: childConfig.searchPlaceholder || 'Pesquisar...',
       filters: childConfig.filters,
-      rows: childConfig.rows,
+      rows: [],
       query: '',
       filterValues: {},
       targetParentFilterKey: filterDef.key,
       parentTitle: currentFrame.title,
     })
+    setIsLoadingRows(Boolean(childConfig.loadRows))
+    setRowsError(null)
 
     setTimeout(() => inputRef.current?.focus(), 80)
 
@@ -179,7 +202,10 @@ function LookupModal({
         .then((loaded) => {
           setCurrentFrame((prev) => (prev.entityKey === childKey ? { ...prev, rows: loaded } : prev))
         })
-        .catch(() => {})
+        .catch((error: unknown) => {
+          setRowsError(error instanceof Error ? error.message : 'Não foi possível carregar os registros.')
+        })
+        .finally(() => setIsLoadingRows(false))
     }
   }
 
@@ -216,6 +242,10 @@ function LookupModal({
       setTimeout(() => inputRef.current?.focus(), 80)
     } else {
       // Root level: trigger caller callback and close modal
+      if (!selectedRow.id.trim()) {
+        setRowsError('O registro selecionado não possui um ID válido.')
+        return
+      }
       onSelect(selectedRow.id, selectedRow.display, selectedRow)
       onClose()
     }
@@ -534,7 +564,19 @@ function LookupModal({
               </tr>
             </thead>
             <tbody>
-              {filteredRows.length === 0 ? (
+              {isLoadingRows ? (
+                <tr>
+                  <td colSpan={currentFrame.headers.length + 1} className="lookup-modal__empty">
+                    Carregando registros...
+                  </td>
+                </tr>
+              ) : rowsError ? (
+                <tr>
+                  <td colSpan={currentFrame.headers.length + 1} className="lookup-modal__empty" role="alert">
+                    Não foi possível carregar os registros: {rowsError}
+                  </td>
+                </tr>
+              ) : filteredRows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={currentFrame.headers.length + 1}

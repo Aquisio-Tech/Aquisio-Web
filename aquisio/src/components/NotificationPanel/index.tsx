@@ -1,9 +1,4 @@
 import { useState } from 'react'
-import IconeCotacoes from '../../assets/iconeCotacoes.svg'
-import IconeOrdensCompra from '../../assets/iconeOrdensCompra.svg'
-import IconeNotas from '../../assets/iconeNotas.svg'
-import IconeSolicitacoes from '../../assets/iconeSolicitacoes.svg'
-import IconeFornecedores from '../../assets/iconeFornecedores.svg'
 import NotificationDetailModal from '../NotificationDetailModal'
 import './style.css'
 
@@ -17,21 +12,13 @@ export type Notification = {
   read: boolean
 }
 
-const MOCK_NOTIFICATIONS: Notification[] = [
-  { id: '1', type: 'warning', icon: IconeCotacoes, title: 'Cotação encerrando', body: 'COT-2026-041 encerra hoje às 18:00.', time: '14 min atrás', read: false },
-  { id: '2', type: 'info', icon: IconeOrdensCompra, title: 'OC aguardando autorização', body: 'OC-2026-089 aguarda assinatura da diretoria.', time: '1 h atrás', read: false },
-  { id: '3', type: 'error', icon: IconeNotas, title: 'NF-e com divergência', body: 'NF 000.912 difere de OC-2026-071 em R$ 320.', time: '2 h atrás', read: false },
-  { id: '4', type: 'success', icon: IconeSolicitacoes, title: 'Solicitação autorizada', body: 'SOL-2026-158 foi autorizada pelo gerente.', time: '3 h atrás', read: true },
-  { id: '5', type: 'info', icon: IconeFornecedores, title: 'Novo fornecedor pendente', body: 'Fornecedor "Alfa Comércio" aguarda homologação.', time: 'Ontem', read: true },
-]
-
 export type NotificationPanelProps = {
   isOpen: boolean
   onClose: () => void
 }
 
 function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
-  const [notifications, setNotifications] = useState<Notification[]>(MOCK_NOTIFICATIONS)
+  const [notifications, setNotifications] = useState<Notification[]>([])
   const [selectedNotif, setSelectedNotif] = useState<Notification | null>(null)
 
   function markAllRead() {
@@ -58,7 +45,7 @@ function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
           </button>
         </div>
         <div className="notif-panel__list">
-          {notifications.map((n) => (
+          {notifications.length === 0 ? <div className="notif-item__body">Nenhuma notificação disponível.</div> : notifications.map((n) => (
             <button
               type="button"
               key={n.id}
@@ -96,7 +83,7 @@ function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
 }
 
 export function useNotificationCount() {
-  return MOCK_NOTIFICATIONS.filter((n) => !n.read).length
+  return 0
 }
 
 export default NotificationPanel

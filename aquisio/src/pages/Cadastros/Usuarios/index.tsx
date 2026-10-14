@@ -1,4 +1,3 @@
-import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry';
 import { useState, useMemo, useEffect } from 'react'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
@@ -28,7 +27,8 @@ const STATUS_OPTIONS = [
 ]
 
 function Usuarios() {
-  const { role } = usePermissions()
+  const { role, can } = usePermissions()
+  const canManageUsers = can('usuarios.manage')
   const perfilOptions = role === 'superadmin'
     ? [{ value: 'superadmin', label: 'Superadmin' }, ...PERFIL_OPTIONS]
     : PERFIL_OPTIONS
@@ -102,13 +102,9 @@ function Usuarios() {
     setHistoryOpen(true)
   }
 
-  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
-    setLookupState({ open: true, entity, cb })
-  }
-
   const filtered = useMemo(() => {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(u => {
-      const depNome = deps.find(d => d.id === u.departamentoId)?.nome || u.departamentoId
+      const depNome = deps.find(d => d.id === u.departamentoId)?.nome || '—'
       return {
         id: u.id,
         cells: [
@@ -149,9 +145,9 @@ function Usuarios() {
         onClear={() => setFilters({})}
       />
 
-      <ActionBar onReload={loadData}
-        primaryLabel="Cadastrar Usuário"
-        onPrimary={() => setCadastroOpen(true)}
+        <ActionBar onReload={loadData}
+         primaryLabel={canManageUsers ? 'Cadastrar Usuário' : undefined}
+         onPrimary={canManageUsers ? () => setCadastroOpen(true) : undefined}
         secondaryLabel="Exportar"
         onSecondary={() => {}}
         count={filtered.length}
@@ -169,7 +165,7 @@ function Usuarios() {
       <DataTable
         headers={['Matrícula', 'Nome', 'E-mail Corporativo', 'Departamento', 'Perfil', 'Status']}
         rows={filtered}
-        onEdit={handleEdit}
+        onEdit={canManageUsers ? handleEdit : undefined}
       />
 
       {/* Global Lookup inside the page for both the filter and the forms */}
@@ -186,31 +182,31 @@ function Usuarios() {
       )}
 
       {/* Cadastro Modal */}
-      <CadastroModal
+      {canManageUsers && <CadastroModal
         isOpen={cadastroOpen}
         onClose={() => setCadastroOpen(false)}
-        onOpenLookup={handleOpenLookup}
         perfilOptions={perfilOptions}
+        departamentos={deps}
         onSave={async (data) => {
           await UsuariosService.create(mapUsuarioFormToPayload(data))
           loadData() // Refresh list
         }}
-      />
+      />}
 
       {/* Edicao Modal */}
-      <EdicaoModal
+      {canManageUsers && <EdicaoModal
         isOpen={edicaoOpen}
         onClose={() => setEdicaoOpen(false)}
         usuario={selectedUsuario}
         departamentoNomeStr={deps.find(d => d.id === selectedUsuario?.departamentoId)?.nome || ''}
-        onOpenLookup={handleOpenLookup}
+        departamentos={deps}
         perfilOptions={perfilOptions}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
           await UsuariosService.update(id, mapUsuarioFormToPayload(data))
           loadData() // Refresh list
         }}
-      />
+      />}
 
       {/* View Modal */}
       <VisualizacaoModal

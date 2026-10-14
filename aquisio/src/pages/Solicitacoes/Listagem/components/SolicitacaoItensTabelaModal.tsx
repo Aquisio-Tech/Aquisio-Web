@@ -32,7 +32,7 @@ export default function SolicitacaoItensTabelaModal({ isOpen, onClose, itens, on
     'Nº Item',
     'Produto',
     'Qtd',
-    'Centro de Custo',
+    'Observação',
     'Status'
   ]
 
@@ -42,7 +42,7 @@ export default function SolicitacaoItensTabelaModal({ isOpen, onClose, itens, on
       String(idx + 1),
       item.produtoNome || '—',
       item.quantidade || '—',
-      item.centroCusto || '—',
+      item.observacao || '—',
       {
         type: 'status',
         label: item.status || 'Aberto',

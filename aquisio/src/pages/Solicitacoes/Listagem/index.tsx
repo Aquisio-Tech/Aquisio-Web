@@ -4,9 +4,10 @@ import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
+import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry'
 import HistoryModal from '../../../components/HistoryModal'
 import { SolicitacoesService } from '../../../services/apiServices'
-import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
+import { mapSolicitacaoToView, mapSolicitacaoFormToPayload, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
@@ -66,17 +67,25 @@ function SolicitacoesListagem() {
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
 
-  const handleView = (s: Solicitacao) => {
-    setSelectedSol(s)
+  const handleView = async (s: Solicitacao) => {
+    try {
+      const full = await SolicitacoesService.getById(s.id)
+      setSelectedSol(mapSolicitacaoToView(full))
+    } catch {
+      setSelectedSol(s)
+    }
     setViewOpen(true)
   }
 
-  const handleEdit = (id: string) => {
-    const s = dbRows.find(row => row.id === id)
-    if (s) {
-      setSelectedSol(s)
-      setEdicaoOpen(true)
+  const handleEdit = async (id: string) => {
+    try {
+      const full = await SolicitacoesService.getById(id)
+      setSelectedSol(mapSolicitacaoToView(full))
+    } catch {
+      const s = dbRows.find(row => row.id === id)
+      if (s) setSelectedSol(s)
     }
+    setEdicaoOpen(true)
   }
 
   const handleShowHistory = () => {
@@ -115,8 +124,14 @@ function SolicitacoesListagem() {
       const status = typeof row.cells[4] === 'object' && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
-      if (filters.departamento && !depto.toLowerCase().includes(filters.departamento.toLowerCase())) return false
-      if (filters.solicitante && !solic.toLowerCase().includes(filters.solicitante.toLowerCase())) return false
+      if (filters.departamento) {
+        const deptoDisplays = resolveLookupDisplays('departamentos', filters.departamento)
+        if (!deptoDisplays.some((d) => depto.toLowerCase().includes(d))) return false
+      }
+      if (filters.solicitante) {
+        const solicDisplays = resolveLookupDisplays('usuarios', filters.solicitante)
+        if (!solicDisplays.some((s) => solic.toLowerCase().includes(s))) return false
+      }
       if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
     })
@@ -158,7 +173,7 @@ function SolicitacoesListagem() {
         onClose={() => setCadastroOpen(false)}
         onOpenLookup={handleOpenLookup}
         onSave={async (data) => {
-          await SolicitacoesService.create(data)
+          await SolicitacoesService.create(mapSolicitacaoFormToPayload(data))
           loadData()
         }}
       />
@@ -170,7 +185,7 @@ function SolicitacoesListagem() {
         solicitacao={selectedSol}
         onOpenLookup={handleOpenLookup}
         onSave={async (id, data) => {
-          await SolicitacoesService.update(id, data)
+          await SolicitacoesService.update(id, mapSolicitacaoFormToPayload(data))
           loadData()
         }}
       />

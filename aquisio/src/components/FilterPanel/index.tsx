@@ -61,7 +61,16 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
     onClear?.()
   }
 
-  useEffect(() => () => { if (debounceRef.current) clearTimeout(debounceRef.current) }, [])
+  useEffect(() => {
+    fields.forEach((f) => {
+      if (f.type === 'lookup' && f.lookupEntity) {
+        const config = ENTITY_REGISTRY[f.lookupEntity]
+        if (config && config.loadRows && config.rows.length === 0) {
+          config.loadRows().catch(console.error)
+        }
+      }
+    })
+  }, [fields])
 
   useEffect(() => {
     onChange(values)
@@ -165,7 +174,8 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
                       title="Busca avançada"
                       onClick={() =>
                         f.onLookup(values[f.key] ?? '', (val, display) => {
-                          handleChange(f.key, val)
+                          const cleanVal = display ? (display.includes(' - ') ? display.split(' - ').slice(1).join(' - ').trim() : display) : val
+                          handleChange(f.key, cleanVal || val)
                         })
                       }
                     >

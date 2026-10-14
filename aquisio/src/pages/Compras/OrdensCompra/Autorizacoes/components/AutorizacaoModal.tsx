@@ -21,9 +21,12 @@ export default function AutorizacaoModal({ isOpen, onClose, ordem, onAprovar, on
 
   if (!isOpen || !ordem) return null
 
-  const itens = [
-    { id: '1', produtoNome: 'Notebook Dell', quantidade: '2', valorUnitario: 4500.00 }
-  ]
+  const itens = (ordem.itens ?? []).map((item, index) => ({
+    id: String(item.id ?? index),
+    produtoNome: String(item.produto_nome ?? item.nome ?? '—'),
+    quantidade: String(item.quantidade ?? 0),
+    valorUnitario: Number(item.valor_unitario ?? item.preco_unitario ?? 0),
+  }))
   const total = itens.reduce((acc, i) => acc + (Number(i.quantidade) * i.valorUnitario), 0)
   const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)
 

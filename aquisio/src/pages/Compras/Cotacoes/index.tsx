@@ -135,8 +135,14 @@ function Cotacoes() {
       const status = typeof row.cells[7] === 'object' && 'label' in row.cells[7] ? row.cells[7].label : String(row.cells[7])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
-      if (filters.comprador && !comprador.toLowerCase().includes(filters.comprador.toLowerCase())) return false
-      if (filters.fornecedor && !venc.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
+      if (filters.comprador) {
+        const compDisplays = resolveLookupDisplays('compradores', filters.comprador);
+        if (!compDisplays.some(d => comprador.toLowerCase().includes(d)) && !comprador.toLowerCase().includes(filters.comprador.toLowerCase())) return false;
+      }
+      if (filters.fornecedor) {
+        const fornDisplays = resolveLookupDisplays('fornecedores', filters.fornecedor);
+        if (!fornDisplays.some(d => venc.toLowerCase().includes(d)) && !venc.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false;
+      }
       if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
     })

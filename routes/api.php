@@ -82,9 +82,14 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         // Solicitações: todos os perfis autenticados podem solicitar produtos
         Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
 
-        // Gestão de Usuários: Administrador e Gerente
+        // Leitura de usuários: gerente possui usuarios.view, mas não usuarios.manage.
         Route::middleware(['perfil:administrador,gerente,superadmin'])->group(function () {
-            Route::apiResource('usuarios', UsuarioController::class);
+            Route::apiResource('usuarios', UsuarioController::class)->only(['index', 'show']);
+        });
+
+        // Alterações de usuários exigem usuarios.manage.
+        Route::middleware(['perfil:administrador,superadmin'])->group(function () {
+            Route::apiResource('usuarios', UsuarioController::class)->only(['store', 'update', 'destroy']);
         });
 
         // Gestão de Departamentos: Administrador, Cadastrador e Gerente

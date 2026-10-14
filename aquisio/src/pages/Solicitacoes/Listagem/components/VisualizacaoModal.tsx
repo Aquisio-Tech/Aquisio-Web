@@ -3,8 +3,6 @@ import IconeSolicitacoes from '../../../../assets/iconeSolicitacoes.svg'
 import FormField from '../../../../components/FormField'
 import type { SolicitacaoView as Solicitacao } from '../../../../services/viewMappers'
 import './style.css'
-import SolicitacaoItensTabelaModal from './SolicitacaoItensTabelaModal'
-
 
 interface VisualizacaoModalProps {
   isOpen: boolean
@@ -16,16 +14,13 @@ interface VisualizacaoModalProps {
 export default function VisualizacaoModal({ isOpen, onClose, solicitacao, onShowHistory }: VisualizacaoModalProps) {
   if (!isOpen || !solicitacao) return null
 
-  // Mock items since it's mock
-  const itens = solicitacao.itens || [
-    { id: '1', produtoNome: 'Notebook Dell', quantidade: '2', centroCusto: 'TI-01', status: 'Aberto' }
-  ]
+  const itens = solicitacao.itens || []
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      icon={IconeSolicitacoes} title={`Visualizar Solicitação`}
+      icon={IconeSolicitacoes} title={`Visualizar Solicitação - ${solicitacao.codigo}`}
       primaryLabel="Fechar"
       onPrimary={onClose}
       secondaryLabel="Ver Histórico"
@@ -42,7 +37,7 @@ export default function VisualizacaoModal({ isOpen, onClose, solicitacao, onShow
           <FormField label="Status" value={solicitacao.status} onChange={() => {}} disabled />
         </div>
         <div style={{ marginTop: '16px' }}>
-          <FormField label="Justificativa" value="Reposição de estoque programada" onChange={() => {}} disabled />
+          <FormField label="Justificativa" value={solicitacao.justificativa || '—'} onChange={() => {}} disabled />
         </div>
       </div>
 
@@ -57,23 +52,29 @@ export default function VisualizacaoModal({ isOpen, onClose, solicitacao, onShow
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
               <thead style={{ background: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
                 <tr>
-                  <th style={{ padding: "12px", fontWeight: 600, color: "#334155", width: "80px" }}>Nº Item</th>
-                    <th style={{ padding: '12px', fontWeight: 600, color: '#334155' }}>Produto</th>
-                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '100px' }}>Qtd</th>
-                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '150px' }}>C.Custo</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '80px' }}>Nº Item</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155' }}>Produto</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '120px' }}>Qtd</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '200px' }}>Observação</th>
                   <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '120px' }}>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {itens.map((item: any, idx: number) => (
-                  <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                    <td style={{ padding: "12px" }}>{idx + 1}</td>
-                      <td style={{ padding: '12px' }}>{item.produtoNome}</td>
+                  <tr key={item.id || idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                    <td style={{ padding: '12px' }}>{idx + 1}</td>
+                    <td style={{ padding: '12px' }}>{item.produtoNome}</td>
                     <td style={{ padding: '12px' }}>{item.quantidade}</td>
-                    <td style={{ padding: '12px' }}>{item.centroCusto || '-'}</td>
+                    <td style={{ padding: '12px' }}>{item.observacao || '—'}</td>
                     <td style={{ padding: '12px' }}>
-                      <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '12px', background: item.status === 'Aberto' ? '#e0f2fe' : (item.status === 'Cancelado' ? '#fee2e2' : '#dcfce3'), color: item.status === 'Aberto' ? '#0369a1' : (item.status === 'Cancelado' ? '#991b1b' : '#166534') }}>
-                        {item.status}
+                      <span style={{
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        background: item.status === 'Cancelado' ? '#fee2e2' : '#e0f2fe',
+                        color: item.status === 'Cancelado' ? '#991b1b' : '#0369a1',
+                      }}>
+                        {item.status || 'Aberto'}
                       </span>
                     </td>
                   </tr>

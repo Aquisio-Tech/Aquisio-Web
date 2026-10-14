@@ -134,7 +134,10 @@ function NotasEntrada() {
       if (filters.modelo && !mod.toLowerCase().includes(filters.modelo.toLowerCase())) return false
       const fornecedorDisplays = resolveLookupDisplays('fornecedores', filters.fornecedor);
       if (filters.fornecedor && !fornecedorDisplays.some(d => forn.toLowerCase().includes(d)) && !forn.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
-      if (filters.ordem && !oc.toLowerCase().includes(filters.ordem.toLowerCase())) return false
+      if (filters.ordem) {
+        const ordensDisplays = resolveLookupDisplays('ordens', filters.ordem);
+        if (!ordensDisplays.some(d => oc.toLowerCase().includes(d)) && !oc.toLowerCase().includes(filters.ordem.toLowerCase())) return false;
+      }
       if (filters.status && !status.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').startsWith(filters.status.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return false
       if (filters.cnpj && !cnpjFornecedor.replace(/\D/g, '').includes(filters.cnpj.replace(/\D/g, ''))) return false
       if (filters.chave && !chave.toLowerCase().includes(filters.chave.toLowerCase())) return false

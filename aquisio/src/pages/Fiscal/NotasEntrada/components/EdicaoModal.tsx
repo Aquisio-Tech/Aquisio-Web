@@ -36,7 +36,6 @@ export default function EdicaoModal({ isOpen, onClose, nota, onSave, onOpenLooku
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [divergenceAlertOpen, setDivergenceAlertOpen] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   // Item Modal state
@@ -57,10 +56,16 @@ export default function EdicaoModal({ isOpen, onClose, nota, onSave, onOpenLooku
         transportadora: nota.transportadora || '',
         status: nota.status,
       })
-      setItens([
-        { id: '1', numeroItemXml: '1', produtoXml: 'NOTEBOOK DELL INSPIRON', quantidadeXml: '2', valorUnitarioXml: '4500.00', ocVinculada: '', itemOcVinculado: '', status: 'Não Lançado' },
-        { id: '2', numeroItemXml: '2', produtoXml: 'MOUSE SEM FIO LOGITECH', quantidadeXml: '5', valorUnitarioXml: '150.00', ocVinculada: '', itemOcVinculado: '', status: 'Não Lançado' }
-      ])
+      setItens((nota.itens ?? []).map((item, index) => ({
+        id: String(item.id ?? index),
+        numeroItemXml: String(item.numero_item_xml ?? index + 1),
+        produtoXml: String(item.descricao ?? item.produto_nome ?? '—'),
+        quantidadeXml: String(item.quantidade ?? 0),
+        valorUnitarioXml: String(item.preco_unitario ?? 0),
+        ocVinculada: item.ordem_compra_id ? String(item.ordem_compra_id) : '',
+        itemOcVinculado: String(item.ordem_compra_item_id ?? ''),
+        status: item.ordem_compra_item_id ? 'Lançado' : 'Não Lançado',
+      })))
       setConfirmOpen(false)
     }
   }, [nota])
@@ -91,20 +96,6 @@ export default function EdicaoModal({ isOpen, onClose, nota, onSave, onOpenLooku
         throw new Error('Todos os itens devem ser vinculados (De-Para) e ter status Lançado antes de lançar a nota.')
       }
 
-      // Check for divergences
-      if (targetStatus === 'Lançada' && !overrideStatus && itens.some(i => i.ocVinculada)) {
-        // Mock a divergence check based on the items
-        const hasDivergence = itens.some(i => i.precoNF !== i.precoOC || i.qtdNF !== i.qtdOC);
-        // For testing purposes, we'll force a divergence if not explicitly ignored
-        if (hasDivergence || itens.length > 0) { 
-           setDivergenceAlertOpen(true)
-           setLoading(false)
-           return
-        }
-      }
-      
-      await new Promise(r => setTimeout(r, 400))
-      
       toast.success(targetStatus === 'Cancelada' ? 'Nota cancelada com sucesso!' : 'Nota atualizada com sucesso!')
       await onSave(nota.id, { status: targetStatus as any, ordemCompra: form.ordemCompraNome })
       onClose()
@@ -193,19 +184,6 @@ export default function EdicaoModal({ isOpen, onClose, nota, onSave, onOpenLooku
         onCancel={() => setConfirmOpen(false)}
       />
 
-      <ConfirmDialog
-        isOpen={divergenceAlertOpen}
-        title="Divergências Encontradas"
-        message="Atenção! Foram encontradas divergências (preço, quantidade ou NCM) entre a Nota Fiscal e a Ordem de Compra. Deseja ignorar e lançar mesmo assim?"
-        confirmLabel="Ignorar e Lançar"
-        isDestructive={true}
-        isLoading={loading}
-        onConfirm={() => {
-          setDivergenceAlertOpen(false);
-          handleSubmit('Lançada');
-        }}
-        onCancel={() => setDivergenceAlertOpen(false)}
-      />
     </>
   )
 }

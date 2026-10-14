@@ -153,11 +153,17 @@ export function mapUsuarioToView(u: Usuario): UsuarioView {
 
 export function mapUsuarioFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
+  const departamentoId = [data.departamentoId, data.departamento_id]
+    .map((value) => Number(value))
+    .find((value) => Number.isInteger(value) && value > 0)
   if (data.matricula) payload.matricula = data.matricula
   if (data.nome) payload.nome = data.nome
   if (data.email) payload.email = data.email
   if (data.senha) payload.senha = data.senha
-  if (data.departamentoId) payload.departamento_id = Number(data.departamentoId)
+  if (departamentoId === undefined) {
+    throw new Error('Selecione um departamento válido antes de salvar.')
+  }
+  payload.departamento_id = departamentoId
   if (data.telefone) payload.contato = data.telefone
   if (typeof data.perfil === 'string') payload.perfil = data.perfil.toLowerCase()
   if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
@@ -330,14 +336,26 @@ export function mapUnidadeFormToPayload(data: Record<string, unknown>): Record<s
 // --- Documentos (solicitações / cotações / OC / NF-e) -------------------
 // Views compatíveis com o formato legado das telas (mockServices).
 
+export type SolicitacaoItemView = {
+  id: string
+  produtoId: string
+  produtoNome: string
+  quantidade: string
+  observacao: string
+  status?: string
+}
+
 export type SolicitacaoView = {
   id: string
   codigo: string
   departamento: string
+  departamentoId: string
   solicitante: string
+  solicitanteId: string
+  justificativa: string
   data: string
   status: 'Aberto' | 'Autorizado' | 'Em Cotação' | 'Concluído' | 'Cancelado'
-  itens?: unknown[]
+  itens?: SolicitacaoItemView[]
 }
 
 export type CotacaoView = {
@@ -349,6 +367,8 @@ export type CotacaoView = {
   respostas: string
   vencedor: string
   status: 'Aberta' | 'Fechada' | 'Concluída' | 'Cancelada'
+  itens?: Array<Record<string, unknown>>
+  fornecedores?: Array<Record<string, unknown>>
 }
 
 export type OrdemCompraView = {
@@ -362,6 +382,7 @@ export type OrdemCompraView = {
   status: 'Aberto' | 'Autorizado' | 'Enviado' | 'Parcialmente Atendido' | 'Concluído' | 'Cancelado'
   aceiteFornecedor?: 'Pendente' | 'Aceita' | 'Recusada'
   motivoRecusa?: string
+  itens?: Array<Record<string, unknown>>
 }
 
 export type NotaEntradaView = {
@@ -381,6 +402,7 @@ export type NotaEntradaView = {
   dataEmissao: string
   valor: string
   status: 'Não Lançada' | 'Lançada' | 'Registrada' | 'Conferida' | 'Aguardando Pagamento' | 'Paga' | 'Cancelada'
+  itens?: Array<Record<string, unknown>>
 }
 
 function moedaBR(valor: number | string | null | undefined): string {
@@ -423,16 +445,57 @@ const STATUS_NFE: Record<string, NotaEntradaView['status']> = {
   cancelada: 'Cancelada',
 }
 
+export function mapSolicitacaoItemToView(i: Record<string, unknown>): SolicitacaoItemView {
+  const codigo = i.produto_codigo ? `${i.produto_codigo} - ` : ''
+  return {
+    id: String(i.id ?? ''),
+    produtoId: String(i.produto_id ?? ''),
+    produtoNome: `${codigo}${i.produto_nome ?? ''}`,
+    quantidade: String(Number(i.quantidade ?? 0)),
+    observacao: String(i.observacao ?? ''),
+    status: 'Aberto',
+  }
+}
+
 export function mapSolicitacaoToView(s: SolicitacaoProduto): SolicitacaoView {
   return {
     id: String(s.id),
     codigo: `SOL-${new Date().getFullYear()}-${numeroBR(s.numero, 3)}`,
     departamento: s.departamento_nome ?? '',
+    departamentoId: String(s.departamento_solicitante_id ?? ''),
     solicitante: s.solicitante_nome ?? '',
+    solicitanteId: String(s.usuario_solicitante_id ?? ''),
+    justificativa: s.justificativa ?? '',
     data: dataBR(s.criado_em),
     status: STATUS_SOL[s.status] ?? 'Aberto',
-    itens: s.itens,
+    itens: s.itens?.map(mapSolicitacaoItemToView),
   }
+}
+
+const STATUS_SOL_API: Record<string, string> = {
+  'Aberto': 'aberto',
+  'Autorizado': 'autorizado',
+  'Em Cotação': 'em_cotacao',
+  'Concluído': 'concluido',
+  'Cancelado': 'cancelado',
+}
+
+export function mapSolicitacaoFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (data.departamentoId) payload.departamento_solicitante_id = Number(data.departamentoId)
+  if (data.solicitanteId) payload.usuario_solicitante_id = Number(data.solicitanteId)
+  if (typeof data.justificativa === 'string') payload.justificativa = data.justificativa
+  if (typeof data.status === 'string' && STATUS_SOL_API[data.status]) payload.status = STATUS_SOL_API[data.status]
+  if (Array.isArray(data.itens)) {
+    payload.itens = (data.itens as Array<Record<string, unknown>>)
+      .filter((i) => i.produtoId)
+      .map((i) => ({
+        produto_id: Number(i.produtoId),
+        quantidade: Number(String(i.quantidade).replace(',', '.')),
+        observacao: i.observacao ? String(i.observacao) : null,
+      }))
+  }
+  return payload
 }
 
 export function mapCotacaoToView(c: Cotacao): CotacaoView {
@@ -447,6 +510,8 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
     respostas: String(c.total_respostas ?? 0),
     vencedor: '—',
     status: STATUS_COT[c.status] ?? 'Aberta',
+    itens: c.itens,
+    fornecedores: c.fornecedores,
   }
 }
 
@@ -459,6 +524,7 @@ export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
     data: dataBR(o.criado_em),
     valor: moedaBR(o.valor_total),
     status: STATUS_OC[o.status] ?? 'Aberto',
+    itens: o.itens,
   }
 }
 
@@ -476,5 +542,6 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
     dataEntrada: dataBR(n.criado_em),
     valor: moedaBR(n.valor_total),
     status: STATUS_NFE[n.status] ?? 'Não Lançada',
+    itens: n.itens,
   }
 }

@@ -27,12 +27,8 @@ export default function EdicaoModal({ isOpen, onClose, cotacao, onSave, onOpenLo
     status: '',
   })
   
-  const [itens, setItens] = useState<CotacaoItem[]>([
-    { id: '1', produtoNome: 'Notebook Dell', quantidade: '2' }
-  ])
-  const [fornecedores, setFornecedores] = useState<FornecedorConvidado[]>([
-    { id: 'F-001', nome: 'Fornecedor Alpha Ltda' }
-  ])
+  const [itens, setItens] = useState<CotacaoItem[]>([])
+  const [fornecedores, setFornecedores] = useState<FornecedorConvidado[]>([])
   
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -41,10 +37,23 @@ export default function EdicaoModal({ isOpen, onClose, cotacao, onSave, onOpenLo
 
   useEffect(() => {
     if (cotacao) {
+      const [periodoInicio = '', periodoFim = ''] = cotacao.periodo.split(' – ')
       setForm({
-        ...form,
+        periodoInicio,
+        periodoFim,
+        condicaoPagamentoNome: '',
+        observacoes: '',
         status: cotacao.status,
       })
+      setItens((cotacao.itens ?? []).map((item, index) => ({
+        id: String(item.id ?? index),
+        produtoNome: String(item.produto_nome ?? '—'),
+        quantidade: String(item.quantidade_solicitada ?? 0),
+      })))
+      setFornecedores((cotacao.fornecedores ?? []).map((item, index) => ({
+        id: String(item.fornecedor_id ?? item.id ?? index),
+        nome: String(item.razao_social ?? item.nome_fantasia ?? '—'),
+      })))
     }
   }, [cotacao])
 
@@ -87,8 +96,6 @@ try {
       if (!form.periodoInicio || !form.periodoFim || !form.condicaoPagamentoNome) {
         throw new Error('Preencha os campos obrigatórios da capa')
       }
-      
-      await new Promise(r => setTimeout(r, 400))
       
       await onSave(cotacao.id, {
         periodo: `${form.periodoInicio} a ${form.periodoFim}`,

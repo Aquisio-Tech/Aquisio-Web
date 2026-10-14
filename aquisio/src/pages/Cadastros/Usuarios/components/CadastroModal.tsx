@@ -4,15 +4,21 @@ import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 
+interface DepartamentoOptionItem {
+  id: string | number
+  codigo: string
+  nome: string
+}
+
 interface CadastroModalProps {
   isOpen: boolean
   onClose: () => void
   onSave: (data: any) => Promise<void>
-  onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
   perfilOptions: { value: string; label: string }[]
+  departamentos?: DepartamentoOptionItem[]
 }
 
-export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, perfilOptions }: CadastroModalProps) {
+export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, departamentos }: CadastroModalProps) {
   const [form, setForm] = useState({
     matricula: '',
     nome: '',
@@ -26,6 +32,11 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, p
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [departamentosList, setDepartamentosList] = useState<DepartamentoOptionItem[]>(departamentos || [])
+
+  useEffect(() => {
+    setDepartamentosList(departamentos ?? [])
+  }, [departamentos])
 
   useEffect(() => {
     if (isOpen) {
@@ -47,30 +58,30 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, p
   if (!isOpen) return null
 
   const handleSubmit = async () => {
-
     const errors: Record<string, string> = {}
     if (!form.nome) errors.nome = 'Campo obrigatório'
     if (!form.email) errors.email = 'Campo obrigatório'
-    if (!form.departamentoNome) errors.departamentoNome = 'Campo obrigatório'
+    if (!form.departamentoId) errors.departamentoId = 'Campo obrigatório'
     if (!form.perfil) errors.perfil = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
-      // Validate
-      if (!form.nome || !form.email || !form.departamentoId || !form.perfil) {
-        throw new Error('Preencha os campos obrigatórios')
+
+      const depId = Number(form.departamentoId)
+      if (!Number.isInteger(depId) || depId <= 0) {
+        throw new Error('Selecione um departamento válido.')
       }
 
-      // Somente após o backend confirmar é que o sucesso é exibido
-      // (a página faz reload da lista; o modal apenas fecha).
       await onSave({
         matricula: form.matricula,
         nome: form.nome,
         email: form.email,
-        departamentoId: form.departamentoId,
+        departamentoId: String(depId),
+        departamento_id: depId,
         perfil: form.perfil,
         status: form.status,
         senha: 'aquisio123',
@@ -84,11 +95,20 @@ try {
     }
   }
 
+  const departamentoOptions = [
+    { value: '', label: 'Selecione um departamento...' },
+    ...departamentosList.map((d) => ({
+      value: String(d.id),
+      label: `${d.codigo} - ${d.nome}`,
+    })),
+  ]
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      icon={IconeUsuario} title="Cadastro de Usuário"
+      icon={IconeUsuario}
+      title="Cadastro de Usuário"
       onPrimary={handleSubmit}
       primaryLabel="Salvar"
       secondaryLabel="Fechar"
@@ -103,39 +123,46 @@ try {
           placeholder="Gerada automaticamente"
         />
         <FormField label="Status" value="Ativo" disabled />
-                <FormField
-          label="Nome" required error={fieldErrors.nome}
+        <FormField
+          label="Nome"
+          required
+          error={fieldErrors.nome}
           value={form.nome}
           onChange={(v) => setForm({ ...form, nome: v })}
           placeholder="Ex: João da Silva"
         />
         <FormField
-          label="E-mail" required
+          label="E-mail"
+          required
           error={fieldErrors.email || (error.includes('E-mail') ? error : undefined)}
           value={form.email}
           onChange={(v) => setForm({ ...form, email: v })}
           placeholder="joao@empresa.com"
         />
         <FormField
-          label="Departamento" required error={fieldErrors.departamentoNome}
-          type="lookup"
-          value={form.departamentoNome}
-          onChange={(v) => setForm({ ...form, departamentoNome: v })}
-          placeholder="Buscar departamento..."
-          lookupEntity="departamentos"
-              onLookup={() => {
-            onOpenLookup('departamentos', (id, display) => {
-              setForm({ ...form, departamentoId: id, departamentoNome: display })
-            })
+          label="Departamento"
+          required
+          error={fieldErrors.departamentoId}
+          type="select"
+          value={form.departamentoId}
+          onChange={(v) => {
+            const depto = departamentosList.find((d) => String(d.id) === String(v))
+            setForm((prev) => ({
+              ...prev,
+              departamentoId: v,
+              departamentoNome: depto ? `${depto.codigo} - ${depto.nome}` : '',
+            }))
           }}
-              onLookupMatch={(id, display) => setForm(prev => ({ ...prev, departamentoId: id, departamentoNome: display || prev.departamentoNome }))}
+          options={departamentoOptions}
         />
         <FormField
-          label="Perfil" required error={fieldErrors.perfil}
+          label="Perfil"
+          required
+          error={fieldErrors.perfil}
           type="select"
           value={form.perfil}
           onChange={(v) => setForm({ ...form, perfil: v })}
-           options={perfilOptions}
+          options={perfilOptions}
         />
         <FormField
           label="Senha Inicial"
@@ -145,9 +172,10 @@ try {
           type="text"
           autoComplete="off"
         />
-
       </div>
-      {error && !error.includes('E-mail') && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+      {error && !error.includes('E-mail') && (
+        <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>
+      )}
     </Modal>
   )
 }

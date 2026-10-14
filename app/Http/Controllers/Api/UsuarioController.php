@@ -31,7 +31,11 @@ class UsuarioController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
-        $query = $this->newQuery()->with('departamento');
+        $empresaId = app(EmpresaContext::class)->empresaId();
+        $query = $this->newQuery()
+            ->whereHas('departamento', fn (Builder $departmentQuery): Builder => $departmentQuery
+                ->where('departamento.empresa_id', $empresaId))
+            ->with('departamento');
         $actor = request()->user();
         $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId() ?? request()->query('estabelecimento_id');
 
@@ -60,7 +64,7 @@ class UsuarioController extends BaseApiController
 
     private function senhaRule(): array
     {
-        return ['string', Password::min(12)->mixedCase()->numbers()->symbols()];
+        return ['string', Password::min(8)];
     }
 
     protected function storeRules(): array

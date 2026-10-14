@@ -14,9 +14,14 @@ interface VisualizacaoModalProps {
 export default function VisualizacaoModal({ isOpen, onClose, nota, onShowHistory }: VisualizacaoModalProps) {
   if (!isOpen || !nota) return null
 
-  const itens = [
-    { id: '1', produtoXml: 'NOTEBOOK DELL INSPIRON', quantidadeXml: '2', valorUnitarioXml: '4500.00', itemOcVinculado: 'Notebook Dell', status: 'Conciliado' }
-  ]
+  const itens = (nota.itens ?? []).map((item, index) => ({
+    id: String(item.id ?? index),
+    produtoXml: String(item.produto_xml ?? item.produto_nome ?? '—'),
+    quantidadeXml: String(item.quantidade ?? 0),
+    valorUnitarioXml: String(item.valor_unitario ?? 0),
+    itemOcVinculado: String(item.item_oc_nome ?? '—'),
+    status: String(item.status ?? '—'),
+  }))
 
   return (
     <Modal

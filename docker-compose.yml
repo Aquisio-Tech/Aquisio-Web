@@ -22,6 +22,12 @@ services:
       - scopi_storage:/var/www/storage
       - scopi_bootstrap_cache:/var/www/bootstrap/cache
       - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+    healthcheck:
+      test: ["CMD-SHELL", "php -r '$$socket = @fsockopen(\"127.0.0.1\", 9000); exit($$socket ? 0 : 1);'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
     networks:
       - scopi
 
@@ -49,7 +55,8 @@ services:
       - .:/var/www:ro
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     networks:
       - scopi
 

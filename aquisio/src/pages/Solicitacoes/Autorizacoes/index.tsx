@@ -1,9 +1,11 @@
 import { useState, useMemo, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
+import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry'
 import HistoryModal from '../../../components/HistoryModal'
 import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
@@ -52,24 +54,38 @@ function SolicitacoesAutorizacoes() {
     { type: 'text', key: 'solicitante', label: 'Solicitante', placeholder: 'Nome do solicitante...' },
   ]
 
-  const handleEdit = (id: string) => {
-    const s = dbRows.find(row => row.id === id)
-    if (s) {
-      setSelectedSol(s)
-      setAuthOpen(true)
+  const handleEdit = async (id: string) => {
+    try {
+      const full = await SolicitacoesService.getById(id)
+      setSelectedSol(mapSolicitacaoToView(full))
+    } catch {
+      const s = dbRows.find(row => row.id === id)
+      if (s) setSelectedSol(s)
+    }
+    setAuthOpen(true)
+  }
+
+  const handleAprovar = async (id: string, _obs: string) => {
+    try {
+      await SolicitacoesService.update(id, {
+        status: 'autorizado',
+        data_autorizacao: new Date().toISOString().split('T')[0],
+      })
+      toast.success('Solicitação autorizada com sucesso!')
+      loadData()
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao autorizar solicitação')
     }
   }
 
-  const handleAprovar = async (id: string, obs: string) => {
-    await SolicitacoesService.update(id, { status: 'autorizado' })
-    console.log('Aprovou com obs:', obs)
-    loadData()
-  }
-
-  const handleRejeitar = async (id: string, obs: string) => {
-    await SolicitacoesService.update(id, { status: 'cancelado' })
-    console.log('Rejeitou com obs:', obs)
-    loadData()
+  const handleRejeitar = async (id: string, _obs: string) => {
+    try {
+      await SolicitacoesService.update(id, { status: 'cancelado' })
+      toast.success('Solicitação rejeitada com sucesso!')
+      loadData()
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao rejeitar solicitação')
+    }
   }
 
   const filtered = useMemo(() => {
@@ -99,8 +115,14 @@ function SolicitacoesAutorizacoes() {
       const solic = String(row.cells[2])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
-      if (filters.departamento && !depto.toLowerCase().includes(filters.departamento.toLowerCase())) return false
-      if (filters.solicitante && !solic.toLowerCase().includes(filters.solicitante.toLowerCase())) return false
+      if (filters.departamento) {
+        const deptoDisplays = resolveLookupDisplays('departamentos', filters.departamento)
+        if (!deptoDisplays.some((d) => depto.toLowerCase().includes(d))) return false
+      }
+      if (filters.solicitante) {
+        const solicDisplays = resolveLookupDisplays('usuarios', filters.solicitante)
+        if (!solicDisplays.some((s) => solic.toLowerCase().includes(s))) return false
+      }
       return true
     })
   }, [filters, dbRows])

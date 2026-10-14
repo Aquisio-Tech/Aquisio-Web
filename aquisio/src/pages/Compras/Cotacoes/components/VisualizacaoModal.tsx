@@ -16,12 +16,19 @@ interface VisualizacaoModalProps {
 export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHistory }: VisualizacaoModalProps) {
   if (!isOpen || !cotacao) return null
 
-  const itens = [
-    { id: '1', produtoNome: 'Notebook Dell', quantidade: '2', solicitacaoOrigem: 'SOL-001', condicaoPagamentoNome: '30 Dias', prazoEntrega: '15', status: 'Ativo' }
-  ]
-  const fornecedores = [
-    { id: 'F-001', nome: 'Fornecedor Alpha Ltda', status: 'Respondido', valor: 'R$ 8.000,00' }
-  ]
+  const itens = (cotacao.itens ?? []).map((item, index) => ({
+    id: String(item.id ?? index),
+    produtoNome: String(item.produto_nome ?? item.nome ?? '—'),
+    quantidade: String(item.quantidade ?? 0),
+    solicitacaoOrigem: String(item.solicitacao_numero ?? '—'),
+    status: String(item.status ?? '—'),
+  }))
+  const fornecedores = (cotacao.fornecedores ?? []).map((item, index) => ({
+    id: String(item.id ?? index),
+    nome: String(item.razao_social ?? item.nome ?? '—'),
+    status: String(item.status ?? '—'),
+    valor: item.valor == null ? '—' : String(item.valor),
+  }))
 
   return (
     <Modal
@@ -41,11 +48,11 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
           <FormField label="Período" value={cotacao.periodo} disabled />
           
           <FormField label="Comprador Responsável" value={cotacao.comprador || '—'} disabled />
-          <FormField label="Transportadora Recomendada" value="Transportadora Exemplo S/A" disabled />
+          <FormField label="Transportadora Recomendada" value="—" disabled />
           <FormField label="Status" value={cotacao.status} disabled />
         </div>
         <div style={{ marginTop: '16px' }}>
-          <FormField label="Observações" value="Nenhuma observação" disabled />
+          <FormField label="Observações" value="—" disabled />
         </div>
       </div>
 

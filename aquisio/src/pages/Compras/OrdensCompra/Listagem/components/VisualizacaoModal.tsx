@@ -16,9 +16,13 @@ interface VisualizacaoModalProps {
 export default function VisualizacaoModal({ isOpen, onClose, ordem, onShowHistory }: VisualizacaoModalProps) {
   if (!isOpen || !ordem) return null
 
-  const itens = [
-    { id: '1', produtoNome: 'Notebook Dell', quantidade: '2', precoUnitario: '4000.00', status: 'Pendente' }
-  ]
+  const itens = (ordem.itens ?? []).map((item, index) => ({
+    id: String(item.id ?? index),
+    produtoNome: String(item.produto_nome ?? item.nome ?? '—'),
+    quantidade: String(item.quantidade ?? 0),
+    precoUnitario: String(item.preco_unitario ?? item.valor_unitario ?? 0),
+    status: String(item.status ?? '—'),
+  }))
 
   return (
     <Modal
@@ -38,12 +42,12 @@ export default function VisualizacaoModal({ isOpen, onClose, ordem, onShowHistor
           <FormField label="Data" value={ordem.data} disabled />
           
           <FormField label="Fornecedor" value={ordem.fornecedor} disabled />
-          <FormField label="Cotação de Origem" value="COT-001" disabled />
+          <FormField label="Cotação de Origem" value="—" disabled />
           
           <FormField label="Comprador Responsável" value={ordem.comprador || '—'} disabled />
           
-          <FormField label="Modalidade Frete" value="CIF" disabled />
-          <FormField label="Transportadora" value="Transportadora Rápida" disabled />
+          <FormField label="Modalidade Frete" value="—" disabled />
+          <FormField label="Transportadora" value="—" disabled />
           
           <FormField label="Status" value={ordem.status} disabled />
           <FormField label="Aceite do Fornecedor" value={ordem.aceiteFornecedor || 'Pendente'} disabled />
@@ -52,7 +56,7 @@ export default function VisualizacaoModal({ isOpen, onClose, ordem, onShowHistor
           )}
         </div>
         <div style={{ marginTop: '16px' }}>
-          <FormField label="Observações" value="Entregar no período da tarde" disabled />
+          <FormField label="Observações" value="—" disabled />
         </div>
       </div>
 
@@ -113,16 +117,7 @@ export default function VisualizacaoModal({ isOpen, onClose, ordem, onShowHistor
               </tr>
             </thead>
             <tbody>
-              {/* Mock de notas vinculadas */}
-              <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
-                <td style={{ padding: '12px' }}><a href="#" style={{ color: '#0ea5e9', textDecoration: 'none' }}>000891</a></td>
-                <td style={{ padding: '12px' }}>55</td>
-                <td style={{ padding: '12px' }}>22/08/2026</td>
-                <td style={{ padding: '12px' }}>R$ 4.380,00</td>
-                <td style={{ padding: '12px' }}>
-                  <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '12px', background: '#dcfce3', color: '#166534' }}>Conciliada</span>
-                </td>
-              </tr>
+              <tr><td colSpan={5} style={{ padding: '12px', textAlign: 'center' }}>Nenhuma nota fiscal vinculada.</td></tr>
             </tbody>
           </table>
         </div>

@@ -29,9 +29,7 @@ export default function EdicaoModal({ isOpen, onClose, ordem, onSave, onOpenLook
     status: '',
   })
   
-  const [itens, setItens] = useState<OCItem[]>([
-    { id: '1', produtoNome: 'Notebook Dell', quantidade: '2', valorUnitario: '4500.00' }
-  ])
+  const [itens, setItens] = useState<OCItem[]>([])
   
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -40,9 +38,15 @@ export default function EdicaoModal({ isOpen, onClose, ordem, onSave, onOpenLook
 
   useEffect(() => {
     if (ordem) {
+      setItens((ordem.itens ?? []).map((item, index) => ({
+        id: String(item.id ?? index),
+        produtoNome: String(item.produto_nome ?? '—'),
+        quantidade: String(item.quantidade ?? 0),
+        valorUnitario: String(item.valor_unitario ?? item.preco_unitario ?? 0),
+      })))
       setForm({
         fornecedorNome: ordem.fornecedor,
-        condicaoPagamentoNome: '30 Dias',
+        condicaoPagamentoNome: '',
         status: ordem.status,
       })
     }
@@ -80,7 +84,6 @@ try {
         throw new Error('Preencha os campos obrigatórios da capa')
       }
       
-      await new Promise(r => setTimeout(r, 400))
       const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(calcularTotal())
       
       

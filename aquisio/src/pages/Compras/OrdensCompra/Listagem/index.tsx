@@ -131,7 +131,10 @@ function OrdensCompraListagem() {
       const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
-      if (filters.comprador && !comprador.toLowerCase().includes(filters.comprador.toLowerCase())) return false
+      if (filters.comprador) {
+        const compradorDisplays = resolveLookupDisplays('compradores', filters.comprador);
+        if (!compradorDisplays.some(d => comprador.toLowerCase().includes(d)) && !comprador.toLowerCase().includes(filters.comprador.toLowerCase())) return false;
+      }
       const fornecedorDisplays = resolveLookupDisplays('fornecedores', filters.fornecedor);
       if (filters.fornecedor && !fornecedorDisplays.some(d => forn.toLowerCase().includes(d)) && !forn.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
       if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false

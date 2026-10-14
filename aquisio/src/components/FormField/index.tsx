@@ -1,4 +1,4 @@
-import { ComponentProps, ReactNode, useId, useRef } from 'react'
+import { ComponentProps, ReactNode, useEffect, useId, useRef } from 'react'
 import IconeLupa from '../../assets/iconeLupa.svg'
 import CustomSelect from '../CustomSelect'
 import { ENTITY_REGISTRY } from '../LookupModal/entityRegistry'
@@ -62,6 +62,15 @@ export default function FormField({
 
   let inputValue = String(value || '')
   let lookupDisplay = ''
+
+  useEffect(() => {
+    if (type === 'lookup' && lookupEntity) {
+      const config = ENTITY_REGISTRY[lookupEntity]
+      if (config?.loadRows && config.rows.length === 0) {
+        config.loadRows().catch(() => {})
+      }
+    }
+  }, [type, lookupEntity])
 
   if (type === 'lookup' && lookupEntity) {
     const config = ENTITY_REGISTRY[lookupEntity]

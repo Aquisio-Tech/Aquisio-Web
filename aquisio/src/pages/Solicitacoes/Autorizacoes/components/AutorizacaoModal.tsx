@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import toast from 'react-hot-toast'
 import IconeAutorizarSol from '../../../../assets/iconeAutorizarSol.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
@@ -21,22 +20,16 @@ export default function AutorizacaoModal({ isOpen, onClose, solicitacao, onAprov
 
   if (!isOpen || !solicitacao) return null
 
-  // Mock
-  const itens = [
-    { id: '1', produtoNome: 'Produto A', quantidade: '10', centroCusto: 'CC-Vendas' },
-    { id: '2', produtoNome: 'Produto B', quantidade: '5', centroCusto: 'CC-Operacoes' },
-  ]
+  const itens = solicitacao.itens || []
 
   const handleAction = async (action: 'aprovar' | 'rejeitar') => {
     try {
       setLoading(true)
       setError('')
-      if (action === 'rejeitar' && !obs) {
-        throw new Error('Justificativa é obrigatória para rejeitar.')
+      if (action === 'rejeitar' && !obs.trim()) {
+        throw new Error('Justificativa/Parecer é obrigatório para rejeitar.')
       }
 
-      await new Promise(r => setTimeout(r, 400))
-      
       if (action === 'aprovar') {
         await onAprovar(solicitacao.id, obs)
       } else {
@@ -61,6 +54,7 @@ export default function AutorizacaoModal({ isOpen, onClose, solicitacao, onAprov
       onSecondary={() => handleAction('rejeitar')}
       isLoading={loading}
       className="solicitacao-modal"
+      width="950px"
     >
       <div className="form-section">
         <h3 className="section-title">Dados da Solicitação</h3>
@@ -70,24 +64,41 @@ export default function AutorizacaoModal({ isOpen, onClose, solicitacao, onAprov
           <FormField label="Departamento" value={solicitacao.departamento} onChange={() => {}} disabled />
           <FormField label="Solicitante" value={solicitacao.solicitante} onChange={() => {}} disabled />
         </div>
+        <div style={{ marginTop: '16px' }}>
+          <FormField label="Justificativa do Solicitante" value={solicitacao.justificativa || '—'} onChange={() => {}} disabled />
+        </div>
       </div>
 
       <div className="form-section" style={{ marginTop: '24px' }}>
         <h3 className="section-title" style={{ marginBottom: '16px' }}>Itens Solicitados</h3>
-        <div className="items-grid read-only">
-          <div className="items-header">
-            <div>Produto / Serviço</div>
-            <div>Quantidade</div>
-            <div>Centro de Custo</div>
+        {itens.length === 0 ? (
+          <div style={{ padding: '24px', textAlign: 'center', background: '#f8fafc', borderRadius: '8px', color: '#64748b' }}>
+            Nenhum item cadastrado nesta solicitação.
           </div>
-          {itens.map((item, idx) => (
-            <div className="item-row" key={item.id} style={{ gridTemplateColumns: '2fr 1fr 1fr' }}>
-              <div className="item-readonly">{item.produtoNome}</div>
-              <div className="item-readonly">{item.quantidade}</div>
-              <div className="item-readonly">{item.centroCusto}</div>
-            </div>
-          ))}
-        </div>
+        ) : (
+          <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+              <thead style={{ background: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
+                <tr>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '80px' }}>Nº Item</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155' }}>Produto</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '120px' }}>Qtd</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '200px' }}>Observação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {itens.map((item: any, idx: number) => (
+                  <tr key={item.id || idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                    <td style={{ padding: '12px' }}>{idx + 1}</td>
+                    <td style={{ padding: '12px' }}>{item.produtoNome}</td>
+                    <td style={{ padding: '12px' }}>{item.quantidade}</td>
+                    <td style={{ padding: '12px' }}>{item.observacao || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="form-section" style={{ marginTop: '24px' }}>
