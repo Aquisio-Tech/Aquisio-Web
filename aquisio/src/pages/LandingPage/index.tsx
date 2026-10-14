@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../../assets/iconeLogo.svg'
 import IconeSeta from '../../assets/iconeSeta.svg'
@@ -45,10 +46,10 @@ const features: IconItem[] = [
 ]
 
 const indicators: IconItem[] = [
-  { icon: IconeCondPagamento, title: 'Economia Gerada', description: 'Monitoramento automático da redução de custos em cada cotação fechada.' },
-  { icon: IconeCalendario, title: 'SLA de Compras', description: 'Acompanhamento do prazo médio de atendimento das solicitações internas.' },
-  { icon: IconeCotacoes, title: 'Cotações em Aberto', description: 'Visão gerencial de todas as rodadas de negociação em andamento.' },
-  { icon: IconeDepartamentos, title: 'Gasto Consolidado', description: 'Controle financeiro agregado por unidade, centro de custo ou projeto.' },
+  { icon: IconeCondPagamento, title: 'Economia Gerada', description: 'Monitoramento da redução de custos entre o valor cotado e a proposta vencedora.' },
+  { icon: IconeCalendario, title: 'Prazos de Atendimento', description: 'Acompanhamento do tempo médio entre a solicitação e a emissão da ordem de compra.' },
+  { icon: IconeCotacoes, title: 'Cotações em Aberto', description: 'Visão gerencial consolidada de todas as rodadas de negociação em andamento.' },
+  { icon: IconeDepartamentos, title: 'Gastos por Departamento', description: 'Controle orçamentário agregado por centro de custo e estabelecimento.' },
 ]
 
 const contactBenefits: IconItem[] = [
@@ -66,6 +67,8 @@ function LandingIcon({ src, className = '' }: { src: string; className?: string 
 }
 
 export default function LandingPage() {
+  const [formEnviado, setFormEnviado] = useState(false)
+
   return (
     <div className="landing">
       <header className="landing__header">
@@ -80,9 +83,9 @@ export default function LandingPage() {
             <a href="#indicadores">Indicadores</a>
             <a href="#contato">Contato</a>
           </nav>
-          <Link to="/login" className="landing__back-link" id="landing-back-login">
-            <LandingIcon src={IconeSeta} className="landing__icon--back" />
-            Voltar ao login
+          <Link to="/login" className="top-header__about-link" id="landing-back-login">
+            <span>Voltar ao login</span>
+            <img src={IconeSeta} alt="" className="top-header__about-icon" aria-hidden="true" />
           </Link>
         </div>
       </header>
@@ -105,15 +108,11 @@ export default function LandingPage() {
                   Agendar demonstração
                   <LandingIcon src={IconeSeta} className="landing__icon--arrow landing__icon--inverse" />
                 </a>
-                {/* Antes ia para /login — corrigido para rolar até a seção real do fluxo */}
                 <a href="#fluxo" className="landing__btn landing__btn--secondary landing__btn--lg" id="landing-cta-fluxo">
                   Conhecer o fluxo
                 </a>
               </div>
 
-              {/* Badges trocados: os três originais (SHA-256, <3seg, "Integrador Direto SEFAZ")
-                  eram promessas não verificadas — a importação de NF-e é manual via XML,
-                  não uma integração ao vivo com a SEFAZ. Estes três são recursos reais do produto. */}
               <ul className="landing__hero-badges">
                 <li><LandingIcon src={IconeSenha} />Fornecedor responde sem senha</li>
                 <li><LandingIcon src={IconeLupa} />CNPJ e CEP automáticos</li>
@@ -188,7 +187,7 @@ export default function LandingPage() {
                   <span className="landing__eyebrow">Indicadores em tempo real</span>
                   <h2>Acompanhe o que impacta o resultado</h2>
                 </div>
-                <p>Economia gerada, prazo médio de atendimento, cotações em aberto e gasto consolidado — em um painel único, sem exportar planilha.</p>
+                <p>Economia gerada, prazos de atendimento, cotações em aberto e despesas por departamento — consolidados no painel inicial do sistema.</p>
               </div>
               <div className="landing__metrics-grid">
                 {indicators.map((indicator) => (
@@ -207,9 +206,9 @@ export default function LandingPage() {
         <section className="landing__section" id="contato">
           <div className="landing__container landing__contact-grid">
             <div className="landing__contact-info">
-              <span className="landing__eyebrow">Atendimento corporativo</span>
-              <h2>Fale com a gente</h2>
-              <p>Quer ver o Aquisio funcionando com os dados da sua empresa? Preencha o formulário e um especialista entra em contato.</p>
+              <span className="landing__eyebrow">Apresentação e Demonstração</span>
+              <h2>Conheça o AQUISIO na prática</h2>
+              <p>Quer ver o AQUISIO funcionando com cenários da sua operação? Preencha o formulário e agendamos uma demonstração guiada do sistema.</p>
               <ul className="landing__benefits">
                 {contactBenefits.map((benefit) => (
                   <li key={benefit.title}>
@@ -224,28 +223,45 @@ export default function LandingPage() {
             </div>
 
             <div className="landing__panel landing__form-card">
-              <form
-                className="landing__form"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  alert('Formulário enviado com sucesso!')
-                }}
-              >
-                <div className="landing__form-heading">
-                  <h3>Agendar demonstração</h3>
-                  <span>Campos com * são obrigatórios</span>
+              {formEnviado ? (
+                <div className="landing__form-success" role="status">
+                  <span className="landing__icon-box"><LandingIcon src={IconeAutorizarSol} /></span>
+                  <div>
+                    <h3>Solicitação registrada com sucesso!</h3>
+                    <p>Obrigado pelo contato. Em breve retornaremos pelo e-mail informado para agendar a demonstração guiada do AQUISIO.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="landing__btn landing__btn--secondary"
+                    onClick={() => setFormEnviado(false)}
+                  >
+                    Enviar nova solicitação
+                  </button>
                 </div>
-                <div className="landing__form-row">
-                  <FormField id="landing-nome" label="Nome completo" type="text" placeholder="Ex: Roberto Silva" required />
-                  <FormField id="landing-email" label="E-mail corporativo" type="email" placeholder="nome@empresa.com.br" required />
-                </div>
-                <FormField id="landing-empresa" label="Empresa / Razão social" type="text" placeholder="Ex: Grupo Industrial S.A." required />
-                <FormField id="landing-mensagem" label="Mensagem ou desafio atual" type="textarea" placeholder="Como podemos ajudar a estruturar suas compras?" />
-                <button type="submit" className="landing__btn landing__btn--primary landing__btn--lg landing__btn--block" id="landing-submit">
-                  <LandingIcon src={IconeEmail} className="landing__icon--inverse" />
-                  Enviar solicitação
-                </button>
-              </form>
+              ) : (
+                <form
+                  className="landing__form"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    setFormEnviado(true)
+                  }}
+                >
+                  <div className="landing__form-heading">
+                    <h3>Agendar demonstração</h3>
+                    <span>Campos com * são obrigatórios</span>
+                  </div>
+                  <div className="landing__form-row">
+                    <FormField id="landing-nome" label="Nome completo" type="text" placeholder="Ex: Roberto Silva" required />
+                    <FormField id="landing-email" label="E-mail corporativo" type="email" placeholder="nome@empresa.com.br" required />
+                  </div>
+                  <FormField id="landing-empresa" label="Empresa / Razão social" type="text" placeholder="Ex: Grupo Industrial S.A." required />
+                  <FormField id="landing-mensagem" label="Mensagem ou desafio atual" type="textarea" placeholder="Como podemos ajudar a estruturar suas compras?" />
+                  <button type="submit" className="landing__btn landing__btn--primary landing__btn--lg landing__btn--block" id="landing-submit">
+                    <LandingIcon src={IconeEmail} className="landing__icon--inverse" />
+                    Enviar solicitação
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </section>
@@ -257,11 +273,7 @@ export default function LandingPage() {
             <img src={Logo} alt="" className="landing__logo" />
             <span className="landing__wordmark">AQUISIO</span>
           </div>
-          {/* Removidos os selos "ISO 27001 Certified" e "LGPD Compliant" — são
-              certificações/afirmações de conformidade que o projeto não tem como
-              comprovar hoje. Não estampe um selo de certificação que a empresa
-              não possui de fato; isso é risco legal, não só estética. */}
-          <span className="landing__copyright">© 2026 Aquisio. Todos os direitos reservados.</span>
+          <span className="landing__copyright">© 2026 AQUISIO — Sistema Integrado de Compras e Cotações. Todos os direitos reservados.</span>
         </div>
       </footer>
     </div>
