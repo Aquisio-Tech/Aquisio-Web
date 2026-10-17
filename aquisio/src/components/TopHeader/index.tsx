@@ -6,12 +6,10 @@ import Lupa from '../../assets/iconeLupa.svg'
 import Seta from '../../assets/iconeSeta.svg'
 import Notificacao from '../../assets/iconeNotificacao.svg'
 import Usuario from '../../assets/iconeUsuario.svg'
-import NotificationPanel from '../NotificationPanel'
+import NotificationPanel, { useNotificationCount } from '../NotificationPanel'
 import { authService } from '../../services/authService'
 import './style.css'
 import { useTenant } from '../../context/TenantContext'
-
-const UNREAD_COUNT = 3
 
 type BreadcrumbInfo = {
   section?: string
@@ -45,6 +43,7 @@ export type TopHeaderProps = {
 
 function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
   const [notifOpen, setNotifOpen] = useState(false)
+  const unreadCount = useNotificationCount()
   const location = useLocation()
   const { empresas, empresa, estabelecimento, selectContext } = useTenant()
   const isAuthPage = variant === 'auth' || ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
@@ -156,8 +155,8 @@ function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps =
             style={{ position: 'relative' }}
           >
             <img src={Notificacao} alt="Notificações" />
-            {UNREAD_COUNT > 0 && (
-              <span className="btn-notificacao__badge">{UNREAD_COUNT}</span>
+            {unreadCount > 0 && (
+              <span className="btn-notificacao__badge">{unreadCount}</span>
             )}
           </button>
 

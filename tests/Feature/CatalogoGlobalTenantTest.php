@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Categoria;
 use App\Models\CondicaoPagamento;
-use App\Models\UnidadeMedida;
+use App\Models\Empresa;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
@@ -16,7 +16,7 @@ class CatalogoGlobalTenantTest extends TestCase
 
     public function test_catalogos_exibem_global_e_apenas_o_registro_privado_da_empresa(): void
     {
-        $outraEmpresa = \App\Models\Empresa::factory()->create();
+        $outraEmpresa = Empresa::factory()->create();
         Categoria::create(['nome' => 'Global', 'empresa_id' => null, 'status' => true]);
         Categoria::forceCreate(['nome' => 'Privada A', 'empresa_id' => $this->empresa->id, 'status' => true]);
         Categoria::forceCreate(['nome' => 'Privada B', 'empresa_id' => $outraEmpresa->id, 'status' => true]);
@@ -31,7 +31,7 @@ class CatalogoGlobalTenantTest extends TestCase
 
     public function test_criacao_ignora_empresa_do_payload_e_vincula_a_empresa_atual(): void
     {
-        $outraEmpresa = \App\Models\Empresa::factory()->create();
+        $outraEmpresa = Empresa::factory()->create();
         $this->authenticate();
 
         $response = $this->postJson('/api/unidades-medida', [
@@ -47,7 +47,7 @@ class CatalogoGlobalTenantTest extends TestCase
 
     public function test_criacao_de_categoria_e_condicao_ignora_empresa_do_payload(): void
     {
-        $outraEmpresa = \App\Models\Empresa::factory()->create();
+        $outraEmpresa = Empresa::factory()->create();
         $this->authenticate();
 
         $categoria = $this->postJson('/api/categorias', [
@@ -69,7 +69,7 @@ class CatalogoGlobalTenantTest extends TestCase
 
     public function test_global_e_registro_de_outra_empresa_sao_somente_leitura_e_isolados_por_id(): void
     {
-        $outraEmpresa = \App\Models\Empresa::factory()->create();
+        $outraEmpresa = Empresa::factory()->create();
         $global = CondicaoPagamento::create(['codigo' => 'GLOBAL-T', 'descricao' => 'Global', 'empresa_id' => null, 'status' => true]);
         $foreign = CondicaoPagamento::forceCreate(['codigo' => 'FOREIGN-T', 'descricao' => 'Foreign', 'empresa_id' => $outraEmpresa->id, 'status' => true]);
         $private = CondicaoPagamento::forceCreate(['codigo' => 'PRIVATE-T', 'descricao' => 'Private', 'empresa_id' => $this->empresa->id, 'status' => true]);
@@ -84,7 +84,7 @@ class CatalogoGlobalTenantTest extends TestCase
         $this->deleteJson('/api/condicoes-pagamento/'.$private->id)->assertNoContent();
     }
 
-    public function test_relacao aceita_catalogo_global(): void
+    public function test_relacao_aceita_catalogo_global(): void
     {
         $global = Categoria::create(['nome' => 'Categoria global relação', 'status' => true]);
         $this->authenticate();
@@ -98,7 +98,7 @@ class CatalogoGlobalTenantTest extends TestCase
 
     public function test_relacao_rejeita_catalogo_privado_de_outra_empresa(): void
     {
-        $outraEmpresa = \App\Models\Empresa::factory()->create();
+        $outraEmpresa = Empresa::factory()->create();
         $foreign = Categoria::forceCreate([
             'nome' => 'Categoria privada estrangeira',
             'empresa_id' => $outraEmpresa->id,

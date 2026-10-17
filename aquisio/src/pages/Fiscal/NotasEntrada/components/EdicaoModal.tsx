@@ -124,7 +124,7 @@ export default function EdicaoModal({ isOpen, onClose, nota, onSave, onOpenLooku
                 onClick={() => setConfirmOpen(true)}
                 disabled={loading}
               >
-                {form.status === 'Cancelada' ? 'Reabrir' : 'Excluir Capa'}
+                {form.status === 'Cancelada' ? 'Reabrir' : 'Cancelar Capa'}
               </button>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -175,9 +175,9 @@ export default function EdicaoModal({ isOpen, onClose, nota, onSave, onOpenLooku
 
       <ConfirmDialog
         isOpen={confirmOpen}
-        title={`${form.status === 'Cancelada' ? 'Reabrir' : 'Excluir'} Capa`}
-        message={`Tem certeza que deseja ${form.status === 'Cancelada' ? 'reabrir' : 'excluir'} esta capa de nota fiscal?`}
-        confirmLabel={form.status === 'Cancelada' ? 'Reabrir' : 'Excluir Capa'}
+        title={`${form.status === 'Cancelada' ? 'Reabrir' : 'Cancelar'} Capa da NF-e`}
+        message={`Tem certeza que deseja ${form.status === 'Cancelada' ? 'reabrir' : 'cancelar'} esta capa de nota fiscal?`}
+        confirmLabel={form.status === 'Cancelada' ? 'Reabrir' : 'Cancelar Capa'}
         isDestructive={form.status !== 'Cancelada'}
         isLoading={loading}
         onConfirm={() => handleSubmit(form.status === 'Cancelada' ? 'Não Lançada' : 'Cancelada')}

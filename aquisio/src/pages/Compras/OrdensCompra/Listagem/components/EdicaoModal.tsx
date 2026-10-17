@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import IconeOrdensCompra from '../../../../../assets/iconeOrdensCompra.svg'
 import Modal from '../../../../../components/Modal'
-import ConfirmDialog from '../../../../../components/ConfirmDialog'
 import FormField from '../../../../../components/FormField'
 import type { OrdemCompraView as OrdemCompra } from '../../../../../services/viewMappers'
 import '../../../../Solicitacoes/Listagem/components/style.css'
@@ -33,7 +32,6 @@ export default function EdicaoModal({ isOpen, onClose, ordem, onSave, onOpenLook
   
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [confirmOpen, setConfirmOpen] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -87,20 +85,12 @@ try {
       const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(calcularTotal())
       
       
-      // Detect if status changed
-      if (form.status && form.status !== 'Ativo' && (!arguments[0] || arguments[0].status === 'Ativo')) {
-        toast.success('Cadastro inativado com sucesso!')
-      } else if (form.status && form.status === 'Ativo' && (!arguments[0] || arguments[0].status !== 'Ativo')) {
-        toast.success('Cadastro reativado com sucesso!')
-      } else {
-        toast.success('Cadastro editado com sucesso!')
-      }
-      toast.success(form.status === 'Inativo' ? 'Cadastro inativado com sucesso!' : 'Cadastro editado com sucesso!')
       await onSave(ordem.id, {
         fornecedor: form.fornecedorNome,
         valor: totalFormatado,
         status: targetStatus as any,
       })
+      toast.success('Ordem de Compra atualizada com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')
@@ -113,8 +103,7 @@ try {
   const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)
 
   return (
-    <>
-      <Modal
+    <Modal
       isOpen={isOpen}
       onClose={onClose}
       icon={IconeOrdensCompra} title={`Editar Ordem de Compra - ${ordem.codigo}`}
@@ -134,27 +123,29 @@ try {
             label="Fornecedor" required error={fieldErrors.fornecedorNome}
             type="lookup"
             value={form.fornecedorNome}
-          onChange={(v) => setForm({ ...form, fornecedorNome: v })}
-            placeholder="Buscar..."
+            onChange={(v) => setForm({ ...form, fornecedorNome: v })}
+            placeholder="Buscar fornecedor..."
+            lookupEntity="fornecedores"
             onLookup={() => {
               onOpenLookup('fornecedores', (_id, display) => {
                 setForm({ ...form, fornecedorNome: display })
               })
             }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, fornecedorNome: display || prev.fornecedorNome }))}
+            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, fornecedorNome: display || prev.fornecedorNome }))}
           />
           <FormField
             label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
             type="lookup"
             value={form.condicaoPagamentoNome}
-          onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
-            placeholder="Buscar..."
+            onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+            placeholder="Buscar condição..."
+            lookupEntity="condicoesPagamento"
             onLookup={() => {
               onOpenLookup('condicoesPagamento', (_id, display) => {
                 setForm({ ...form, condicaoPagamentoNome: display })
               })
             }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
+            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
           />
           <FormField
             label="Status"
@@ -180,17 +171,5 @@ try {
       </div>
       {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
     </Modal>
-  
-      <ConfirmDialog
-        isOpen={confirmOpen}
-        title={`${form.status === 'Ativo' ? 'Inativar' : 'Ativar'} Cadastro`}
-        message={`Tem certeza que deseja ${form.status === 'Ativo' ? 'inativar' : 'ativar'} este item? ${form.status === 'Ativo' ? 'Ele não aparecerá em novas buscas.' : ''}`}
-        confirmLabel={form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
-        isDestructive={form.status === 'Ativo'}
-        isLoading={loading}
-        onConfirm={() => handleSubmit(form.status === 'Ativo' ? 'Inativo' : 'Ativo')}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </>
   )
 }

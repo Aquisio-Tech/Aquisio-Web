@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
 import Modal from '../../../../components/Modal'
-import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
 import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
@@ -32,7 +31,6 @@ export default function EdicaoModal({ isOpen, onClose, cotacao, onSave, onOpenLo
   
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [confirmOpen, setConfirmOpen] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -102,6 +100,7 @@ try {
         convidados: String(fornecedores.length),
         status: targetStatus as any,
       })
+      toast.success('Cotação atualizada com sucesso!')
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')
@@ -111,8 +110,7 @@ try {
   }
 
   return (
-    <>
-      <Modal
+    <Modal
       isOpen={isOpen}
       onClose={onClose}
       icon={IconeCotacoes} title={`Editar Cotação - ${cotacao.codigo}`}
@@ -131,14 +129,15 @@ try {
             label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
             type="lookup"
             value={form.condicaoPagamentoNome}
-          onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
-            placeholder="Buscar..."
+            onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+            placeholder="Buscar condição..."
+            lookupEntity="condicoesPagamento"
             onLookup={() => {
               onOpenLookup('condicoesPagamento', (_id, display) => {
                 setForm({ ...form, condicaoPagamentoNome: display })
               })
             }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
+            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
           />
           <FormField label="Período Início" required error={fieldErrors.periodoInicio} type="date" value={form.periodoInicio} onChange={v => setForm({ ...form, periodoInicio: v })} />
           <FormField label="Período Fim" required error={fieldErrors.periodoFim} type="date" value={form.periodoFim} onChange={v => setForm({ ...form, periodoFim: v })} />
@@ -178,17 +177,5 @@ try {
       </div>
       {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
     </Modal>
-  
-      <ConfirmDialog
-        isOpen={confirmOpen}
-        title={`${form.status === 'Ativo' ? 'Inativar' : 'Ativar'} Cadastro`}
-        message={`Tem certeza que deseja ${form.status === 'Ativo' ? 'inativar' : 'ativar'} este item? ${form.status === 'Ativo' ? 'Ele não aparecerá em novas buscas.' : ''}`}
-        confirmLabel={form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
-        isDestructive={form.status === 'Ativo'}
-        isLoading={loading}
-        onConfirm={() => handleSubmit(form.status === 'Ativo' ? 'Inativo' : 'Ativo')}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </>
   )
 }

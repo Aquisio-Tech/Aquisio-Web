@@ -195,3 +195,25 @@ export const SolicitacoesService = makeService<SolicitacaoProduto>('/solicitacoe
 export const CotacoesService = makeService<Cotacao>('/cotacoes')
 export const OrdensCompraService = makeService<OrdemCompra>('/ordens-compra')
 export const NotasEntradaService = makeService<NotaFiscal>('/notas-entrada')
+
+export type HistoryItem = {
+  id: string
+  date: string
+  user: string
+  type?: 'creation' | 'edit' | 'status_change'
+  actionLabel?: string
+  description?: string
+  changes?: Array<{
+    field: string
+    oldValue: string
+    newValue: string
+  }>
+}
+
+export const HistoricoService = {
+  list: async (entidade: string, id: string | number): Promise<HistoryItem[]> => {
+    const res = await apiRequest<any>(`/historico/${encodeURIComponent(entidade)}/${encodeURIComponent(id)}`)
+    const items = unwrap<any>(res)
+    return Array.isArray(items) ? items : []
+  },
+}

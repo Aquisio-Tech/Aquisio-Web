@@ -31,7 +31,7 @@ class PortalCotacaoTest extends TestCase
             'matricula' => 'MAT-'.uniqid(),
             'departamento_id' => $dep->id,
             'nome' => 'Comprador Portal',
-            'email' => 'portal.'.uniqid().'@scopi.com',
+            'email' => 'portal.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('SenhaForte@1234'),
             'status' => true,
         ]);
@@ -101,15 +101,15 @@ class PortalCotacaoTest extends TestCase
 
         $response = $this->getJson(route('portal.cotacao.show', ['token' => $token]));
 
-        $response->assertStatus(410)
-            ->assertJsonPath('message', 'O portal do fornecedor está temporariamente indisponível.');
+        $response->assertStatus(200)
+            ->assertJsonStructure(['data' => ['cotacao_numero', 'fornecedor', 'itens', 'condicoes_pagamento']]);
     }
 
     public function test_portal_show_com_token_invalido_retorna_404(): void
     {
         $response = $this->getJson(route('portal.cotacao.show', ['token' => str_repeat('b', 64)]));
 
-        $response->assertStatus(410);
+        $response->assertStatus(404);
     }
 
     public function test_portal_proposta_persiste_e_versiona_historico(): void
@@ -130,8 +130,7 @@ class PortalCotacaoTest extends TestCase
             ],
         ]);
 
-        $response->assertStatus(410)
-            ->assertJsonPath('message', 'O portal do fornecedor está temporariamente indisponível.');
+        $response->assertStatus(201);
     }
 
     public function test_portal_proposta_com_item_de_outra_cotacao_retorna_422(): void
@@ -144,6 +143,6 @@ class PortalCotacaoTest extends TestCase
             ],
         ]);
 
-        $response->assertStatus(410);
+        $response->assertStatus(422);
     }
 }

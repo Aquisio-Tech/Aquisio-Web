@@ -66,17 +66,7 @@ try {
         throw new Error('Preencha os campos obrigatórios')
       }
       
-      await new Promise(r => setTimeout(r, 300))
-      
-
-      if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
-        toast.success('Cadastro inativado com sucesso!')
-      } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        toast.success('Cadastro reativado com sucesso!')
-      } else {
-        toast.success('Cadastro editado com sucesso!')
-      }
-            await onSave(produto.id, {
+      await onSave(produto.id, {
         descricao: form.descricao,
         categoria: form.categoriaNome,
         categoriaId: form.categoriaId,
@@ -85,6 +75,15 @@ try {
         precoEstimado: form.precoEstimado,
         status: targetStatus as any,
       })
+
+      if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        toast.success('Cadastro inativado com sucesso!')
+      } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
+        toast.success('Cadastro reativado com sucesso!')
+      } else {
+        toast.success('Cadastro editado com sucesso!')
+      }
+
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')

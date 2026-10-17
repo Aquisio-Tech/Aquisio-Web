@@ -106,27 +106,29 @@ const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', curre
             label="Fornecedor" required error={fieldErrors.fornecedorNome}
             type="lookup"
             value={form.fornecedorNome}
-          onChange={(v) => setForm({ ...form, fornecedorNome: v })}
-            placeholder="Buscar..."
+            onChange={(v) => setForm({ ...form, fornecedorNome: v })}
+            placeholder="Buscar fornecedor..."
+            lookupEntity="fornecedores"
             onLookup={() => {
               onOpenLookup('fornecedores', (_id, display) => {
                 setForm({ ...form, fornecedorNome: display })
               })
             }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, fornecedorNome: display || prev.fornecedorNome }))}
+            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, fornecedorNome: display || prev.fornecedorNome }))}
           />
           <FormField
             label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
             type="lookup"
             value={form.condicaoPagamentoNome}
-          onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
-            placeholder="Buscar..."
+            onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+            placeholder="Buscar condição..."
+            lookupEntity="condicoesPagamento"
             onLookup={() => {
               onOpenLookup('condicoesPagamento', (_id, display) => {
                 setForm({ ...form, condicaoPagamentoNome: display })
               })
             }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
+            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
           />
         </div>
       </div>

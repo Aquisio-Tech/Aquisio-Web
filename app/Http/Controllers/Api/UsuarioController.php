@@ -107,7 +107,7 @@ class UsuarioController extends BaseApiController
 
         if (array_key_exists('email', $data)) {
             $requestedEmail = mb_strtolower(trim((string) $data['email']));
-            $changesToRootEmail = $requestedEmail === 'root@scopi.com';
+            $changesToRootEmail = $requestedEmail === 'root@aquisio.com';
             $changesRootEmail = $target?->isRoot() && $requestedEmail !== mb_strtolower(trim((string) $target->email));
 
             if ((! $actor?->isRoot() && $changesToRootEmail) || (! $actor?->isRoot() && $changesRootEmail)) {

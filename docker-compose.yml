@@ -1,10 +1,12 @@
+name: aquisio
+
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
-    image: scopi-app:local
-    container_name: scopi-app
+    image: aquisio-app:local
+    container_name: aquisio-app
     restart: unless-stopped
     init: true
     security_opt:
@@ -19,8 +21,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
     volumes:
       - .:/var/www
-      - scopi_storage:/var/www/storage
-      - scopi_bootstrap_cache:/var/www/bootstrap/cache
+      - aquisio_storage:/var/www/storage
+      - aquisio_bootstrap_cache:/var/www/bootstrap/cache
       - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
     healthcheck:
       test: ["CMD-SHELL", "php -r '$$socket = @fsockopen(\"127.0.0.1\", 9000); exit($$socket ? 0 : 1);'"]
@@ -29,11 +31,11 @@ services:
       retries: 10
       start_period: 5s
     networks:
-      - scopi
+      - aquisio
 
   nginx:
     image: nginx:1.27.5-alpine
-    container_name: scopi-nginx
+    container_name: aquisio-nginx
     restart: unless-stopped
     init: true
     security_opt:
@@ -58,11 +60,11 @@ services:
       app:
         condition: service_healthy
     networks:
-      - scopi
+      - aquisio
 
   db:
     image: mysql:8.0.41
-    container_name: scopi-db
+    container_name: aquisio-db
     command: --log-bin-trust-function-creators=1
     restart: unless-stopped
     init: true
@@ -76,7 +78,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set}
     volumes:
-      - scopi_db_data:/var/lib/mysql
+      - aquisio_db_data:/var/lib/mysql
       - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysqladmin ping -h localhost -u \"$${MYSQL_USER}\""]
@@ -85,12 +87,12 @@ services:
       retries: 10
       start_period: 30s
     networks:
-      - scopi
+      - aquisio
 
   phpmyadmin:
     profiles: ["tools"]
     image: phpmyadmin:5.2.2
-    container_name: scopi-phpmyadmin
+    container_name: aquisio-phpmyadmin
     restart: unless-stopped
     init: true
     security_opt:
@@ -113,13 +115,17 @@ services:
     depends_on:
       - db
     networks:
-      - scopi
+      - aquisio
 
 networks:
-  scopi:
+  aquisio:
+    name: aquisio
     driver: bridge
 
 volumes:
-  scopi_db_data:
-  scopi_storage:
-  scopi_bootstrap_cache:
+  aquisio_db_data:
+    name: aquisio_db_data
+  aquisio_storage:
+    name: aquisio_storage
+  aquisio_bootstrap_cache:
+    name: aquisio_bootstrap_cache

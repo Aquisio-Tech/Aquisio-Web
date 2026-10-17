@@ -93,6 +93,7 @@ class CotacaoController extends BaseApiController
     {
         $this->replaceFornecedores($record, (array) $request->input('fornecedores', []));
         $this->replaceItens($record, (array) $request->input('itens', []));
+        parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
@@ -104,6 +105,7 @@ class CotacaoController extends BaseApiController
         if ($request->has('itens')) {
             $this->replaceItens($record, (array) $request->input('itens'));
         }
+        parent::afterUpdate($record, $request);
     }
 
     protected function afterDestroy(Model $record): void

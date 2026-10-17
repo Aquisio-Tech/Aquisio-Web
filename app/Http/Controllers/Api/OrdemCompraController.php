@@ -112,6 +112,7 @@ class OrdemCompraController extends BaseApiController
     protected function afterStore(Model $record, Request $request): void
     {
         $this->replaceItens($record, (array) $request->input('itens', []));
+        parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
@@ -119,6 +120,7 @@ class OrdemCompraController extends BaseApiController
         if ($request->has('itens')) {
             $this->replaceItens($record, (array) $request->input('itens'));
         }
+        parent::afterUpdate($record, $request);
     }
 
     protected function afterDestroy(Model $record): void

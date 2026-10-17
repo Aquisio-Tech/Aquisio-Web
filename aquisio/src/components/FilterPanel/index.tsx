@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import IconeCalendario from '../../assets/iconeCalendario.svg'
 import IconeLupa from '../../assets/iconeLupa.svg'
-import { ENTITY_REGISTRY } from '../LookupModal/entityRegistry'
+import { ENTITY_REGISTRY, findLookupMatch } from '../LookupModal/entityRegistry'
+import type { LookupRow } from '../LookupModal/types'
 import CustomSelect from '../CustomSelect'
 import './style.css'
 import { useSearchParams } from 'react-router-dom'
@@ -20,7 +21,7 @@ export type FilterFieldDef =
       wide?: boolean
       breakBefore?: boolean
       lookupEntity?: string
-      onLookup: (currentValue: string, onSelect: (value: string, display: string) => void) => void
+      onLookup: (currentValue: string, onSelect: (value: string, display: string, row?: LookupRow) => void) => void
     }
 
 export type FilterPanelProps = {
@@ -37,6 +38,7 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
     return initial
   })
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [, setLookupVersion] = useState(0)
 
   function handleChange(key: string, value: string) {
     const next = { ...values, [key]: value }
@@ -66,7 +68,9 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
       if (f.type === 'lookup' && f.lookupEntity) {
         const config = ENTITY_REGISTRY[f.lookupEntity]
         if (config && config.loadRows && config.rows.length === 0) {
-          config.loadRows().catch(console.error)
+          config.loadRows()
+            .then(() => setLookupVersion((v) => v + 1))
+            .catch(console.error)
         }
       }
     })
@@ -131,30 +135,26 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
               let inputValue = values[f.key] ?? ''
               let lookupDisplay = ''
 
+              // Se o valor estiver no formato "CODIGO - NOME/DESCRICAO", desmembra imediatamente
+              // garantindo que o input NUNCA mostre o texto concatenado.
+              if (inputValue.includes(' - ')) {
+                const parts = inputValue.split(' - ')
+                inputValue = parts[0].trim()
+                lookupDisplay = parts.slice(1).join(' - ').trim()
+              }
+
               if (f.lookupEntity) {
                 const config = ENTITY_REGISTRY[f.lookupEntity]
-                if (config) {
-                  const match = config.rows.find((r: any) => 
-                    r.id.toLowerCase() === inputValue.toLowerCase() || 
-                    r.display.toLowerCase() === inputValue.toLowerCase() ||
-                    (r.data?.codigo && r.data.codigo.toLowerCase() === inputValue.toLowerCase()) ||
-                    inputValue.toLowerCase().startsWith(r.id.toLowerCase() + ' - ') ||
-                    (r.data?.codigo && inputValue.toLowerCase().startsWith(r.data.codigo.toLowerCase() + ' - '))
-                  )
+                if (config && config.rows.length > 0 && inputValue.trim()) {
+                  const match = findLookupMatch(config.rows, inputValue)
                   
                   if (match) {
-                    inputValue = match.data?.codigo || match.id
+                    inputValue = match.data?.codigo || (match.display.includes(' - ') ? match.display.split(' - ')[0] : match.id)
                     lookupDisplay = match.display.includes(' - ') ? match.display.split(' - ').slice(1).join(' - ') : match.display
-                  } else {
-                    if (inputValue) {
-                      lookupDisplay = 'Não encontrado'
-                    }
+                  } else if (!lookupDisplay) {
+                    lookupDisplay = 'Não encontrado'
                   }
                 }
-              } else if (inputValue.includes(' - ')) {
-                const parts = inputValue.split(' - ')
-                inputValue = parts[0]
-                lookupDisplay = parts.slice(1).join(' - ')
               }
 
               return (
@@ -173,9 +173,9 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
                       className="filter-panel__lookup-btn"
                       title="Busca avançada"
                       onClick={() =>
-                        f.onLookup(values[f.key] ?? '', (val, display) => {
-                          const cleanVal = display ? (display.includes(' - ') ? display.split(' - ').slice(1).join(' - ').trim() : display) : val
-                          handleChange(f.key, cleanVal || val)
+                        f.onLookup(values[f.key] ?? '', (val: string, display: string, row?: LookupRow) => {
+                          const code = row?.data?.codigo || (display && display.includes(' - ') ? display.split(' - ')[0].trim() : val)
+                          handleChange(f.key, code || val)
                         })
                       }
                     >

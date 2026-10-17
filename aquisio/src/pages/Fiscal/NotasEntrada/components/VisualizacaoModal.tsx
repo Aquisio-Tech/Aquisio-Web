@@ -88,8 +88,7 @@ export default function VisualizacaoModal({ isOpen, onClose, nota, onShowHistory
               <tbody>
                 {itens.map((item, idx) => (
                   <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                    <td style={{ padding: "12px" }}>{idx + 1}</td>
-                      <td style={{ padding: '12px' }}>{item.produtoXml}</td>
+                    <td style={{ padding: '12px' }}>{item.produtoXml}</td>
                     <td style={{ padding: '12px' }}>{item.quantidadeXml}</td>
                     <td style={{ padding: '12px' }}>R$ {Number(item.valorUnitarioXml || 0).toFixed(2)}</td>
                     <td style={{ padding: '12px' }}>{item.itemOcVinculado || '-'}</td>

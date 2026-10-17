@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import IconeInserir from '../../../assets/iconeInserir.svg'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
@@ -89,6 +90,7 @@ function ImportarNFe() {
       setDivergencias(res.divergencias)
       setConfirmOpen(false)
       setSavedNota(res.data)
+      toast.success('NF-e gravada e conciliada com sucesso!')
       setViewModalOpen(true)
     } catch (e) {
       setParseError(e instanceof Error ? e.message : 'Falha ao importar a NF-e.')

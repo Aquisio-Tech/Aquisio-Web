@@ -52,8 +52,10 @@ try {
         throw new Error('Preencha os campos obrigatórios')
       }
       
-      await new Promise(r => setTimeout(r, 300))
-      
+      await onSave(categoria.id, {
+        nome: form.nome,
+        status: targetStatus as any,
+      })
 
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
         toast.success('Cadastro inativado com sucesso!')
@@ -62,10 +64,7 @@ try {
       } else {
         toast.success('Cadastro editado com sucesso!')
       }
-            await onSave(categoria.id, {
-        nome: form.nome,
-        status: targetStatus as any,
-      })
+
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')

@@ -152,15 +152,21 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
       setLoading(true)
       setError('')
 
-      await new Promise(r => setTimeout(r, 300))
-
       await onSave(fornecedor.id, {
         ...form,
         cnpj: form.documento,
         categoria: form.categorias.map(c => c.nome).join(', '),
         status: targetStatus as any,
       })
-      toast.success('Edição efetuada com sucesso!')
+
+      if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        toast.success('Cadastro inativado com sucesso!')
+      } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
+        toast.success('Cadastro reativado com sucesso!')
+      } else {
+        toast.success('Cadastro editado com sucesso!')
+      }
+
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')

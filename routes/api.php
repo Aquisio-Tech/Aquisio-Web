@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\CotacaoController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartamentoController;
 use App\Http\Controllers\Api\FornecedorController;
+use App\Http\Controllers\Api\HistoricoController;
 use App\Http\Controllers\Api\NotaFiscalController;
 use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OrdemCompraController;
@@ -76,6 +77,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         Route::match(['put', 'patch'], 'estabelecimentos/{id}', [TenantController::class, 'updateEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.update');
         Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
         Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
+        Route::get('historico/{entidade}/{id}', [HistoricoController::class, 'show'])->name('historico.show');
 
         // Solicitações: autorização de leitura/escrita é aplicada pela policy.
         Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
@@ -90,9 +92,10 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
             Route::apiResource('usuarios', UsuarioController::class)->only(['store', 'update', 'destroy']);
         });
 
-        // Gestão de Departamentos: Administrador, Cadastrador e Gerente
-        Route::middleware(['perfil:administrador,cadastrador,gerente'])->group(function () {
-            Route::apiResource('departamentos', DepartamentoController::class);
+        // Departamentos: leitura permitida para seleção/lookups; alterações restritas aos perfis gestores
+        Route::apiResource('departamentos', DepartamentoController::class)->only(['index', 'show']);
+        Route::middleware(['perfil:administrador,cadastrador,gerente,superadmin'])->group(function () {
+            Route::apiResource('departamentos', DepartamentoController::class)->only(['store', 'update', 'destroy']);
         });
 
         // Cadastros Base e Suprimentos: Administrador, Cadastrador, Comprador, Gerente, Contabilidade

@@ -121,14 +121,15 @@ await onSave({
             label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
             type="lookup"
             value={form.condicaoPagamentoNome}
-          onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
-            placeholder="Buscar..."
+            onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+            placeholder="Buscar condição..."
+            lookupEntity="condicoesPagamento"
             onLookup={() => {
               onOpenLookup('condicoesPagamento', (_id, display) => {
                 setForm({ ...form, condicaoPagamentoNome: display })
               })
             }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
+            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
           />
           <FormField label="Período Início" required error={fieldErrors.periodoInicio} type="date" value={form.periodoInicio} onChange={v => setForm({ ...form, periodoInicio: v })} />
           <FormField label="Período Fim" required error={fieldErrors.periodoFim} type="date" value={form.periodoFim} onChange={v => setForm({ ...form, periodoFim: v })} />

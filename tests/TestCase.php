@@ -48,8 +48,8 @@ abstract class TestCase extends BaseTestCase
     protected function createCanonicalRoot(): Usuario
     {
         return Usuario::forceCreate([
-            'nome' => 'Root',
-            'email' => 'root@scopi.com',
+            'nome' => 'Root AQUISIO',
+            'email' => 'root@aquisio.com',
             'senha' => Hash::make('Senha@123456'),
             'perfil' => 'superadmin',
             'status' => true,

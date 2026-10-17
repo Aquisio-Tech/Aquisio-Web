@@ -48,19 +48,21 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
     const errors: Record<string, string> = {}
     if (!form.nome) errors.nome = 'Campo obrigatório'
 
-    if (!form.gerenteNome) errors.gerenteNome = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
-      if (!form.nome || !form.gerenteNome) {
+      if (!form.nome) {
         throw new Error('Preencha os campos obrigatórios')
       }
       
-      await new Promise(r => setTimeout(r, 300))
-      
+      await onSave(departamento.id, {
+        nome: form.nome,
+        gerenteResponsavel: form.gerenteNome || '—',
+        status: targetStatus as any,
+      })
 
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
         toast.success('Cadastro inativado com sucesso!')
@@ -69,11 +71,7 @@ try {
       } else {
         toast.success('Cadastro editado com sucesso!')
       }
-            await onSave(departamento.id, {
-        nome: form.nome,
-        gerenteResponsavel: form.gerenteNome,
-        status: targetStatus as any,
-      })
+
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')
@@ -118,11 +116,11 @@ try {
           onChange={(v) => setForm({ ...form, nome: v })}
         />
         <FormField
-          label="Gerente Responsável" required error={fieldErrors.gerenteNome}
+          label="Gerente Responsável"
           type="lookup"
           value={form.gerenteNome}
           onChange={(v) => setForm({ ...form, gerenteNome: v })}
-          placeholder="Buscar gerente..."
+          placeholder="Buscar gerente (opcional)..."
           lookupEntity="usuarios"
               onLookup={() => {
             onOpenLookup('usuarios', (id, display) => {

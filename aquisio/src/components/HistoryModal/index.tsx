@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Modal from '../Modal'
+import { HistoricoService } from '../../services/apiServices'
 import './style.css'
 
 export interface HistoryEvent {
@@ -32,12 +33,32 @@ export default function HistoryModal({
   entityId,
 }: HistoryModalProps) {
   const [events, setEvents] = useState<HistoryEvent[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    if (isOpen) {
+    let cancelled = false
+    if (isOpen && entityId) {
+      setIsLoading(true)
+      HistoricoService.list(entity, entityId)
+        .then((items) => {
+          if (!cancelled) {
+            setEvents(items)
+            setIsLoading(false)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setEvents([])
+            setIsLoading(false)
+          }
+        })
+    } else if (isOpen) {
       setEvents([])
       setIsLoading(false)
+    }
+
+    return () => {
+      cancelled = true
     }
   }, [isOpen, entity, entityId])
 
@@ -52,7 +73,7 @@ export default function HistoryModal({
         {isLoading ? (
           <div className="hm-loading">Carregando histórico...</div>
         ) : events.length === 0 ? (
-          <div className="hm-empty">Histórico indisponível: a API ainda não fornece eventos para esta entidade.</div>
+          <div className="hm-empty">Nenhum evento registrado.</div>
         ) : (
           <ul className="hm-timeline">
             {events.map((ev) => (

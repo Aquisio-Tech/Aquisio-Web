@@ -38,8 +38,6 @@ export default function AutorizacaoModal({ isOpen, onClose, ordem, onAprovar, on
         throw new Error('Justificativa é obrigatória para rejeitar.')
       }
 
-      await new Promise(r => setTimeout(r, 400))
-      
       if (action === 'aprovar') {
         await onAprovar(ordem.id, obs)
       } else {

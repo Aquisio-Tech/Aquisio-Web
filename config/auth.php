@@ -4,8 +4,7 @@ use App\Models\Usuario;
 
 return [
 
-    // Legacy bearer issuance is an explicit migration switch, never a default.
-    'legacy_bearer_enabled' => (bool) env('SCOPI_LEGACY_BEARER_ENABLED', false),
+    'legacy_bearer_enabled' => (bool) env('AQUISIO_LEGACY_BEARER_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------

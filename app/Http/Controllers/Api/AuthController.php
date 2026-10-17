@@ -78,7 +78,7 @@ class AuthController extends Controller
 
         // Legacy bearer issuance is disabled by default. Enable only during a
         // controlled migration, with an explicit environment setting.
-        if (config('auth.legacy_bearer_enabled') && $request->header('X-Scopi-Auth') === 'token') {
+        if (config('auth.legacy_bearer_enabled') && in_array($request->header('X-Aquisio-Auth'), ['token', 'aquisio-token'], true)) {
             $response['token'] = $usuario->createToken('auth-token')->plainTextToken;
             $response['token_type'] = 'Bearer';
         } elseif ($request->hasSession()) {

@@ -251,8 +251,14 @@ class NotaFiscalController extends BaseApiController
 
     protected function afterStore(Model $record, Request $request): void
     {
+        $ordensCompra = $request->input('ordens_compra');
+        if ($ordensCompra === null && $request->filled('ordem_compra_id')) {
+            $ordensCompra = [(int) $request->input('ordem_compra_id')];
+        }
+
         $this->replaceItens($record, (array) $request->input('itens', []));
-        $this->replaceOrdensCompra($record, (array) $request->input('ordens_compra', []));
+        $this->replaceOrdensCompra($record, (array) ($ordensCompra ?? []));
+        parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
@@ -261,9 +267,14 @@ class NotaFiscalController extends BaseApiController
             $this->replaceItens($record, (array) $request->input('itens'));
         }
 
-        if ($request->has('ordens_compra')) {
-            $this->replaceOrdensCompra($record, (array) $request->input('ordens_compra'));
+        if ($request->has('ordens_compra') || $request->has('ordem_compra_id')) {
+            $ordensCompra = $request->input('ordens_compra');
+            if ($ordensCompra === null && $request->filled('ordem_compra_id')) {
+                $ordensCompra = [(int) $request->input('ordem_compra_id')];
+            }
+            $this->replaceOrdensCompra($record, (array) ($ordensCompra ?? []));
         }
+        parent::afterUpdate($record, $request);
     }
 
     protected function afterDestroy(Model $record): void

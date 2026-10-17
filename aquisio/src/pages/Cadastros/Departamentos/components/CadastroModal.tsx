@@ -40,24 +40,22 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
   if (!isOpen) return null
 
   const handleSubmit = async () => {
-    
     const errors: Record<string, string> = {}
     if (!form.nome) errors.nome = 'Campo obrigatório'
 
-    if (!form.gerenteNome) errors.gerenteNome = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
-      if (!form.nome || !form.gerenteResponsavel) {
+      if (!form.nome) {
         throw new Error('Preencha os campos obrigatórios')
       }
-await onSave({
+      await onSave({
         codigo: form.codigo,
         nome: form.nome,
-        gerenteResponsavel: form.gerenteNome,
+        gerenteResponsavel: form.gerenteNome || '—',
         status: form.status,
       })
       onClose()
@@ -94,11 +92,11 @@ await onSave({
           placeholder="Ex: Financeiro"
         />
         <FormField
-          label="Gerente Responsável" required error={fieldErrors.gerenteNome}
+          label="Gerente Responsável"
           type="lookup"
           value={form.gerenteNome}
           onChange={(v) => setForm({ ...form, gerenteNome: v })}
-          placeholder="Buscar gerente..."
+          placeholder="Buscar gerente (opcional)..."
           lookupEntity="usuarios"
               onLookup={() => {
             onOpenLookup('usuarios', (id, display) => {

@@ -31,7 +31,7 @@ class DashboardTest extends TestCase
             'departamento_id' => $dep->id,
             'empresa_id' => $this->empresa->id,
             'nome' => 'Usuário Dashboard',
-            'email' => 'dash.'.uniqid().'@scopi.com',
+            'email' => 'dash.'.uniqid().'@aquisio.com',
             'senha' => 'Segredo@123',
             'status' => true,
         ]);

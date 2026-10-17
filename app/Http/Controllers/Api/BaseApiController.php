@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\HistoricoAlteracao;
 use App\Models\NumeracaoDocumento;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -124,21 +125,74 @@ abstract class BaseApiController extends Controller
         return $data;
     }
 
+    protected function recordHistory(Model $record, string $evento, ?string $campo = null, mixed $anterior = null, mixed $atual = null, ?array $detalhes = null): void
+    {
+        $userId = Auth::id();
+        if (! $userId) {
+            return;
+        }
+
+        try {
+            HistoricoAlteracao::create([
+                'entidade' => $record->getTable(),
+                'entidade_id' => $record->getKey(),
+                'usuario_responsavel_id' => $userId,
+                'evento' => $evento,
+                'campo_alterado' => $campo,
+                'valor_anterior' => $anterior !== null ? (string) $anterior : null,
+                'valor_atual' => $atual !== null ? (string) $atual : null,
+                'detalhes' => $detalhes,
+            ]);
+        } catch (\Throwable) {
+            // Não bloqueia persistência caso a tabela não suporte auditoria
+        }
+    }
+
     protected function afterStore(Model $record, Request $request): void
     {
-        //
+        $this->recordHistory($record, 'criacao', null, null, null, ['acao' => 'Cadastro inicial']);
     }
 
     protected function beforeStore(Request $request): void {}
 
+    protected array $pendingOriginalAttributes = [];
+
     protected function afterUpdate(Model $record, Request $request): void
     {
-        //
+        $changes = $record->getChanges();
+        unset($changes['modificado_em'], $changes['updated_at']);
+
+        if (array_key_exists('status', $changes)) {
+            $novoStatus = (bool) $changes['status'];
+            $this->recordHistory(
+                $record,
+                $novoStatus ? 'reativacao' : 'inativacao',
+                'status',
+                $novoStatus ? 'Inativo' : 'Ativo',
+                $novoStatus ? 'Ativo' : 'Inativo',
+                ['acao' => $novoStatus ? 'Ativação de cadastro' : 'Inativação de cadastro']
+            );
+            unset($changes['status']);
+        }
+
+        foreach ($changes as $field => $newValue) {
+            $oldValue = array_key_exists($field, $this->pendingOriginalAttributes)
+                ? $this->pendingOriginalAttributes[$field]
+                : $record->getOriginal($field);
+            $this->recordHistory(
+                $record,
+                'edicao',
+                $field,
+                is_scalar($oldValue) ? (string) $oldValue : null,
+                is_scalar($newValue) ? (string) $newValue : null,
+                ['campo' => $field]
+            );
+        }
     }
 
     protected function afterDestroy(Model $record): void
     {
-        //
+        $this->recordHistory($record, 'exclusao', null, null, null, ['acao' => 'Exclusão de registro']);
     }
 
     protected function loadRelations(Model $record): Model
@@ -232,8 +286,10 @@ abstract class BaseApiController extends Controller
         $this->assertTenantRelations($data);
 
         DB::transaction(function () use ($record, $data, $request) {
+            $this->pendingOriginalAttributes = $record->getOriginal();
             $this->fillAndSave($record, $this->persistData($data));
             $this->afterUpdate($record, $request);
+            $this->pendingOriginalAttributes = [];
         });
 
         return response()->json(['data' => $this->serialize($this->loadRelations($record))]);

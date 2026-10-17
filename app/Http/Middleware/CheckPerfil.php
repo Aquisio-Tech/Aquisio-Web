@@ -29,7 +29,7 @@ class CheckPerfil
             ], Response::HTTP_FORBIDDEN);
         }
 
-        if (empty($perfis) || $usuario->isRoot() || in_array($usuario->perfil, $perfis, true)) {
+        if (empty($perfis) || $usuario->isRoot() || $usuario->perfil === 'superadmin' || in_array($usuario->perfil, $perfis, true)) {
             return $next($request);
         }
 

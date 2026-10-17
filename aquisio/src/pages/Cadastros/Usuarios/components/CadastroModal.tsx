@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
+import { DepartamentosService } from '../../../../services/apiServices'
 
 interface DepartamentoOptionItem {
   id: string | number
@@ -16,9 +17,10 @@ interface CadastroModalProps {
   onSave: (data: any) => Promise<void>
   perfilOptions: { value: string; label: string }[]
   departamentos?: DepartamentoOptionItem[]
+  onOpenLookup?: (entity: string, cb: (id: string, display: string) => void) => void
 }
 
-export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, departamentos }: CadastroModalProps) {
+export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, departamentos, onOpenLookup }: CadastroModalProps) {
   const [form, setForm] = useState({
     matricula: '',
     nome: '',
@@ -35,8 +37,16 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
   const [departamentosList, setDepartamentosList] = useState<DepartamentoOptionItem[]>(departamentos || [])
 
   useEffect(() => {
-    setDepartamentosList(departamentos ?? [])
-  }, [departamentos])
+    if (departamentos && departamentos.length > 0) {
+      setDepartamentosList(departamentos)
+    } else if (isOpen) {
+      DepartamentosService.list()
+        .then((items) => {
+          setDepartamentosList(items.map((d) => ({ id: d.id, codigo: d.codigo, nome: d.nome })))
+        })
+        .catch(() => {})
+    }
+  }, [departamentos, isOpen])
 
   useEffect(() => {
     if (isOpen) {
@@ -143,17 +153,19 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
           label="Departamento"
           required
           error={fieldErrors.departamentoId}
-          type="select"
-          value={form.departamentoId}
-          onChange={(v) => {
-            const depto = departamentosList.find((d) => String(d.id) === String(v))
-            setForm((prev) => ({
-              ...prev,
-              departamentoId: v,
-              departamentoNome: depto ? `${depto.codigo} - ${depto.nome}` : '',
-            }))
+          type="lookup"
+          value={form.departamentoNome}
+          onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+          placeholder="Buscar departamento..."
+          lookupEntity="departamentos"
+          onLookup={() => {
+            onOpenLookup?.('departamentos', (id, display) => {
+              setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
+            })
           }}
-          options={departamentoOptions}
+          onLookupMatch={(id, display) => {
+            setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display || prev.departamentoNome }))
+          }}
         />
         <FormField
           label="Perfil"

@@ -12,6 +12,7 @@ import type {
   Usuario,
 } from './apiServices'
 import { maskCep, maskTelefone } from '../utils/masks'
+import { formatSystemCode } from '../components/LookupModal/entityRegistry'
 
 // ---------------------------------------------------------------------------
 // Mapeamento API (snake_case) -> View (camelCase usado pelas telas/modais).
@@ -139,7 +140,7 @@ export function formatarCpf(cpf: string): string {
 export function mapUsuarioToView(u: Usuario): UsuarioView {
   return {
     id: String(u.id),
-    matricula: u.matricula || `100${String(u.id).padStart(2, '0')}`,
+    matricula: formatSystemCode('usuarios', u),
     nome: u.nome,
     email: u.email,
     departamentoId: String(u.departamento_id),
@@ -198,7 +199,7 @@ export function mapFornecedorToView(f: Fornecedor): FornecedorView {
   const isCpf = typed.tipo_documento === 'cpf'
   return {
     id: String(f.id),
-    codigo: `F-${String(f.id).padStart(3, '0')}`,
+    codigo: formatSystemCode('fornecedores', f),
     razaoSocial: f.razao_social,
     nomeFantasia: f.nome_fantasia ?? undefined,
     documento: isCpf ? formatarCpf(String(typed.cpf ?? '')) : formatarCnpj(f.cnpj),
@@ -268,10 +269,10 @@ export function mapProdutoFormToPayload(data: Record<string, unknown>): Record<s
 
 // --- Categorias --------------------------------------------------------
 
-export function mapCategoriaToView(c: Categoria, index = 0): CategoriaView {
+export function mapCategoriaToView(c: Categoria, _index = 0): CategoriaView {
   return {
     id: String(c.id),
-    codigo: `CAT-${String(index + 1).padStart(2, '0')}`,
+    codigo: formatSystemCode('categorias', c),
     nome: c.nome,
     produtosVinculados: c.produtos_vinculados ?? 0,
     status: statusLabel(c.status),
@@ -520,7 +521,7 @@ export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
     id: String(o.id),
     codigo: `OC-${new Date().getFullYear()}-${numeroBR(o.numero, 3)}`,
     fornecedor: o.fornecedor?.razao_social ?? '',
-    fornecedorCodigo: o.fornecedor_id ? `F-${String(o.fornecedor_id).padStart(3, '0')}` : '—',
+    fornecedorCodigo: o.fornecedor_id ? formatSystemCode('fornecedores', { id: o.fornecedor_id }) : '—',
     data: dataBR(o.criado_em),
     valor: moedaBR(o.valor_total),
     status: STATUS_OC[o.status] ?? 'Aberto',

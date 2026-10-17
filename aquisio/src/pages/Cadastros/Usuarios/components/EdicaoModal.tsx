@@ -4,6 +4,7 @@ import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
+import { UsuariosService, DepartamentosService } from '../../../../services/apiServices'
 import type { UsuarioView as Usuario } from '../../../../services/viewMappers'
 
 interface DepartamentoOptionItem {
@@ -21,6 +22,7 @@ interface EdicaoModalProps {
   onHistory?: () => void
   perfilOptions: { value: string; label: string }[]
   departamentos?: DepartamentoOptionItem[]
+  onOpenLookup?: (entity: string, cb: (id: string, display: string) => void) => void
 }
 
 export default function EdicaoModal({
@@ -32,6 +34,7 @@ export default function EdicaoModal({
   onHistory,
   perfilOptions,
   departamentos,
+  onOpenLookup,
 }: EdicaoModalProps) {
   const [form, setForm] = useState({
     nome: '',
@@ -49,8 +52,16 @@ export default function EdicaoModal({
   const [departamentosList, setDepartamentosList] = useState<DepartamentoOptionItem[]>(departamentos || [])
 
   useEffect(() => {
-    setDepartamentosList(departamentos ?? [])
-  }, [departamentos])
+    if (departamentos && departamentos.length > 0) {
+      setDepartamentosList(departamentos)
+    } else if (isOpen) {
+      DepartamentosService.list()
+        .then((items) => {
+          setDepartamentosList(items.map((d) => ({ id: d.id, codigo: d.codigo, nome: d.nome })))
+        })
+        .catch(() => {})
+    }
+  }, [departamentos, isOpen])
 
   useEffect(() => {
     if (isOpen && usuario) {
@@ -182,17 +193,19 @@ export default function EdicaoModal({
             label="Departamento"
             required
             error={fieldErrors.departamentoId}
-            type="select"
-            value={form.departamentoId}
-            onChange={(v) => {
-              const depto = departamentosList.find((d) => String(d.id) === String(v))
-              setForm((prev) => ({
-                ...prev,
-                departamentoId: v,
-                departamentoNome: depto ? `${depto.codigo} - ${depto.nome}` : '',
-              }))
+            type="lookup"
+            value={form.departamentoNome}
+            onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+            placeholder="Buscar departamento..."
+            lookupEntity="departamentos"
+            onLookup={() => {
+              onOpenLookup?.('departamentos', (id, display) => {
+                setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
+              })
             }}
-            options={departamentoOptions}
+            onLookupMatch={(id, display) => {
+              setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display || prev.departamentoNome }))
+            }}
           />
           <FormField
             label="Perfil" required error={fieldErrors.perfil}
@@ -235,11 +248,17 @@ export default function EdicaoModal({
         isDestructive={true}
         isLoading={loading}
         onConfirm={async () => {
-          setLoading(true)
-          await new Promise(r => setTimeout(r, 400))
-          toast.success('Senha redefinida para o padrão com sucesso!')
-          setLoading(false)
-          setResetConfirmOpen(false)
+          if (!usuario) return
+          try {
+            setLoading(true)
+            await UsuariosService.update(usuario.id, { senha: 'aquisio123' })
+            toast.success('Senha redefinida para o padrão com sucesso!')
+            setResetConfirmOpen(false)
+          } catch {
+            toast.error('Erro ao redefinir senha.')
+          } finally {
+            setLoading(false)
+          }
         }}
         onCancel={() => setResetConfirmOpen(false)}
       />

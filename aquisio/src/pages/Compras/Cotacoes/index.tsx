@@ -122,7 +122,7 @@ function Cotacoes() {
           c.convidados,
           c.respostas,
           c.vencedor,
-          c.vencedor && c.vencedor !== '—' ? 'F-001' : '—',
+          c.vencedor && c.vencedor !== '—' ? 'FOR-001' : '—',
           { type: 'status', label: c.status, variant }
         ]
       }

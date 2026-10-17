@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import IconeLupa from '../../assets/iconeLupa.svg'
 import { LookupModalProps, LookupRow, SearchFrame, LookupFilterField } from './types'
-import { ENTITY_REGISTRY, inferEntityKey } from './entityRegistry'
+import { ENTITY_REGISTRY, inferEntityKey, findLookupMatch, isLookupMatch } from './entityRegistry'
 import CustomSelect from '../CustomSelect'
 import { activeModals } from '../Modal'
 import { useId } from 'react'
@@ -65,6 +65,7 @@ function LookupModal({
   const [isLoadingRows, setIsLoadingRows] = useState(false)
   const [rowsError, setRowsError] = useState<string | null>(null)
   const [selectedItemsMap, setSelectedItemsMap] = useState<Map<string, {id: string, display: string, data?: any}>>(new Map())
+  const [, setNestedVersion] = useState(0)
   const modalId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
@@ -113,7 +114,9 @@ function LookupModal({
           if (f.type === 'lookup' && f.nestedEntity) {
             const nested = ENTITY_REGISTRY[f.nestedEntity]
             if (nested?.loadRows && nested.rows.length === 0) {
-              nested.loadRows().catch(() => {})
+              nested.loadRows()
+                .then(() => setNestedVersion((v) => v + 1))
+                .catch(() => {})
             }
           }
         })
@@ -230,7 +233,7 @@ function LookupModal({
       let updatedFilterValues = { ...parentFrame.filterValues }
       if (targetFilterKey) {
         // Set to code/id so the input displays the code per design requirements
-        const codeVal = selectedRow.data?.codigo || selectedRow.id
+        const codeVal = selectedRow.data?.codigo || (selectedRow.display.includes(' - ') ? selectedRow.display.split(' - ')[0] : selectedRow.id)
         updatedFilterValues[targetFilterKey] = codeVal
       }
 
@@ -296,23 +299,13 @@ function LookupModal({
         if (filterDef && filterDef.type === 'lookup' && filterDef.nestedEntity) {
           const config = ENTITY_REGISTRY[filterDef.nestedEntity]
           if (config) {
-            const matches = config.rows.filter((nr: any) => 
-              nr.id.toLowerCase().includes(valLower) || 
-              nr.display.toLowerCase().includes(valLower) ||
-              (nr.data?.codigo && nr.data.codigo.toLowerCase().includes(valLower))
-            )
+            const matches = config.rows.filter((nr: any) => isLookupMatch(nr, valLower))
             possibleDisplays = matches.map((m: any) => 
               (m.display.includes(' - ') ? m.display.split(' - ').slice(1).join(' - ') : m.display).toLowerCase()
             )
 
-            // If it's an exact match, we might want to also use the exact code
-            const exactMatch = matches.find((nr: any) => 
-              nr.id.toLowerCase() === valLower || 
-              nr.display.toLowerCase() === valLower ||
-              (nr.data?.codigo && nr.data.codigo.toLowerCase() === valLower) ||
-              valLower.startsWith(nr.id.toLowerCase() + ' - ') ||
-              (nr.data?.codigo && valLower.startsWith(nr.data.codigo.toLowerCase() + ' - '))
-            )
+            // If it's an exact match, use the exact code
+            const exactMatch = findLookupMatch(config.rows, valLower)
             if (exactMatch) {
               valLower = (exactMatch.data?.codigo || exactMatch.id).toLowerCase()
               exactMatchFound = true
@@ -471,27 +464,32 @@ function LookupModal({
                       let inputValue = val;
                       let lookupDisplay = '';
 
+                      // Se o valor estiver no formato "CODIGO - NOME/DESCRICAO", desmembra imediatamente
+                      // garantindo que o input NUNCA mostre o texto concatenado.
+                      if (inputValue.includes(' - ')) {
+                        const parts = inputValue.split(' - ');
+                        inputValue = parts[0].trim();
+                        lookupDisplay = parts.slice(1).join(' - ').trim();
+                      }
+
                       if (field.nestedEntity) {
                         const config = ENTITY_REGISTRY[field.nestedEntity];
-                        if (config && config.rows.length > 0) {
-                          const match = config.rows.find((r: any) => 
-                            r.id.toLowerCase() === inputValue.toLowerCase() || 
-                            r.display.toLowerCase() === inputValue.toLowerCase() ||
-                            (r.data?.codigo && r.data.codigo.toLowerCase() === inputValue.toLowerCase()) ||
-                            inputValue.toLowerCase().startsWith(r.id.toLowerCase() + ' - ') ||
-                            (r.data?.codigo && inputValue.toLowerCase().startsWith(r.data.codigo.toLowerCase() + ' - '))
-                          );
-                          if (match) {
-                            inputValue = match.data?.codigo || match.id;
-                            lookupDisplay = match.display.includes(' - ') ? match.display.split(' - ').slice(1).join(' - ') : match.display;
-                          } else if (inputValue) {
-                            lookupDisplay = 'Não encontrado';
+                        if (config) {
+                          if (config.loadRows && config.rows.length === 0) {
+                            config.loadRows()
+                              .then(() => setNestedVersion((v) => v + 1))
+                              .catch(() => {});
+                          }
+                          if (config.rows.length > 0 && inputValue.trim()) {
+                            const match = findLookupMatch(config.rows, inputValue);
+                            if (match) {
+                              inputValue = match.data?.codigo || (match.display.includes(' - ') ? match.display.split(' - ')[0] : match.id);
+                              lookupDisplay = match.display.includes(' - ') ? match.display.split(' - ').slice(1).join(' - ') : (match.data?.nome || match.display);
+                            } else if (!lookupDisplay) {
+                              lookupDisplay = 'Não encontrado';
+                            }
                           }
                         }
-                      } else if (inputValue.includes(' - ')) {
-                        const parts = inputValue.split(' - ');
-                        inputValue = parts[0];
-                        lookupDisplay = parts.slice(1).join(' - ');
                       }
 
                       return (

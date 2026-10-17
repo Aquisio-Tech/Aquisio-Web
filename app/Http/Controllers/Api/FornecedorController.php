@@ -191,6 +191,7 @@ class FornecedorController extends BaseApiController
         if ($request->filled('endereco')) {
             $record->salvarEndereco($request->input('endereco'));
         }
+        parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
@@ -202,6 +203,7 @@ class FornecedorController extends BaseApiController
         if ($request->has('endereco')) {
             $record->salvarEndereco($request->input('endereco'));
         }
+        parent::afterUpdate($record, $request);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
