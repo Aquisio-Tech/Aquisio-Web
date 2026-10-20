@@ -38,9 +38,22 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
+  const defaultDates = () => {
+    const today = new Date()
+    const closing = new Date(today)
+    closing.setDate(closing.getDate() + 10)
+    const formatDate = (date: Date) => {
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      return `${year}-${month}-${day}`
+    }
+    return { dataAbertura: formatDate(today), dataEncerramento: formatDate(closing) }
+  }
+
   useEffect(() => {
     if (!isOpen) return
-    setForm({ dataAbertura: '', dataEncerramento: '', observacao: '' })
+    setForm({ ...defaultDates(), observacao: '' })
     setSolicitacoes([])
     setSolicitacoesDetalhes([])
     setFornecedores([])

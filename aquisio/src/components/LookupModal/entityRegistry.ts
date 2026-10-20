@@ -598,21 +598,22 @@ function supplierConfig(entityKey: string): LookupEntityConfig {
   return configWithRows({
     entityKey,
     title: 'Buscar Fornecedor',
-    headers: ['Código', 'Razão Social', 'CNPJ', 'Status'],
-    searchPlaceholder: 'Buscar fornecedor por código, razão social ou CNPJ...',
+    headers: ['Código', 'Razão Social', 'Documento', 'Status'],
+    searchPlaceholder: 'Buscar fornecedor por código, razão social, CPF ou CNPJ...',
     filters: [
       { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: FOR-001' },
       { key: 'razao_social', label: 'Razão Social / Nome', type: 'text', placeholder: 'Nome ou razão...' },
-      { key: 'cnpj', label: 'CNPJ', type: 'text', placeholder: '00.000.000/0000-00' },
+      { key: 'cnpj', label: 'CPF / CNPJ', type: 'text', placeholder: 'CPF ou CNPJ' },
       { key: 'status', label: 'Status', type: 'select', options: statusOptions },
     ],
   }, async () => (await FornecedoresService.list()).map((item): LookupRow => {
     const codigo = formatSystemCode('fornecedores', item)
+    const documento = item.cnpj || item.cpf || '—'
     return {
       id: String(item.id),
       display: `${codigo} - ${item.razao_social}`,
-      cells: [codigo, item.razao_social, item.cnpj, statusLabel(item.status)],
-      data: { id: String(item.id), codigo, razao_social: item.razao_social, cnpj: item.cnpj, status: statusLabel(item.status) },
+      cells: [codigo, item.razao_social, documento, statusLabel(item.status)],
+      data: { id: String(item.id), codigo, razao_social: item.razao_social, cnpj: item.cnpj, cpf: item.cpf, status: statusLabel(item.status) },
     }
   }))
 }

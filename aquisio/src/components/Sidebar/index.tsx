@@ -142,6 +142,7 @@ function TenantSwitcher() {
   }
 
   const choose = (option: TenantOption) => {
+    if (option.empresa.selectable === false) return
     closeMenu()
     setSearch('')
     if (option.type === 'empresa') {
@@ -230,10 +231,11 @@ function TenantSwitcher() {
                   className={`sidebar__tenant-option${isEmpresa ? ' sidebar__tenant-option--company' : ' sidebar__tenant-option--branch'}${index === activeIndex ? ' sidebar__tenant-option--active' : ''}`}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => choose(option)}
+                  disabled={option.empresa.selectable === false}
                 >
                   <span>{isEmpresa ? 'Empresa' : 'Filial'}</span>
                   <strong>{name}</strong>
-                  <small>{detail}</small>
+                  <small>{detail}{option.empresa.selectable === false ? ' · Inativa' : ''}</small>
                 </button>
               )
             })}

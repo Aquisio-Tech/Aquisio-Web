@@ -7,6 +7,7 @@ import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import './style.css'
 import type { SolicitacaoItemView } from '../../../../services/viewMappers'
+import { authService } from '../../../../services/authService'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -34,6 +35,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const canDelegateCreate = authService.getUsuario()?.permissions?.includes('solicitacoes.create.delegated') ?? false
 
   const handleReset = () => {
     setForm(emptyForm())
@@ -48,8 +50,18 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
   useEffect(() => {
     if (isOpen) {
       handleReset()
+      const user = authService.getUsuario()
+      if (user && !canDelegateCreate) {
+        setForm(prev => ({
+          ...prev,
+          departamentoId: user.departamento ? String(user.departamento.id) : '',
+          departamentoNome: user.departamento?.nome ?? '',
+          solicitanteId: String(user.id),
+          solicitanteNome: user.nome,
+        }))
+      }
     }
-  }, [isOpen])
+  }, [isOpen, canDelegateCreate])
 
   const handleClose = () => {
     handleReset()
@@ -173,9 +185,10 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                     setForm(prev => ({ ...prev, departamentoId: id, departamentoNome: display }))
                   })
                 }}
-                onLookupMatch={(id) => {
-                  setForm(prev => ({ ...prev, departamentoId: id }))
-                }}
+                 onLookupMatch={(id) => {
+                   setForm(prev => ({ ...prev, departamentoId: id }))
+                 }}
+                 disabled={!canDelegateCreate}
               />
               <FormField
                 label="Solicitante"
@@ -191,17 +204,19 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                     setForm(prev => ({ ...prev, solicitanteId: id, solicitanteNome: display }))
                   })
                 }}
-                onLookupMatch={(id) => {
-                  setForm(prev => ({ ...prev, solicitanteId: id }))
-                }}
+                 onLookupMatch={(id) => {
+                   setForm(prev => ({ ...prev, solicitanteId: id }))
+                 }}
+                 disabled={!canDelegateCreate}
               />
             </div>
             <div style={{ marginTop: '16px' }}>
               <FormField
                 label="Justificativa"
                 required
-                error={fieldErrors.justificativa}
-                value={form.justificativa}
+                 error={fieldErrors.justificativa}
+                 type="textarea"
+                 value={form.justificativa}
                 onChange={(v) => setForm(prev => ({ ...prev, justificativa: v }))}
                 placeholder="Motivo da solicitação de compra..."
               />

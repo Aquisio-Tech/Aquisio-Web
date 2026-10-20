@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { authService } from '../services/authService'
-import { ApiError, readTenantContext } from '../services/api'
+import { ApiError, clearTenantContext, readTenantContext } from '../services/api'
 import { normalizeEmpresa, tenantService, type Empresa, type Estabelecimento } from '../services/tenantService'
 
 type TenantState = {
@@ -37,28 +37,38 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (!authService.isAuthenticated()) {
       setLoading(false)
       setInitialized(true)
-      setEmpresas([])
-      setSelected(null)
+       setEmpresas([])
+       setSelected(null)
+       clearTenantContext()
       return
     }
     setLoading(true)
     setError(null)
     try {
-        const data = await tenantService.list()
-        setEmpresas(data)
-        const current = selected && data.find((item) => item.id === selected.empresaId)
-        const empresa = current ?? data[0]
+         const result = await tenantService.list()
+         const data = result.empresas
+         setEmpresas(data)
+         const serverContext = result.contexto
+         const serverSelected = serverContext?.empresa_id && serverContext?.estabelecimento_id
+           ? { empresaId: serverContext.empresa_id, estabelecimentoId: serverContext.estabelecimento_id }
+           : null
+         const effectiveSelected = serverSelected ?? selected
+         const current = effectiveSelected && data.find((item) => item.id === effectiveSelected.empresaId && item.selectable !== false)
+         const empresa = current ?? data.find((item) => item.selectable !== false)
         if (empresa) {
           const estabelecimentos = Array.isArray(empresa.estabelecimentos) ? empresa.estabelecimentos : []
-          const estabelecimentoSelecionado = selected && current
-            ? estabelecimentos.find((item) => item.id === selected.estabelecimentoId)
+           const estabelecimentoSelecionado = effectiveSelected && current
+             ? estabelecimentos.find((item) => item.id === effectiveSelected.estabelecimentoId)
             : undefined
           const estabelecimento = estabelecimentoSelecionado ?? estabelecimentos.find((item) => item.matriz) ?? estabelecimentos[0]
           const next = { empresaId: empresa.id, estabelecimentoId: estabelecimento?.id }
-          if (!selected || selected.empresaId !== next.empresaId || selected.estabelecimentoId !== next.estabelecimentoId) {
+           if (!selected || selected.empresaId !== next.empresaId || selected.estabelecimentoId !== next.estabelecimentoId) {
             setSelected(next)
             persistTenantContext(next)
-          }
+        } else {
+          setSelected(null)
+          clearTenantContext()
+        }
        }
     } catch (cause) {
       const message = cause instanceof ApiError
@@ -88,14 +98,14 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     setError(null)
     try {
-      await tenantService.select(empresaId, estabelecimentoId)
-      const value = { empresaId, estabelecimentoId }
+       const effective = await tenantService.select(empresaId, estabelecimentoId)
+       const value = { empresaId: effective.empresa_id ?? effective.empresa?.id ?? empresaId, estabelecimentoId: effective.estabelecimento_id ?? effective.estabelecimento?.id }
       setSelected(value)
       persistTenantContext(value)
       window.dispatchEvent(new Event('aquisio:tenant-change'))
       window.location.reload()
-    } catch {
-      setError('Não foi possível trocar o contexto.')
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Não foi possível trocar o contexto.')
     } finally { setLoading(false) }
   }, [])
 

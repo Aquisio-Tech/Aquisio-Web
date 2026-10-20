@@ -161,11 +161,16 @@ class ProcurementLifecycleTest extends TestCase
         // -------------------------------------------------------------
         Sanctum::actingAs($comprador);
 
+        $this->postJson(route('cotacoes.store'), [
+            'solicitacao_produto_id' => $solicitacaoId,
+            'comprador_responsavel_id' => $comprador->id,
+            'data_encerramento' => now()->subDay()->toDateString(),
+            'fornecedores' => [$fornecedorA->id, $fornecedorB->id],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['data_encerramento']);
+
         $resCotacao = $this->postJson(route('cotacoes.store'), [
             'solicitacao_produto_id' => $solicitacaoId,
             'comprador_responsavel_id' => $comprador->id,
-            'data_abertura' => now()->toDateString(),
-            'data_encerramento' => now()->addDays(5)->toDateString(),
             'observacao' => 'Cotação de monitores com urgência',
             'fornecedores' => [$fornecedorA->id, $fornecedorB->id],
             'itens' => [
@@ -182,6 +187,8 @@ class ProcurementLifecycleTest extends TestCase
         $resCotacao->assertStatus(201);
         $cotacaoId = $resCotacao->json('data.id');
         $this->assertEquals('aberto', $resCotacao->json('data.status'));
+        $this->assertSame(now()->toDateString(), substr($resCotacao->json('data.data_abertura'), 0, 10));
+        $this->assertSame(now()->addDays(10)->toDateString(), substr($resCotacao->json('data.data_encerramento'), 0, 10));
 
         // Obter itens da cotação e tokens dos fornecedores
         $cotacaoItem = DB::table('cotacao_item')

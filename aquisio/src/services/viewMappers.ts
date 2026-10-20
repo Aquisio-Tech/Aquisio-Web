@@ -204,7 +204,7 @@ export function mapFornecedorToView(f: Fornecedor): FornecedorView {
     codigo: formatSystemCode('fornecedores', f),
     razaoSocial: f.razao_social,
     nomeFantasia: f.nome_fantasia ?? undefined,
-    documento: isCpf ? formatarCpf(String(typed.cpf ?? '')) : formatarCnpj(f.cnpj),
+    documento: isCpf ? formatarCpf(String(typed.cpf ?? '')) : formatarCnpj(f.cnpj ?? ''),
     cnpj: f.cnpj ? formatarCnpj(f.cnpj) : '',
     email: f.email ?? undefined,
      telefone: f.telefone ? maskTelefone(f.telefone) : undefined,
@@ -620,7 +620,7 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
       return ocs.map((oc: any) => oc.numero ? `OC-${numeroBR(oc.numero, 3)}` : `#${oc.id}`).join(', ')
     })(),
     fornecedor: n.fornecedor?.razao_social ?? '',
-    cnpjFornecedor: n.fornecedor?.cnpj,
+    cnpjFornecedor: n.fornecedor?.cnpj ?? undefined,
     chaveAcesso: n.chave_acesso,
     dataEmissao: dataBR(n.data_emissao),
     dataEntrada: dataBR(n.data_entrada ?? n.criado_em),

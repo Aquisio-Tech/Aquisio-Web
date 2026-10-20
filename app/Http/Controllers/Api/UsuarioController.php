@@ -33,11 +33,27 @@ class UsuarioController extends BaseApiController
     protected function indexQuery(): Builder
     {
         $empresaId = app(EmpresaContext::class)->empresaId();
-        $query = $this->newQuery()
-            ->whereHas('departamento', fn (Builder $departmentQuery): Builder => $departmentQuery
-                ->where('departamento.empresa_id', $empresaId))
-            ->with('departamento');
         $actor = request()->user();
+        $query = $actor?->isRoot() ? Usuario::query()
+            ->where(function (Builder $userQuery) use ($empresaId): void {
+                $userQuery->where('usuario.empresa_id', $empresaId)
+                    ->orWhere(function (Builder $rootQuery): void {
+                        $rootQuery->where('usuario.perfil', PerfilUsuario::Superadmin->value)
+                            ->whereRaw("LOWER(TRIM(usuario.email)) = 'root@scopi.com'");
+                    });
+            }) : $this->newQuery();
+        $query->where(function (Builder $userQuery) use ($empresaId, $actor): void {
+            $userQuery->whereHas('departamento', fn (Builder $departmentQuery): Builder => $departmentQuery
+                ->where('departamento.empresa_id', $empresaId));
+
+            if ($actor?->isRoot()) {
+                $userQuery->orWhere(function (Builder $rootQuery): void {
+                    $rootQuery->where('usuario.perfil', PerfilUsuario::Superadmin->value)
+                        ->whereRaw("LOWER(TRIM(usuario.email)) = 'root@scopi.com'");
+                });
+            }
+        })
+            ->with('departamento');
         $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId() ?? request()->query('estabelecimento_id');
 
         if ($actor?->perfil === PerfilUsuario::Gerente->value
@@ -71,9 +87,7 @@ class UsuarioController extends BaseApiController
     protected function findOrFailById($id): Model
     {
         $actor = request()->user();
-        $query = $actor?->hasPerfil(PerfilUsuario::Superadmin->value)
-            ? Usuario::query()->where($this->lookupColumn(), $id)
-            : $this->newQuery()->where($this->lookupColumn(), $id);
+        $query = $this->newQuery()->where($this->lookupColumn(), $id);
 
         if ($actor?->perfil === PerfilUsuario::Gerente->value
             && ! in_array('usuarios.manage', $actor->permissoes, true)) {
@@ -123,12 +137,12 @@ class UsuarioController extends BaseApiController
         $actor = request()->user();
         $requestedProfile = $data['perfil'] ?? null;
         $target = $isUpdate
-            ? Usuario::query()->findOrFail(request()->route('usuario') ?? request()->route('id'))
+            ? $this->findOrFailById(request()->route('usuario') ?? request()->route('id'))
             : null;
 
         if (array_key_exists('email', $data)) {
             $requestedEmail = mb_strtolower(trim((string) $data['email']));
-            $changesToRootEmail = $requestedEmail === 'root@aquisio.com';
+            $changesToRootEmail = $requestedEmail === 'root@scopi.com';
             $changesRootEmail = $target?->isRoot() && $requestedEmail !== mb_strtolower(trim((string) $target->email));
 
             if ((! $actor?->isRoot() && $changesToRootEmail) || (! $actor?->isRoot() && $changesRootEmail)) {
@@ -249,13 +263,27 @@ class UsuarioController extends BaseApiController
 
     private function syncEstabelecimento(Model $record, Request $request): void
     {
-        if (! $request->has('estabelecimento_id')) {
+        $estabelecimentoId = $request->input('estabelecimento_id')
+            ?? app(EmpresaContext::class)->estabelecimentoId();
+
+        if ($estabelecimentoId === null) {
             return;
         }
 
-        $estabelecimentoId = (int) $request->input('estabelecimento_id');
+        $estabelecimento = Estabelecimento::query()
+            ->whereKey($estabelecimentoId)
+            ->where('empresa_id', app(EmpresaContext::class)->empresaId())
+            ->where('status', true)
+            ->first();
+
+        if ($estabelecimento === null) {
+            throw ValidationException::withMessages([
+                'estabelecimento_id' => ['O estabelecimento selecionado não pertence à empresa ativa ou está inativo.'],
+            ]);
+        }
+
         $record->estabelecimentos()->syncWithoutDetaching([
-            $estabelecimentoId => [
+            $estabelecimento->id => [
                 'departamento_id' => $record->departamento_id,
                 'perfil' => $record->perfil,
                 'status' => true,

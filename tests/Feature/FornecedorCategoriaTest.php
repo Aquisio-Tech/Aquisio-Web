@@ -43,6 +43,58 @@ class FornecedorCategoriaTest extends TestCase
         $this->assertDatabaseHas('fornecedor_categoria', ['fornecedor_id' => $fornecedor->id, 'categoria_id' => $categoriaB->id]);
     }
 
+    public function test_fornecedores_index_carrega_relacionamentos_do_schema_atual(): void
+    {
+        $categoria = Categoria::create(['empresa_id' => $this->empresa->id, 'nome' => 'AQUISIO Index', 'status' => true]);
+        $fornecedor = Fornecedor::create([
+            'empresa_id' => $this->empresa->id,
+            'tipo_documento' => 'cnpj',
+            'razao_social' => 'AQUISIO Fornecedor Index',
+            'cnpj' => '04252011000110',
+            'status' => true,
+        ]);
+        $fornecedor->categorias()->attach($categoria);
+        $this->autenticar();
+
+        $this->withHeaders($this->contexto())
+            ->getJson(route('fornecedores.index'))
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $fornecedor->id)
+            ->assertJsonPath('data.0.categorias.0.id', $categoria->id)
+            ->assertJsonPath('data.0.matriz', null);
+    }
+
+    public function test_fornecedores_lookup_retorna_cpf_e_cnpj_sem_exigir_codigo(): void
+    {
+        $cnpj = Fornecedor::create([
+            'empresa_id' => $this->empresa->id,
+            'tipo_documento' => 'cnpj',
+            'razao_social' => 'AQUISIO CNPJ Lookup',
+            'cnpj' => '04252011000110',
+            'status' => true,
+        ]);
+        $cpf = Fornecedor::create([
+            'empresa_id' => $this->empresa->id,
+            'tipo_documento' => 'cpf',
+            'razao_social' => 'AQUISIO CPF Lookup',
+            'cpf' => '12345678901',
+            'status' => true,
+        ]);
+        $this->autenticar();
+
+        $this->withHeaders($this->contexto())
+            ->getJson(route('fornecedores.index').'?per_page=all&search=12345678901')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $cpf->id)
+            ->assertJsonMissingPath('data.0.codigo');
+
+        $this->withHeaders($this->contexto())
+            ->getJson(route('fornecedores.index').'?per_page=all&search=AQUISIO')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $cnpj->id])
+            ->assertJsonFragment(['id' => $cpf->id]);
+    }
+
     public function test_fornecedor_da_aquisio_vincula_filial_a_matriz(): void
     {
         $matriz = Fornecedor::create(['empresa_id' => $this->empresa->id, 'tipo_documento' => 'cnpj', 'razao_social' => 'AQUISIO Fornecedor Matriz', 'cnpj' => '34567890000161', 'status' => true]);

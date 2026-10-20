@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ClienteSaasStatus;
 use App\Events\EstabelecimentoInativado;
 use App\Models\ClienteSaas;
 use App\Models\Empresa;
@@ -37,17 +38,22 @@ final class TenantController extends BaseApiController
     public function empresas(Request $request): JsonResponse
     {
         $usuario = $request->user();
-        $query = Empresa::query()->ativaParaContexto()->orderBy('id', 'asc');
+        $query = Empresa::query()->orderBy('id', 'asc');
 
         if ($usuario->isRoot()) {
-            $query->with(['estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true)]);
+            $query->with([
+                'clienteSaas',
+                'estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true),
+            ]);
         } elseif ($usuario->empresa_id === null) {
             $query->whereKey(-1);
         } elseif (in_array($usuario->perfil, ['administrador', 'superadmin'], true)) {
-            $query->whereKey($usuario->empresa_id)
+            $query->ativaParaContexto()
+                ->whereKey($usuario->empresa_id)
                 ->with(['estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true)]);
         } else {
-            $query->whereKey($usuario->empresa_id)
+            $query->ativaParaContexto()
+                ->whereKey($usuario->empresa_id)
                 ->whereHas('estabelecimentos', function (Builder $estabelecimentos) use ($usuario): void {
                     $estabelecimentos->where('status', true)
                         ->whereHas('usuarios', fn (Builder $usuarios): Builder => $usuarios
@@ -63,7 +69,20 @@ final class TenantController extends BaseApiController
 
         $empresas = $query->orderBy('razao_social')->get();
 
-        $response = ['data' => $empresas];
+        if ($usuario->isRoot()) {
+            $empresas->each(function (Empresa $empresa): void {
+                $empresa->setAttribute('selectable', $empresa->status
+                    && ($empresa->cliente_saas_id === null || $empresa->clienteSaas?->status === ClienteSaasStatus::Ativo));
+                $empresa->unsetRelation('clienteSaas');
+            });
+        }
+
+        $context = app(EmpresaContext::class);
+        try {
+            $context->resolve($request, $usuario);
+        } catch (\Throwable) {
+        }
+        $response = ['data' => $empresas, 'contexto' => ['empresa' => $context->empresa(), 'estabelecimento' => $context->estabelecimento()]];
         if ($usuario->empresa_id === null && ! $usuario->isRoot()) {
             $response['onboarding_required'] = true;
             $response['onboarding_reason'] = 'empresa_nao_configurada';
@@ -118,7 +137,7 @@ final class TenantController extends BaseApiController
         $context = app(EmpresaContext::class);
         $query = in_array($request->user()->perfil, ['superadmin', 'administrador'], true)
             ? Estabelecimento::query()->where('empresa_id', $context->empresaId())
-            : $request->user()->estabelecimentos()->where('empresa_id', $context->empresaId())->wherePivot('status', true);
+            : $request->user()->estabelecimentos()->where('empresa_id', $context->empresaId())->where('usuario_estabelecimento.status', true);
 
         return response()->json([
             'data' => $query->where('status', true)->orderBy('matriz', 'desc')->orderBy('nome')->get(),
@@ -153,10 +172,15 @@ final class TenantController extends BaseApiController
             $request->headers->remove('X-Estabelecimento-Id');
         }
         app(EmpresaContext::class)->resolve($request, $request->user());
+        $context = app(EmpresaContext::class);
+        if ($request->hasSession()) {
+            $request->session()->put(['tenant.empresa_id' => $context->empresaId(), 'tenant.estabelecimento_id' => $context->estabelecimentoId()]);
+        }
 
         return response()->json(['data' => [
             'empresa' => app(EmpresaContext::class)->empresa(),
-            'estabelecimento' => app(EmpresaContext::class)->estabelecimento(),
+            'estabelecimento' => $context->estabelecimento(),
+            'empresa_id' => $context->empresaId(), 'estabelecimento_id' => $context->estabelecimentoId(),
         ]]);
     }
 

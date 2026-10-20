@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
+use App\Models\Usuario;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -88,7 +89,7 @@ class SolicitacaoProdutoController extends BaseApiController
         $data = $this->mapCodigoParaNumero(parent::prepareData($data, $isUpdate), $isUpdate);
 
         $user = auth()->user();
-        if ($user?->perfil === 'usuario') {
+        if (! $isUpdate && $user !== null && ! $this->canCreateDelegatedSolicitacao($user)) {
             $data['usuario_solicitante_id'] = $user->id;
             $data['departamento_solicitante_id'] = $user->departamento_id;
             unset($data['gerente_responsavel_id'], $data['data_autorizacao'], $data['status']);
@@ -108,7 +109,7 @@ class SolicitacaoProdutoController extends BaseApiController
     {
         $data = $request->all();
         $usuario = $request->user();
-        if ($usuario?->perfil === 'usuario') {
+        if ($usuario !== null && ! $this->canCreateDelegatedSolicitacao($usuario)) {
             $data['usuario_solicitante_id'] = $usuario->id;
             $data['departamento_solicitante_id'] = $usuario->departamento_id;
         }
@@ -186,12 +187,18 @@ class SolicitacaoProdutoController extends BaseApiController
         }
     }
 
+    private function canCreateDelegatedSolicitacao(Usuario $user): bool
+    {
+        return in_array('solicitacoes.create.delegated', $user->permissoes_efetivas, true);
+    }
+
     protected function loadRelations(Model $record): Model
     {
         $itens = DB::table('solicitacao_produto_item as spi')
             ->join('produto as p', 'p.id', '=', 'spi.produto_id')
             ->where('spi.solicitacao_produto_id', $record->id)
             ->whereNull('spi.deletado_em')
+            ->whereNull('p.deletado_em')
             ->select('spi.id', 'spi.produto_id', 'p.codigo as produto_codigo', 'p.nome as produto_nome', 'spi.quantidade', 'spi.observacao')
             ->get();
 

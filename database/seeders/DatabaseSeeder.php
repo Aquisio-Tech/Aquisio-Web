@@ -66,14 +66,14 @@ class DatabaseSeeder extends Seeder
         // ── Usuário raiz do sistema ──────────────────────────────────────────
         $dep = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'TI')->firstOrFail();
 
-        $admin = Usuario::where('email', 'root@aquisio.com')->first() ?? new Usuario(['email' => 'root@aquisio.com']);
+        $admin = Usuario::where('email', 'root@scopi.com')->first() ?? new Usuario(['email' => 'root@scopi.com']);
         $admin->fill(
             [
                 'matricula' => 'ROOT001',
                 'departamento_id' => $dep->id,
                 'empresa_id' => null,
                 'nome' => 'Root AQUISIO',
-                'email' => 'root@aquisio.com',
+                'email' => 'root@scopi.com',
                 'contato' => '(11) 99999-9999',
                 'perfil' => 'superadmin',
                 'status' => true,

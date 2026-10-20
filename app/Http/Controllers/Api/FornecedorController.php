@@ -8,6 +8,7 @@ use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -36,12 +37,22 @@ class FornecedorController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
-        return parent::indexQuery()->with(['categorias:id,nome,reservada', 'endereco']);
+        $relations = ['categorias:id,nome,reservada'];
+        if (Schema::hasColumns('endereco', ['enderecavel_id', 'enderecavel_type'])) {
+            $relations[] = 'endereco';
+        }
+
+        return parent::indexQuery()->with($relations);
     }
 
     protected function loadRelations(Model $record): Model
     {
-        return $record->loadMissing(['categorias:id,nome,reservada', 'endereco', 'matriz:id,razao_social,cnpj', 'filiais:id,razao_social,cnpj']);
+        $relations = ['categorias:id,nome,reservada', 'matriz:id,razao_social,cnpj,cpf,fornecedor_matriz_id', 'filiais:id,razao_social,cnpj,cpf,fornecedor_matriz_id'];
+        if (Schema::hasColumns('endereco', ['enderecavel_id', 'enderecavel_type'])) {
+            $relations[] = 'endereco';
+        }
+
+        return $record->loadMissing($relations);
     }
 
     protected function storeRules(): array

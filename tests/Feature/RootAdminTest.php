@@ -37,7 +37,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-TEST'], ['nome' => 'Root Test', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-TEST', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $clienteSaas = ClienteSaas::create([
@@ -57,7 +57,7 @@ class RootAdminTest extends TestCase
         ])->assertCreated();
     }
 
-    public function test_root_visualiza_todas_as_empresas_ativas_no_seletor(): void
+    public function test_root_visualiza_todas_as_empresas_nao_excluidas_no_seletor_e_so_seleciona_operacionais(): void
     {
         $root = $this->createRoot();
         $cliente = ClienteSaas::create([
@@ -75,17 +75,21 @@ class RootAdminTest extends TestCase
         $response = $this->getJson(route('auth.contextos'))
             ->assertOk();
 
-        $response->assertJsonCount(2, 'data')
+        $response->assertJsonCount(3, 'data')
             ->assertJsonFragment(['id' => $this->empresa->id, 'status' => true])
             ->assertJsonFragment(['id' => $outraEmpresa->id, 'status' => true])
             ->assertJsonFragment(['id' => $outroEstabelecimento->id, 'status' => true])
-            ->assertJsonMissing(['id' => $estabelecimentoInativo->id, 'status' => false])
-            ->assertJsonMissing(['id' => $empresaInativa->id, 'status' => false]);
+            ->assertJsonMissingPath('data.1.estabelecimentos.1')
+            ->assertJsonFragment(['id' => $empresaInativa->id, 'status' => false, 'selectable' => false]);
 
         $this->postJson(route('auth.contexto.selecionar'), [
             'empresa_id' => $outraEmpresa->id,
             'estabelecimento_id' => $outroEstabelecimento->id,
         ])->assertOk()->assertJsonPath('data.estabelecimento.id', $outroEstabelecimento->id);
+
+        $this->postJson(route('auth.contexto.selecionar'), [
+            'empresa_id' => $empresaInativa->id,
+        ])->assertStatus(422);
     }
 
     public function test_root_visualiza_e_seleciona_empresa_ativa_sem_cliente_saas(): void
@@ -100,7 +104,7 @@ class RootAdminTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['id' => $empresaSemCliente->id, 'status' => true])
             ->assertJsonFragment(['id' => $estabelecimento->id, 'status' => true])
-            ->assertJsonMissing(['id' => $empresaInativa->id, 'status' => false]);
+            ->assertJsonFragment(['id' => $empresaInativa->id, 'status' => false, 'selectable' => false]);
 
         $this->postJson(route('auth.contexto.selecionar'), [
             'empresa_id' => $empresaSemCliente->id,
@@ -125,10 +129,9 @@ class RootAdminTest extends TestCase
 
         $this->getJson(route('auth.contextos'))
             ->assertOk()
+            ->assertJsonCount(1, 'data')
             ->assertJsonFragment(['id' => $this->empresa->id])
-            ->assertJsonFragment(['id' => $this->estabelecimento->id])
-            ->assertJsonMissing(['id' => $foraDoEscopo->id])
-            ->assertJsonMissing(['id' => $naoVinculado->id]);
+            ->assertJsonFragment(['id' => $this->estabelecimento->id]);
 
         $this->postJson(route('auth.contexto.selecionar'), [
             'empresa_id' => $outraEmpresa->id,
@@ -141,7 +144,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-MIG'], ['nome' => 'Root Mig', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-MIG', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $outraEmpresa = Empresa::factory()->create(['cliente_saas_id' => $this->empresa->cliente_saas_id]);
@@ -161,7 +164,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-LINK'], ['nome' => 'Root Link', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-LINK', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $empresaInativa = Empresa::factory()->create(['status' => false, 'cliente_saas_id' => $this->empresa->cliente_saas_id]);
@@ -180,7 +183,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-LINK-2'], ['nome' => 'Root Link 2', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-LINK-2', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $filial = Estabelecimento::factory()->create(['empresa_id' => $this->empresa->id]);
@@ -300,9 +303,9 @@ class RootAdminTest extends TestCase
 
         $this->getJson(route('auth.contextos'))
             ->assertOk()
+            ->assertJsonCount(1, 'data')
             ->assertJsonFragment(['id' => $this->empresa->id])
-            ->assertJsonMissing(['id' => $outraEmpresa->id])
-            ->assertJsonMissing(['id' => $foraDoEscopo->id]);
+            ->assertJsonMissingPath('data.1');
 
         $this->postJson(route('auth.contexto.selecionar'), [
             'empresa_id' => $outraEmpresa->id,
@@ -359,8 +362,8 @@ class RootAdminTest extends TestCase
 
         $this->getJson(route('auth.contextos'))
             ->assertOk()
-            ->assertJsonMissing(['id' => $empresa->id])
-            ->assertJsonMissing(['id' => $estabelecimento->id]);
+            ->assertJsonFragment(['id' => $empresa->id, 'selectable' => false])
+            ->assertJsonFragment(['id' => $estabelecimento->id, 'status' => true]);
 
         $this->postJson(route('auth.contexto.selecionar'), [
             'empresa_id' => $empresa->id,
@@ -378,7 +381,7 @@ class RootAdminTest extends TestCase
     {
         $root = Usuario::factory()->create($attributes + [
             'perfil' => 'superadmin',
-            'email' => 'root@aquisio.com',
+            'email' => 'root@scopi.com',
         ]);
         $root->forceFill(['empresa_id' => null])->saveQuietly();
 

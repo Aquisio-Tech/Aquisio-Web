@@ -46,6 +46,8 @@ export default function Modal({
   const modalRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const restoreFocusRef = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
   // Handle ESC key
   useEffect(() => {
     const modalId = titleId
@@ -54,7 +56,7 @@ export default function Modal({
       if (e.key === 'Escape') {
         // Only close if this modal is the top-most one
         if (activeModals[activeModals.length - 1] === modalId) {
-          onClose()
+          onCloseRef.current()
         }
       }
       if (e.key === 'Tab' && activeModals[activeModals.length - 1] === modalId) {
@@ -84,7 +86,7 @@ export default function Modal({
         restoreFocusRef.current?.focus()
       }
     }
-  }, [isOpen, onClose, titleId])
+  }, [isOpen, titleId])
 
   if (!isOpen) return null
 

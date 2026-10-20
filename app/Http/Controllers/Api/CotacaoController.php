@@ -88,7 +88,7 @@ class CotacaoController extends BaseApiController
             'solicitacoes_produto_ids.*' => ['integer', 'distinct', 'exists:solicitacao_produto,id'],
             'comprador_responsavel_id' => ['sometimes', 'integer', 'exists:usuario,id'],
             'data_abertura' => ['sometimes', 'nullable', 'date', 'after_or_equal:today'],
-            'data_encerramento' => ['sometimes', 'nullable', 'date', 'after:data_abertura', 'after:today'],
+            'data_encerramento' => ['sometimes', 'nullable', 'date', Rule::when($this->isClosingStatusTransition($id), ['after_or_equal:data_abertura', 'after_or_equal:today'], ['after:data_abertura', 'after:today'])],
             'status' => ['sometimes', 'string', Rule::in($this->allowedStatusTransitions($id))],
             'observacao' => ['sometimes', 'nullable', 'string'],
             'fornecedores' => ['sometimes', 'array'],
@@ -102,8 +102,25 @@ class CotacaoController extends BaseApiController
         ];
     }
 
+    private function isClosingStatusTransition(int $id): bool
+    {
+        $status = mb_strtolower(trim((string) request()->input('status', '')));
+        $status = [
+            'fechada' => 'fechado',
+            'concluída' => 'concluido',
+            'concluida' => 'concluido',
+            'cancelada' => 'cancelado',
+        ][$status] ?? $status;
+
+        return in_array($status, ['fechado', 'concluido', 'cancelado'], true)
+            && in_array($status, $this->allowedStatusTransitions($id), true);
+    }
+
     protected function prepareData(array $data, bool $isUpdate = false): array
     {
+        if (! $isUpdate && app(EmpresaContext::class)->estabelecimentoId() === null) {
+            throw ValidationException::withMessages(['estabelecimento_id' => ['Selecione um estabelecimento antes de criar uma cotação.']]);
+        }
         if (array_key_exists('solicitacao_produto_ids', $data) && ! array_key_exists('solicitacoes_produto_ids', $data)) {
             $data['solicitacoes_produto_ids'] = $data['solicitacao_produto_ids'];
         }
@@ -129,6 +146,17 @@ class CotacaoController extends BaseApiController
             $data['status'] = 'aberto';
         }
 
+        if (! $isUpdate) {
+            $data['data_abertura'] ??= today()->toDateString();
+            $data['data_encerramento'] ??= today()->addDays(10)->toDateString();
+        }
+
+        if (! empty($data['status'])) {
+            $st = mb_strtolower(trim($data['status']));
+            $map = ['aberta' => 'aberto', 'fechada' => 'fechado', 'concluída' => 'concluido', 'concluida' => 'concluido', 'cancelada' => 'cancelado'];
+            $data['status'] = $map[$st] ?? $st;
+        }
+
         $this->validateBuyer($data);
         $this->validateDates($data);
         if (! empty($data['periodo']) && is_string($data['periodo'])) {
@@ -139,12 +167,6 @@ class CotacaoController extends BaseApiController
             }
         }
 
-        if (! empty($data['status'])) {
-            $st = mb_strtolower(trim($data['status']));
-            $map = ['aberta' => 'aberto', 'fechada' => 'fechado', 'concluída' => 'concluido', 'concluida' => 'concluido', 'cancelada' => 'cancelado'];
-            $data['status'] = $map[$st] ?? $st;
-        }
-
         return $data;
     }
 
@@ -152,22 +174,20 @@ class CotacaoController extends BaseApiController
     {
         $user = Auth::user();
         $context = app(EmpresaContext::class);
-        $candidate = $user?->empresa_id === $context->empresaId() ? $user : null;
+        $candidate = $user?->status && ($user->empresa_id === $context->empresaId() || $user->isRoot()) ? $user : null;
 
-        if ($candidate?->status) {
+        if ($candidate?->status && ($candidate->isRoot() || in_array($candidate->perfil, ['administrador', 'comprador', 'gerente'], true))) {
             return (int) $candidate->id;
         }
 
-        $candidate = Usuario::query()
+        $candidateQuery = Usuario::query()
             ->where('empresa_id', $context->empresaId())
             ->where('status', true)
             ->whereIn('perfil', ['administrador', 'comprador', 'gerente'])
-            ->when($context->estabelecimentoId() !== null, fn ($query) => $query->whereHas('estabelecimentos', fn ($estabelecimentos) => $estabelecimentos
+            ->when($context->estabelecimentoId() !== null && ! $user?->hasPerfil(['administrador', 'superadmin']), fn ($query) => $query->whereHas('estabelecimentos', fn ($estabelecimentos) => $estabelecimentos
                 ->whereKey($context->estabelecimentoId())
-                ->where('usuario_estabelecimento.status', true)))
-            ->orderByRaw("FIELD(perfil, 'administrador', 'comprador', 'gerente')")
-            ->orderBy('id')
-            ->first();
+                ->where('usuario_estabelecimento.status', true)));
+        $candidate = $candidateQuery->orderByRaw("FIELD(perfil, 'administrador', 'comprador', 'gerente')")->orderBy('id')->first();
 
         if ($candidate === null) {
             throw ValidationException::withMessages([
@@ -185,28 +205,51 @@ class CotacaoController extends BaseApiController
         }
 
         $context = app(EmpresaContext::class);
-        $buyer = DB::table('usuario')->where('id', $data['comprador_responsavel_id'])
-            ->where('empresa_id', $context->empresaId())->where('status', true)->whereNull('deletado_em')->first();
-        if ($buyer === null) {
+        $buyer = Usuario::query()->whereKey($data['comprador_responsavel_id'])
+            ->where('status', true)->whereNull('deletado_em')->first();
+        $buyerBelongsToContext = $buyer?->empresa_id === $context->empresaId()
+            || ($buyer?->isRoot() && Auth::user()?->isRoot());
+        if ($buyer === null || ! $buyerBelongsToContext) {
             throw ValidationException::withMessages(['comprador_responsavel_id' => ['O comprador deve pertencer à empresa selecionada e estar ativo.']]);
         }
-        if ($context->estabelecimentoId() !== null && ! DB::table('usuario_estabelecimento')->where('usuario_id', $buyer->id)
-            ->where('estabelecimento_id', $context->estabelecimentoId())->where('status', true)->exists()) {
+        $hasEstablishmentLink = $context->estabelecimentoId() === null || DB::table('usuario_estabelecimento')->where('usuario_id', $buyer->id)
+            ->where('estabelecimento_id', $context->estabelecimentoId())->where('status', true)->exists();
+        $privilegedOperator = ($buyer->isRoot() && Auth::user()?->isRoot())
+            || (Auth::user()?->hasPerfil(['administrador', 'superadmin'])
+                && in_array($buyer->perfil, ['administrador', 'comprador', 'gerente'], true));
+
+        if (! $hasEstablishmentLink && ! $privilegedOperator) {
             throw ValidationException::withMessages(['comprador_responsavel_id' => ['O comprador deve estar vinculado ao estabelecimento selecionado.']]);
         }
     }
 
+    protected function assertTenantRelations(array $data, bool $requireContext = true): void
+    {
+        $rootBuyer = isset($data['comprador_responsavel_id'])
+            && Auth::user()?->isRoot()
+            && Usuario::query()->whereKey($data['comprador_responsavel_id'])->first()?->isRoot();
+
+        if ($rootBuyer) {
+            unset($data['comprador_responsavel_id']);
+        }
+
+        parent::assertTenantRelations($data, $requireContext);
+    }
+
     private function validateDates(array $data): void
     {
-        $opening = isset($data['data_abertura']) ? Carbon::tryParse($data['data_abertura']) : null;
-        $closing = isset($data['data_encerramento']) ? Carbon::tryParse($data['data_encerramento']) : null;
+        $opening = isset($data['data_abertura']) ? Carbon::parse($data['data_abertura']) : null;
+        $closing = isset($data['data_encerramento']) ? Carbon::parse($data['data_encerramento']) : null;
         if ($opening?->isBefore(today())) {
             throw ValidationException::withMessages(['data_abertura' => ['A data de abertura não pode estar no passado.']]);
         }
-        if ($closing?->isBefore(now())) {
+        if ($closing?->isBefore(today())) {
             throw ValidationException::withMessages(['data_encerramento' => ['A data de encerramento não pode estar no passado.']]);
         }
-        if ($opening && $closing && $closing->lessThanOrEqualTo($opening)) {
+        $status = mb_strtolower(trim((string) ($data['status'] ?? '')));
+        $status = ['fechada' => 'fechado', 'concluída' => 'concluido', 'concluida' => 'concluido', 'cancelada' => 'cancelado'][$status] ?? $status;
+        $isClosingStatus = in_array($status, ['fechado', 'concluido', 'cancelado'], true);
+        if ($opening && $closing && ($isClosingStatus ? $closing->lessThan($opening) : $closing->lessThanOrEqualTo($opening))) {
             throw ValidationException::withMessages(['data_encerramento' => ['A data de encerramento deve ser posterior à abertura.']]);
         }
     }
@@ -513,7 +556,7 @@ class CotacaoController extends BaseApiController
         $status = (string) $this->findOrFailById($id)->status;
 
         return [
-            'aberto' => ['aberto', 'fechado', 'cancelado'],
+            'aberto' => ['aberto', 'fechado', 'concluido', 'cancelado'],
             'fechado' => ['fechado', 'concluido', 'cancelado'],
             'concluido' => ['concluido'],
             'cancelado' => ['cancelado'],
@@ -526,6 +569,7 @@ class CotacaoController extends BaseApiController
             ->join('fornecedor as f', 'f.id', '=', 'cf.fornecedor_id')
             ->where('cf.cotacao_id', $record->id)
             ->whereNull('cf.deletado_em')
+            ->whereNull('f.deletado_em')
             ->select('cf.id', 'cf.fornecedor_id', 'f.razao_social', 'f.nome_fantasia', 'f.email', 'cf.status_convite', 'cf.data_envio', 'cf.data_visualizacao', 'cf.data_resposta', 'cf.validade_proposta', 'cf.numero_envios')
             ->get();
 
@@ -533,6 +577,7 @@ class CotacaoController extends BaseApiController
             ->join('produto as p', 'p.id', '=', 'ci.produto_id')
             ->where('ci.cotacao_id', $record->id)
             ->whereNull('ci.deletado_em')
+            ->whereNull('p.deletado_em')
             ->leftJoin('condicao_pagamento as cp', 'cp.id', '=', 'ci.condicao_pagamento_sugerida_id')
             ->select('ci.id', 'ci.solicitacao_produto_item_id', 'ci.produto_id', 'p.codigo as produto_codigo', 'p.nome as produto_nome', 'ci.quantidade_solicitada', 'ci.condicao_pagamento_sugerida_id', 'cp.descricao as condicao_pagamento_sugerida_label', 'ci.prazo_entrega_sugerido')
             ->get();
@@ -543,6 +588,7 @@ class CotacaoController extends BaseApiController
             ->join('cotacao_fornecedor as cf', 'cf.id', '=', 'cp.cotacao_fornecedor_id')
             ->where('cf.cotacao_id', $record->id)
             ->whereNull('cp.deletado_em')
+            ->whereNull('cf.deletado_em')
             ->select([
                 'cp.id',
                 'cp.cotacao_item_id',
@@ -573,7 +619,7 @@ class CotacaoController extends BaseApiController
 
     public function definirVencedor(Request $request, int $id): JsonResponse
     {
-        $cotacao = Cotacao::findOrFail($id);
+        $cotacao = $this->findOrFailById($id);
         $fornecedorId = (int) $request->input('fornecedor_id');
 
         if (! $fornecedorId) {
@@ -619,7 +665,7 @@ class CotacaoController extends BaseApiController
 
     public function gerarOrdemCompra(int $id): JsonResponse
     {
-        $cotacao = Cotacao::with(['fornecedores', 'itens.produto'])->findOrFail($id);
+        $cotacao = $this->newQuery()->with(['fornecedores', 'itens.produto'])->whereKey($id)->firstOrFail();
 
         $ordemExistente = OrdemCompra::where('cotacao_id', $cotacao->id)->first();
         if ($ordemExistente) {
@@ -716,7 +762,7 @@ class CotacaoController extends BaseApiController
 
     public function reenviarConvite(Request $request, int $id, int $fornecedorId): JsonResponse
     {
-        $cotacao = Cotacao::findOrFail($id);
+        $cotacao = $this->findOrFailById($id);
 
         $convite = DB::table('cotacao_fornecedor')
             ->where('cotacao_id', $cotacao->id)

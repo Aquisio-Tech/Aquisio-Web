@@ -46,7 +46,7 @@ class DemoDataSeeder extends Seeder
         $depFinanceiro = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'FIN')->firstOrFail();
         $depOperacoes = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'OPE')->firstOrFail();
 
-        $root = Usuario::where('email', 'root@aquisio.com')->firstOrFail();
+        $root = Usuario::where('email', 'root@scopi.com')->firstOrFail();
         $rootPassword = env('AQUISIO_ROOT_PASSWORD', 'Admin_Aquisio123');
         $defaultPassword = Hash::make($rootPassword);
 

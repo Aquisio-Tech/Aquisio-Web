@@ -56,7 +56,7 @@ abstract class BaseApiController extends Controller
         if ($search !== '') {
             $columns = match ($table) {
                 'usuario' => ['nome', 'email', 'matricula'],
-                'fornecedor' => ['razao_social', 'nome_fantasia', 'cnpj', 'codigo'],
+                'fornecedor' => ['razao_social', 'nome_fantasia', 'cnpj', 'cpf'],
                 'produto' => ['codigo', 'nome', 'ncm'],
                 'categoria' => ['nome'],
                 'departamento' => ['codigo', 'nome'],
@@ -98,6 +98,9 @@ abstract class BaseApiController extends Controller
         $query = $this->model()::query();
         $context = app(EmpresaContext::class);
         $table = $query->getModel()->getTable();
+        if (in_array($table, ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true) && $context->estabelecimentoId() === null) {
+            throw ValidationException::withMessages(['estabelecimento_id' => ['Selecione um estabelecimento antes de acessar este recurso.']]);
+        }
         if ($context->empresaId() !== null && in_array($table, ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
             $query->where(function (Builder $catalogQuery) use ($table, $context): void {
                 $catalogQuery->whereNull($table.'.empresa_id')->orWhere($table.'.empresa_id', $context->empresaId());
@@ -120,7 +123,7 @@ abstract class BaseApiController extends Controller
     protected function persistData(array $data): array
     {
         unset($data['itens'], $data['fornecedores'], $data['ordens_compra']);
-        unset($data['empresa_id']);
+        unset($data['empresa_id'], $data['estabelecimento_id']);
 
         return $data;
     }
@@ -347,6 +350,9 @@ abstract class BaseApiController extends Controller
         if ($requireContext && $empresaId === null) {
             throw ValidationException::withMessages(['empresa_id' => ['O contexto da empresa é obrigatório.']]);
         }
+        if ($requireContext && app(EmpresaContext::class)->estabelecimentoId() === null && in_array($this->model()::query()->getModel()->getTable(), ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+            throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento selecionado é obrigatório.']]);
+        }
 
         if ($empresaId === null) {
             return;
@@ -444,6 +450,9 @@ abstract class BaseApiController extends Controller
         if ($user !== null && in_array($record->getTable(), ['usuario', 'departamento', 'categoria', 'produto', 'fornecedor', 'condicao_pagamento', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
             $ownership = ['empresa_id' => $context->empresaId() ?? $user->empresa_id];
             if (in_array($record->getTable(), ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+                if ($context->estabelecimentoId() === null) {
+                    throw ValidationException::withMessages(['estabelecimento_id' => ['O estabelecimento selecionado é obrigatório.']]);
+                }
                 $ownership['estabelecimento_id'] = $context->estabelecimentoId();
             }
             $record->forceFill(array_filter($ownership, static fn ($value): bool => $value !== null));
@@ -558,7 +567,9 @@ abstract class BaseApiController extends Controller
                 $child = $existentes[$key];
                 $child->fill($row);
                 $child->setAttribute($foreignKey, $parentId);
-                $child->restore();
+                if (in_array(SoftDeletes::class, class_uses_recursive($child), true)) {
+                    $child->restore();
+                }
                 $child->save();
             } else {
                 $child = new $modelClass;

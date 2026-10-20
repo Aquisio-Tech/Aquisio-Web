@@ -63,6 +63,8 @@ export default function FormField({
   const effectiveLookupEntity = lookupEntity || (type === 'lookup' ? (inferEntityKey(label) || inferEntityKey(rest.placeholder)) : undefined)
 
   const lastMatchRef = useRef<{ id: string, display: string } | null>(null)
+  const onLookupMatchRef = useRef(onLookupMatch)
+  onLookupMatchRef.current = onLookupMatch
   const [entityRows, setEntityRows] = useState<any[]>(() => {
     if ((type === 'lookup' || effectiveLookupEntity) && effectiveLookupEntity) {
       return ENTITY_REGISTRY[effectiveLookupEntity]?.rows || []
@@ -99,44 +101,28 @@ export default function FormField({
     }
   }, [type, effectiveLookupEntity])
 
+  useEffect(() => {
+    if (type !== 'lookup') return
+    const config = effectiveLookupEntity ? ENTITY_REGISTRY[effectiveLookupEntity] : undefined
+    const rows = entityRows.length > 0 ? entityRows : (config?.rows || [])
+    const match = inputValue.trim() && rows.length > 0 ? findLookupMatch(rows, inputValue) : null
+    if (match && (!lastMatchRef.current || lastMatchRef.current.id !== match.id)) {
+      lastMatchRef.current = { id: match.id, display: match.display }
+      onLookupMatchRef.current?.(match.id, match.display)
+    } else if (!match && lastMatchRef.current) {
+      lastMatchRef.current = null
+      onLookupMatchRef.current?.('', '')
+    }
+  }, [type, effectiveLookupEntity, entityRows, inputValue])
+
   if (effectiveLookupEntity && inputValue.trim()) {
     const config = ENTITY_REGISTRY[effectiveLookupEntity]
     const rows = entityRows.length > 0 ? entityRows : (config?.rows || [])
-
-    if (rows.length > 0) {
-      const match = findLookupMatch(rows, inputValue)
-      
-      if (match) {
-        const cleanDesc = match.display.includes(' - ')
-          ? match.display.split(' - ').slice(1).join(' - ')
-          : (match.data?.nome || match.data?.descricao || match.data?.razao_social || match.display)
-
-        // Se não houver descrição explícita, usa a descrição resolvida
-        if (!lookupDisplay) {
-          lookupDisplay = cleanDesc
-        }
-        
-        if (type === 'lookup' && (!lastMatchRef.current || lastMatchRef.current.id !== match.id)) {
-          lastMatchRef.current = { id: match.id, display: match.display }
-          if (onLookupMatch) {
-            setTimeout(() => onLookupMatch(match.id, match.display), 0)
-          }
-        }
-      } else if (!lookupDisplay && type === 'lookup') {
-        if (lastMatchRef.current) {
-          lastMatchRef.current = null
-          if (onLookupMatch) {
-            setTimeout(() => onLookupMatch('', ''), 0)
-          }
-        }
-      }
-    }
-  } else if (!inputValue.trim() && type === 'lookup') {
-    if (lastMatchRef.current) {
-      lastMatchRef.current = null
-      if (onLookupMatch) {
-        setTimeout(() => onLookupMatch('', ''), 0)
-      }
+    const match = rows.length > 0 ? findLookupMatch(rows, inputValue) : null
+    if (match && !lookupDisplay) {
+      lookupDisplay = match.display.includes(' - ')
+        ? match.display.split(' - ').slice(1).join(' - ')
+        : (match.data?.nome || match.data?.descricao || match.data?.razao_social || match.display)
     }
   }
 

@@ -57,6 +57,12 @@ export function readTenantContext(): StoredTenantContext | null {
   }
 }
 
+export function clearTenantContext(): void {
+  try {
+    getStorage()?.removeItem(TENANT_STORAGE_KEY)
+  } catch { }
+}
+
 function getTenantHeaders(): Record<string, string> {
   const context = readTenantContext()
   return {
@@ -133,11 +139,15 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
     const errorData = await readResponseBody(response)
     const errorObject = errorData && typeof errorData === 'object' ? errorData as { errors?: Record<string, unknown[]> } : null
     const hasValidationErrors = Boolean(errorObject?.errors && Object.keys(errorObject.errors).length > 0)
-    const message = hasValidationErrors
-      ? 'Revise os campos informados.'
-      : response.status >= 500
-        ? 'O serviço está temporariamente indisponível.'
-        : 'Não foi possível concluir a operação.'
+    const responseMessage = errorObject && typeof (errorObject as { message?: unknown }).message === 'string'
+      ? (errorObject as { message: string }).message
+      : null
+    const message = responseMessage
+      ?? (hasValidationErrors
+        ? 'Revise os campos informados.'
+        : response.status >= 500
+          ? 'O serviço está temporariamente indisponível.'
+          : 'Não foi possível concluir a operação.')
     throw new ApiError(message, response.status, 'http')
   }
 

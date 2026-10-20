@@ -152,9 +152,13 @@ class OrdemCompraController extends BaseApiController
                 $propostasVencedoras = DB::table('cotacao_proposta as cp')
                     ->join('cotacao_fornecedor as cf', 'cf.id', '=', 'cp.cotacao_fornecedor_id')
                     ->join('cotacao_item as ci', 'ci.id', '=', 'cp.cotacao_item_id')
+                    ->join('produto as p', 'p.id', '=', 'ci.produto_id')
                     ->where('cf.cotacao_id', $cotacaoId)
                     ->where('cp.vencedora', true)
                     ->whereNull('cp.deletado_em')
+                    ->whereNull('cf.deletado_em')
+                    ->whereNull('ci.deletado_em')
+                    ->whereNull('p.deletado_em')
                     ->select([
                         'cf.fornecedor_id',
                         'cp.condicao_pagamento_ofertada_id',

@@ -17,14 +17,19 @@ final class EmpresaContext
 
     public function resolve(Request $request, Usuario $usuario): self
     {
-        $empresaId = $request->header('X-Empresa-Id');
-        $empresaId = $empresaId !== null ? (int) $empresaId : $usuario->empresa_id;
-        if ($empresaId === null && $usuario->isRoot()) {
-            $empresaId = Empresa::query()->ativaParaContexto()
-                ->orderBy('id', 'asc')
-                ->value('id');
+        $this->empresa = null;
+        $this->estabelecimento = null;
+        $sessionEmpresaId = $request->hasSession() ? $request->session()->get('tenant.empresa_id') : null;
+        $sessionEstabelecimentoId = $request->hasSession() ? $request->session()->get('tenant.estabelecimento_id') : null;
+        $headerEmpresaId = $request->header('X-Empresa-Id');
+        $headerEstabelecimentoId = $request->header('X-Estabelecimento-Id');
+        if ($headerEmpresaId !== null && $sessionEmpresaId !== null && (int) $headerEmpresaId !== (int) $sessionEmpresaId) {
+            throw new AccessDeniedHttpException('O contexto informado não corresponde ao contexto da sessão.');
         }
-
+        if ($headerEstabelecimentoId !== null && $sessionEstabelecimentoId !== null && (int) $headerEstabelecimentoId !== (int) $sessionEstabelecimentoId) {
+            throw new AccessDeniedHttpException('O estabelecimento informado não corresponde ao contexto da sessão.');
+        }
+        $empresaId = $headerEmpresaId !== null ? (int) $headerEmpresaId : ($sessionEmpresaId !== null ? (int) $sessionEmpresaId : $usuario->empresa_id);
         if ($empresaId === null) {
             throw ValidationException::withMessages([
                 'empresa_id' => ['Selecione uma empresa antes de acessar este recurso.'],
@@ -46,21 +51,21 @@ final class EmpresaContext
             throw new AccessDeniedHttpException('Empresa não encontrada ou inativa.');
         }
 
-        $estabelecimentoId = $request->header('X-Estabelecimento-Id');
+        $estabelecimentoId = $headerEstabelecimentoId !== null ? (int) $headerEstabelecimentoId : ($sessionEstabelecimentoId !== null ? (int) $sessionEstabelecimentoId : null);
         $usuarioAdministraEmpresa = $usuario->isRoot() || $this->isTenantAdministrator($usuario);
         $estabelecimentos = $usuarioAdministraEmpresa
             ? $empresa->estabelecimentos()
-            : $usuario->estabelecimentos()->where('empresa_id', $empresaId)->wherePivot('status', true);
+            : $usuario->estabelecimentos()->where('empresa_id', $empresaId)->where('usuario_estabelecimento.status', true);
         $estabelecimentos
             ->where('estabelecimento.status', true)
             ->whereHas('empresa', fn ($empresaQuery) => $empresaQuery->ativaParaContexto());
 
         if ($estabelecimentoId !== null) {
             $estabelecimento = $estabelecimentos->whereKey((int) $estabelecimentoId)->first();
-        } elseif ($usuarioAdministraEmpresa) {
-            $estabelecimento = $estabelecimentos->orderByDesc('matriz')->first();
-        } else {
-            $estabelecimento = $estabelecimentos->wherePivot('principal', true)->first();
+        } elseif (! $usuario->isRoot()) {
+            $estabelecimento = $usuarioAdministraEmpresa
+                ? $estabelecimentos->orderByDesc('estabelecimento.matriz')->first()
+                : $estabelecimentos->where('usuario_estabelecimento.principal', true)->first();
         }
 
         if ($estabelecimentoId !== null && ! $estabelecimento) {

@@ -1,4 +1,4 @@
-import { API_URL, apiRequest, ensureCsrfCookie, getCsrfHeaders } from './api'
+import { API_URL, apiRequest, clearTenantContext, ensureCsrfCookie, getCsrfHeaders } from './api'
 
 export interface UsuarioAutenticado {
   id: number
@@ -13,6 +13,7 @@ export interface UsuarioAutenticado {
     codigo: string
     nome: string
   }
+  permissions?: string[]
 }
 
 export interface LoginResponse {
@@ -41,6 +42,7 @@ async function safeJson(response: Response): Promise<any> {
 
 export const authService = {
   async login(email: string, senha: string): Promise<UsuarioAutenticado> {
+    clearTenantContext()
     await ensureCsrfCookie()
     const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
@@ -57,7 +59,7 @@ export const authService = {
 
     if (!response.ok) {
       const err: LoginError = {
-        message: data.bloqueado ? 'Acesso temporariamente bloqueado. Tente novamente mais tarde.' : 'E-mail ou senha inválidos.',
+        message: data.message ?? (data.bloqueado ? 'Acesso temporariamente bloqueado. Tente novamente mais tarde.' : 'E-mail ou senha inválidos.'),
         bloqueado: data.bloqueado ?? false,
         minutos_restantes: data.minutos_restantes ?? 0,
         tentativas_restantes: data.tentativas_restantes,
@@ -65,7 +67,7 @@ export const authService = {
       throw err
     }
 
-    const usuario: UsuarioAutenticado = data.usuario
+    const usuario: UsuarioAutenticado = { ...data.usuario, permissions: data.permissions ?? [] }
     currentUser = usuario
     window.dispatchEvent(new Event('aquisio:auth-change'))
     return usuario
@@ -158,9 +160,9 @@ export const authService = {
 
   async fetchMe(): Promise<UsuarioAutenticado | null> {
     try {
-      const res = await apiRequest<{ usuario: UsuarioAutenticado }>('/auth/me')
+      const res = await apiRequest<{ usuario: UsuarioAutenticado; permissions?: string[] }>('/auth/me')
       if (res?.usuario) {
-        currentUser = res.usuario
+        currentUser = { ...res.usuario, permissions: res.permissions ?? [] }
         window.dispatchEvent(new Event('aquisio:auth-change'))
         return res.usuario
       }
@@ -176,6 +178,7 @@ export const authService = {
         method: 'POST',
       }).catch(() => null)
     } finally {
+      clearTenantContext()
       currentUser = null
       window.dispatchEvent(new Event('aquisio:auth-change'))
     }

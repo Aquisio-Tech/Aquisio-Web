@@ -129,7 +129,7 @@ class Usuario extends Authenticatable
     public function isRoot(): bool
     {
         return $this->perfil === PerfilUsuario::Superadmin->value
-            && mb_strtolower(trim((string) $this->email)) === 'root@aquisio.com';
+            && mb_strtolower(trim((string) $this->email)) === 'root@scopi.com';
     }
 
     public function canViewAllSolicitacoes(): bool

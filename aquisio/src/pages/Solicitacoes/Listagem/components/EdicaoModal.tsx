@@ -219,8 +219,9 @@ export default function EdicaoModal({ isOpen, onClose, solicitacao, onSave, onOp
               <FormField
                 label="Justificativa"
                 required
-                error={fieldErrors.justificativa}
-                value={form.justificativa}
+                 error={fieldErrors.justificativa}
+                 type="textarea"
+                 value={form.justificativa}
                 onChange={(v) => setForm(prev => ({ ...prev, justificativa: v }))}
               />
             </div>

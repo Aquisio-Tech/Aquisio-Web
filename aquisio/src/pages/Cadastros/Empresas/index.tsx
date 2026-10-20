@@ -4,6 +4,7 @@ import { tenantService, type Empresa, type Estabelecimento } from '../../../serv
 import './style.css'
 import { maskCnpj, onlyDigits } from '../../../utils/masks'
 import { useCnpjLookup } from '../../../hooks/useCnpjLookup'
+import { useTenant } from '../../../context/TenantContext'
 
 const emptyCompany = { razao_social: '', nome_fantasia: '', cnpj: '', status: true }
 const emptyBranch = { codigo: '', nome: '', cnpj: '', matriz: false, status: true }
@@ -22,6 +23,7 @@ function Empresas() {
   const [formError, setFormError] = useState('')
   const companyLookup = useCnpjLookup((data) => setCompany((current) => ({ ...current, razao_social: current.razao_social || data.razao_social || '', nome_fantasia: current.nome_fantasia || data.nome_fantasia || '' })))
   const branchLookup = useCnpjLookup((data) => setBranch((current) => ({ ...current, nome: current.nome || data.nome_fantasia || '' })))
+  const { reload: reloadTenantContext } = useTenant()
 
   const selected = useMemo(() => empresas.find((empresa) => empresa.id === selectedId) ?? empresas[0], [empresas, selectedId])
 
@@ -59,7 +61,8 @@ function Empresas() {
       setCompany(emptyCompany)
       setEditingCompany(null)
       setCompanyOpen(false)
-      await load()
+       await load()
+       await reloadTenantContext()
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Não foi possível cadastrar a empresa.')
     } finally { setSaving(false) }
@@ -76,7 +79,8 @@ function Empresas() {
       else await tenantService.createAdminEstabelecimento(selected.id, payload)
       setBranch(emptyBranch)
       setEditingBranch(null)
-      await load()
+       await load()
+       await reloadTenantContext()
     } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'Não foi possível salvar o estabelecimento.')
     } finally { setSaving(false) }
   }

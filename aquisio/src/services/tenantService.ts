@@ -16,6 +16,7 @@ export type Empresa = {
   nome_fantasia?: string | null
   cnpj: string
   status?: boolean
+  selectable?: boolean
   estabelecimentos: Estabelecimento[]
 }
 
@@ -35,6 +36,7 @@ export type OnboardingResponse = {
   usuario?: { id: number; departamento_id: number; departamento?: unknown }
   contexto: { empresa_id: number; estabelecimento_id: number }
 }
+export type EffectiveTenantContext = { empresa?: Empresa | null; estabelecimento?: Estabelecimento | null; empresa_id?: number | null; estabelecimento_id?: number | null }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -59,18 +61,19 @@ export function normalizeEmpresa(value: unknown): Empresa {
 }
 
 export const tenantService = {
-  async list(): Promise<Empresa[]> {
-    const response = await apiRequest<{ data?: Empresa[]; contextos?: Empresa[] } | Empresa[]>('/auth/contextos')
+  async list(): Promise<{ empresas: Empresa[]; contexto?: EffectiveTenantContext }> {
+    const response = await apiRequest<{ data?: Empresa[]; contextos?: Empresa[]; contexto?: EffectiveTenantContext } | Empresa[]>('/auth/contextos')
     const data = Array.isArray(response) ? response : response.data ?? response.contextos
     if (!Array.isArray(data)) throw new Error('A resposta de contexto não contém uma lista de empresas.')
-    return data.map(normalizeEmpresa)
+    return { empresas: data.map(normalizeEmpresa), contexto: Array.isArray(response) ? undefined : response.contexto }
   },
 
-  async select(empresaId: number, estabelecimentoId?: number): Promise<void> {
-    await apiRequest('/auth/contexto', {
+  async select(empresaId: number, estabelecimentoId?: number): Promise<EffectiveTenantContext> {
+    const response = await apiRequest<{ data: EffectiveTenantContext }>('/auth/contexto', {
       method: 'POST',
       body: JSON.stringify({ empresa_id: empresaId, estabelecimento_id: estabelecimentoId }),
     })
+    return response.data
   },
 
   async completeOnboarding(input: OnboardingInput): Promise<OnboardingResponse> {

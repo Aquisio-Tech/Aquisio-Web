@@ -78,7 +78,8 @@ export type Fornecedor = {
   id: number
   razao_social: string
   nome_fantasia?: string | null
-  cnpj: string
+  cnpj?: string | null
+  cpf?: string | null
   email?: string | null
   telefone?: string | null
   status: boolean
@@ -195,7 +196,10 @@ export type NotaFiscal = {
 
 export const DepartamentosService = makeService<Departamento>('/departamentos')
 export const UsuariosService = makeService<Usuario>('/usuarios')
-export const FornecedoresService = makeService<Fornecedor>('/fornecedores')
+export const FornecedoresService = {
+  ...makeService<Fornecedor>('/fornecedores'),
+  list: (): Promise<Fornecedor[]> => apiList<Fornecedor>('/fornecedores?per_page=all'),
+}
 export const CategoriasService = makeService<Categoria>('/categorias')
 export const CondicoesPagamentoService = makeService<CondicaoPagamento>('/condicoes-pagamento')
 export const UnidadesMedidaService = makeService<UnidadeMedida>('/unidades-medida')
@@ -280,4 +284,3 @@ export const NotificacoesService = {
     }
   },
 }
-
