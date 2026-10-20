@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, Fragment, type ReactNode, type CSSProperties } from 'react'
 import IconeEditar from '../../assets/iconeEditar.svg'
-import IconeApagar from '../../assets/iconeApagar.svg'
+import IconeAtualizar from '../../assets/iconeAtualizar.svg'
 import StatusPill, { StatusPillType } from '../StatusPill'
 import {
   useReactTable,
@@ -58,6 +58,8 @@ export type DataTableProps = {
   headers: string[]
   rows: DataTableRow[]
   hasCheckbox?: boolean
+  selectedIds?: string[]
+  onSelectionChange?: (ids: string[]) => void
   onEdit?: (id: string) => void
   actions?: DataTableAction[]
   expandable?: boolean
@@ -197,6 +199,8 @@ function DataTable({
   onEdit,
   actions = EMPTY_ACTIONS,
   hasCheckbox = false,
+  selectedIds,
+  onSelectionChange,
   expandable = false,
   renderExpanded,
 }: DataTableProps) {
@@ -204,7 +208,11 @@ function DataTable({
   const [pageSize, setPageSize] = useState(10)
   const [containerWidth, setContainerWidth] = useState(0)
   const [isMeasured, setIsMeasured] = useState(true)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [internalSelected, setInternalSelected] = useState<Set<string>>(new Set())
+  const selected = useMemo(() => {
+    if (selectedIds !== undefined) return new Set(selectedIds)
+    return internalSelected
+  }, [selectedIds, internalSelected])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
   const location = useLocation()
@@ -259,19 +267,25 @@ function DataTable({
   }, [isMeasured, rows, safePage, pageSize])
 
   function toggleRow(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
-      return next
-    })
+    const next = new Set(selected)
+    next.has(id) ? next.delete(id) : next.add(id)
+    if (selectedIds === undefined) {
+      setInternalSelected(next)
+    }
+    onSelectionChange?.(Array.from(next))
   }
 
   function toggleAll() {
+    let next: Set<string>
     if (selected.size === paginated.length) {
-      setSelected(new Set())
+      next = new Set()
     } else {
-      setSelected(new Set(paginated.map((r) => r.id)))
+      next = new Set(paginated.map((r) => r.id))
     }
+    if (selectedIds === undefined) {
+      setInternalSelected(next)
+    }
+    onSelectionChange?.(Array.from(next))
   }
 
   function toggleExpand(id: string) {
@@ -357,8 +371,8 @@ function DataTable({
       id: 'actions',
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end', paddingRight: '4px' }}>
-           <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão" aria-label="Restaurar tabela ao padrão">
-            <img src={IconeApagar} alt="Resetar" className="dt__reset-icon" />
+           <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar visualização da tabela" aria-label="Restaurar visualização da tabela">
+            <img src={IconeAtualizar} alt="Restaurar" className="dt__reset-icon" />
           </button>
         </div>
       ),
@@ -383,8 +397,8 @@ function DataTable({
       id: 'dummy_actions',
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-             <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão" aria-label="Restaurar tabela ao padrão">
-            <img src={IconeApagar} alt="Resetar" className="dt__reset-icon" />
+             <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar visualização da tabela" aria-label="Restaurar visualização da tabela">
+            <img src={IconeAtualizar} alt="Restaurar" className="dt__reset-icon" />
           </button>
         </div>
       ),

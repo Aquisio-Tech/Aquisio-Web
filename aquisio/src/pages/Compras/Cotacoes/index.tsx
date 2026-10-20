@@ -84,16 +84,28 @@ function Cotacoes() {
     { type: 'date', key: 'ate', label: 'Data Final' },
   ]
 
-  const handleView = (c: Cotacao) => {
+  const handleView = async (c: Cotacao) => {
     setSelectedCot(c)
     setViewOpen(true)
+    try {
+      const full = await CotacoesService.getById(c.id)
+      setSelectedCot(mapCotacaoToView(full))
+    } catch {
+      // fallback
+    }
   }
 
-  const handleEdit = (id: string) => {
-    const c = dbRows.find(row => row.id === id)
+  const handleEdit = async (id: string) => {
+    const c = dbRows.find((row) => row.id === id)
     if (c) {
       setSelectedCot(c)
       setEdicaoOpen(true)
+      try {
+        const full = await CotacoesService.getById(id)
+        setSelectedCot(mapCotacaoToView(full))
+      } catch {
+        // fallback
+      }
     }
   }
 
@@ -102,11 +114,17 @@ function Cotacoes() {
     setHistoryOpen(true)
   }
 
-  const handleOpenItens = (id: string) => {
-    const cot = dbRows.find(row => row.id === id)
+  const handleOpenItens = async (id: string) => {
+    const cot = dbRows.find((row) => row.id === id)
     if (cot) {
       setSelectedCotForItens(cot)
       setItensModalOpen(true)
+      try {
+        const full = await CotacoesService.getById(id)
+        setSelectedCotForItens(mapCotacaoToView(full))
+      } catch {
+        // fallback
+      }
     }
   }
 
@@ -217,11 +235,17 @@ function Cotacoes() {
           {
             icon: IconeBarras,
             title: 'Comparar Propostas',
-            onClick: (id) => {
-              const c = dbRows.find(x => x.id === id)
+            onClick: async (id) => {
+              const c = dbRows.find((x) => x.id === id)
               if (c) {
                 setSelectedCot(c)
                 setComparacaoOpen(true)
+                try {
+                  const full = await CotacoesService.getById(id)
+                  setSelectedCot(mapCotacaoToView(full))
+                } catch {
+                  // fallback
+                }
               }
             },
           },

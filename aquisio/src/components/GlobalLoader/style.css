@@ -71,7 +71,10 @@
   width: 30px;
   height: 30px;
   object-fit: contain;
-  filter: var(--filter-primary);
+  filter: var(
+    --filter-primary,
+    brightness(0) saturate(100%) invert(18%) sepia(90%) saturate(2400%) hue-rotate(218deg) brightness(88%) contrast(105%)
+  );
 }
 
 @keyframes loading-screen-spin {

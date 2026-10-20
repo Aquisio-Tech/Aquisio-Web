@@ -42,6 +42,20 @@ textarea:focus {
   outline: none;
 }
 
+/* Campos desabilitados e somente leitura: inalteráveis sem exibir cursor de bloqueio */
+input:disabled,
+input[readonly],
+input:read-only,
+textarea:disabled,
+textarea[readonly],
+textarea:read-only,
+select:disabled,
+.ff-input[readOnly],
+.ff-input:disabled,
+.custom-select--disabled .custom-select__trigger {
+  cursor: default !important;
+}
+
 select {
   appearance: none;
   -webkit-appearance: none;

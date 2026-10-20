@@ -39,8 +39,8 @@ class EnderecoTest extends TestCase
         ])->assertOk();
 
         $fornecedor = Fornecedor::where('cnpj', '04252011000110')->firstOrFail();
-        $this->assertDatabaseHas('endereco', ['endereçavel_type' => Fornecedor::class, 'endereçavel_id' => $fornecedor->id, 'cidade' => 'Belo Horizonte']);
-        $this->assertDatabaseHas('endereco', ['endereçavel_id' => $this->estabelecimento->id, 'cidade' => 'São Paulo']);
+        $this->assertDatabaseHas('endereco', ['enderecavel_type' => Fornecedor::class, 'enderecavel_id' => $fornecedor->id, 'cidade' => 'Belo Horizonte']);
+        $this->assertDatabaseHas('endereco', ['enderecavel_id' => $this->estabelecimento->id, 'cidade' => 'São Paulo']);
     }
 
     public function test_atualiza_o_mesmo_endereco_polimorfico_do_fornecedor_aquisio(): void
@@ -52,9 +52,9 @@ class EnderecoTest extends TestCase
         $this->withHeaders($this->contexto())->patchJson(route('fornecedores.update', $fornecedor), ['endereco' => ['cidade' => 'Florianópolis', 'logradouro' => 'Rua Atualizada AQUISIO']])->assertOk();
 
         $this->assertSame(1, Endereco::query()
-            ->where('endereçavel_type', Fornecedor::class)
-            ->where('endereçavel_id', $fornecedor->id)
+            ->where('enderecavel_type', Fornecedor::class)
+            ->where('enderecavel_id', $fornecedor->id)
             ->count());
-        $this->assertDatabaseHas('endereco', ['endereçavel_id' => $fornecedor->id, 'cidade' => 'Florianópolis', 'logradouro' => 'Rua Atualizada AQUISIO']);
+        $this->assertDatabaseHas('endereco', ['enderecavel_id' => $fornecedor->id, 'cidade' => 'Florianópolis', 'logradouro' => 'Rua Atualizada AQUISIO']);
     }
 }

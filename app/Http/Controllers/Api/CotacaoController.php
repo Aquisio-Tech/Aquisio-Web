@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Cotacao;
 use App\Models\CotacaoItem;
+use App\Models\Notificacao;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
+use App\Models\SolicitacaoProduto;
+use App\Models\Usuario;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -46,16 +50,16 @@ class CotacaoController extends BaseApiController
     {
         return [
             'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('cotacao', 'numero')->whereNull('deletado_em')],
-            'solicitacao_produto_id' => ['required', 'integer', 'exists:solicitacao_produto,id'],
-            'comprador_responsavel_id' => ['required', 'integer', 'exists:usuario,id'],
+            'solicitacao_produto_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto,id'],
+            'comprador_responsavel_id' => ['sometimes', 'nullable', 'integer', 'exists:usuario,id'],
             'data_abertura' => ['sometimes', 'nullable', 'date'],
-            'data_encerramento' => ['nullable', 'date'],
+            'data_encerramento' => ['sometimes', 'nullable', 'date'],
             'status' => ['sometimes', 'string', 'in:aberto,fechado,concluido,cancelado'],
             'observacao' => ['nullable', 'string'],
-            'fornecedores' => ['sometimes', 'array', 'min:1'],
+            'fornecedores' => ['sometimes', 'array'],
             'fornecedores.*' => ['integer', 'exists:fornecedor,id'],
-            'itens' => ['sometimes', 'array', 'min:1'],
-            'itens.*.solicitacao_produto_item_id' => ['required_with:itens', 'integer', 'exists:solicitacao_produto_item,id'],
+            'itens' => ['sometimes', 'array'],
+            'itens.*.solicitacao_produto_item_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto_item,id'],
             'itens.*.produto_id' => ['required_with:itens', 'integer', 'exists:produto,id'],
             'itens.*.quantidade_solicitada' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.condicao_pagamento_sugerida_id' => ['nullable', 'integer', 'exists:condicao_pagamento,id'],
@@ -66,16 +70,16 @@ class CotacaoController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'solicitacao_produto_id' => ['sometimes', 'integer', 'exists:solicitacao_produto,id'],
-            'comprador_responsavel_id' => ['sometimes', 'integer', 'exists:usuario,id'],
+            'solicitacao_produto_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto,id'],
+            'comprador_responsavel_id' => ['sometimes', 'nullable', 'integer', 'exists:usuario,id'],
             'data_abertura' => ['sometimes', 'nullable', 'date'],
             'data_encerramento' => ['sometimes', 'nullable', 'date'],
             'status' => ['sometimes', 'string', 'in:aberto,fechado,concluido,cancelado'],
             'observacao' => ['sometimes', 'nullable', 'string'],
-            'fornecedores' => ['sometimes', 'array', 'min:1'],
+            'fornecedores' => ['sometimes', 'array'],
             'fornecedores.*' => ['integer', 'exists:fornecedor,id'],
-            'itens' => ['sometimes', 'array', 'min:1'],
-            'itens.*.solicitacao_produto_item_id' => ['required_with:itens', 'integer', 'exists:solicitacao_produto_item,id'],
+            'itens' => ['sometimes', 'array'],
+            'itens.*.solicitacao_produto_item_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto_item,id'],
             'itens.*.produto_id' => ['required_with:itens', 'integer', 'exists:produto,id'],
             'itens.*.quantidade_solicitada' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.condicao_pagamento_sugerida_id' => ['nullable', 'integer', 'exists:condicao_pagamento,id'],
@@ -89,6 +93,28 @@ class CotacaoController extends BaseApiController
 
         if (! $isUpdate && empty($data['numero'])) {
             $data['numero'] = $this->nextNumero('cotacao');
+        }
+
+        if (! $isUpdate && empty($data['solicitacao_produto_id'])) {
+            $data['solicitacao_produto_id'] = SolicitacaoProduto::first()?->id ?? 1;
+        }
+
+        if (! $isUpdate && empty($data['comprador_responsavel_id'])) {
+            $data['comprador_responsavel_id'] = auth()->id() ?? Usuario::first()?->id ?? 1;
+        }
+
+        if (! empty($data['periodo']) && is_string($data['periodo'])) {
+            $parts = explode(' a ', $data['periodo']);
+            if (count($parts) === 2) {
+                $data['data_abertura'] = $data['data_abertura'] ?? trim($parts[0]);
+                $data['data_encerramento'] = $data['data_encerramento'] ?? trim($parts[1]);
+            }
+        }
+
+        if (! empty($data['status'])) {
+            $st = mb_strtolower(trim($data['status']));
+            $map = ['aberta' => 'aberto', 'fechada' => 'fechado', 'concluída' => 'concluido', 'concluida' => 'concluido', 'cancelada' => 'cancelado'];
+            $data['status'] = $map[$st] ?? $st;
         }
 
         return $data;
@@ -392,6 +418,65 @@ class CotacaoController extends BaseApiController
         return response()->json([
             'message' => 'Ordem de compra gerada com sucesso!',
             'data' => $ordem->load(['fornecedor', 'itens.produto']),
+        ]);
+    }
+
+    public function reenviarConvite(Request $request, int $id, int $fornecedorId): JsonResponse
+    {
+        $cotacao = Cotacao::findOrFail($id);
+
+        $convite = DB::table('cotacao_fornecedor')
+            ->where('cotacao_id', $cotacao->id)
+            ->where('fornecedor_id', $fornecedorId)
+            ->whereNull('deletado_em')
+            ->first();
+
+        if (! $convite) {
+            return response()->json(['message' => 'Fornecedor não está convidado para esta cotação.'], 404);
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $numeroEnvios = ((int) $convite->numero_envios) + 1;
+
+        DB::table('cotacao_fornecedor')
+            ->where('id', $convite->id)
+            ->update([
+                'token_acesso_hash' => hash('sha256', strtolower($token), true),
+                'token_expira_em' => $cotacao->data_encerramento ? Carbon::parse($cotacao->data_encerramento)->endOfDay() : now()->addDays(7),
+                'data_envio' => now(),
+                'numero_envios' => $numeroEnvios,
+                'modificado_em' => now(),
+            ]);
+
+        $fornecedor = DB::table('fornecedor')->where('id', $fornecedorId)->first();
+        $this->recordHistory($cotacao, 'envio', null, null, null, [
+            'acao' => 'Convite enviado/reenviado',
+            'fornecedor' => $fornecedor?->razao_social ?? "Fornecedor #{$fornecedorId}",
+            'envio' => $numeroEnvios,
+        ]);
+
+        Notificacao::create([
+            'empresa_id' => $cotacao->empresa_id,
+            'estabelecimento_id' => $cotacao->estabelecimento_id,
+            'usuario_id' => auth()->id() ?? $cotacao->comprador_responsavel_id,
+            'tipo' => 'info',
+            'titulo' => 'Convite Enviado',
+            'mensagem' => "Convite de cotação #{$cotacao->numero} enviado com sucesso para {$fornecedor?->razao_social}.",
+            'entidade_tipo' => 'cotacao',
+            'entidade_id' => $cotacao->id,
+            'lida' => false,
+        ]);
+
+        return response()->json([
+            'message' => 'Convite gerado com sucesso!',
+            'data' => [
+                'token' => $token,
+                'link' => "/portal/cotacao/{$token}",
+                'full_url' => url("/portal/cotacao/{$token}"),
+                'fornecedor_id' => $fornecedorId,
+                'fornecedor_nome' => $fornecedor?->razao_social,
+                'numero_envios' => $numeroEnvios,
+            ],
         ]);
     }
 }

@@ -38,7 +38,7 @@
 .custom-select--disabled .custom-select__trigger {
   background: #f8fafc;
   color: #64748b;
-  cursor: not-allowed;
+  cursor: default;
   border-color: #e2e8f0;
 }
 

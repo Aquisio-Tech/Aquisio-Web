@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import HistoryModal from '../../../../components/HistoryModal'
 import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
 import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
+import { CotacoesService } from '../../../../services/apiServices'
 import '../../../Solicitacoes/Listagem/components/style.css'
 
 interface VisualizacaoModalProps {
@@ -17,22 +19,61 @@ interface VisualizacaoModalProps {
 export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHistory }: VisualizacaoModalProps) {
   const [itemHistoryOpen, setItemHistoryOpen] = useState(false)
   const [selectedItemHistory, setSelectedItemHistory] = useState<{ id: string; nome: string } | null>(null)
+  const [loadingPortal, setLoadingPortal] = useState<string | null>(null)
 
   if (!isOpen || !cotacao) return null
 
   const itens = (cotacao.itens ?? []).map((item, index) => ({
     id: String(item.id ?? index),
     produtoNome: String(item.produto_nome ?? item.nome ?? '—'),
-    quantidade: String(item.quantidade ?? 0),
-    solicitacaoOrigem: String(item.solicitacao_numero ?? '—'),
-    status: String(item.status ?? '—'),
+    quantidade: String(item.quantidade_solicitada ?? item.quantidade ?? 0),
+    solicitacaoOrigem: String(item.solicitacao_numero ?? cotacao.rawCotacao?.solicitacao_numero ?? '—'),
+    status: String(item.status ?? cotacao.status ?? '—'),
   }))
-  const fornecedores = (cotacao.fornecedores ?? []).map((item, index) => ({
-    id: String(item.id ?? index),
-    nome: String(item.razao_social ?? item.nome ?? '—'),
-    status: String(item.status ?? '—'),
-    valor: item.valor == null ? '—' : String(item.valor),
-  }))
+
+  const fornecedores = (cotacao.fornecedores ?? []).map((item, index) => {
+    const fId = Number(item.fornecedor_id ?? item.id)
+    const propsForn = ((cotacao.propostas ?? []) as Array<Record<string, any>>).filter((p) => Number(p.fornecedor_id) === fId)
+    let totalProp = '—'
+    if (propsForn.length > 0) {
+      const sum = propsForn.reduce(
+        (acc, p) =>
+          acc +
+          Number(p.preco_unitario || 0) * Number(p.quantidade_disponivel || 0) +
+          Number(p.valor_frete || 0) +
+          Number(p.valor_impostos || 0),
+        0
+      )
+      totalProp = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(sum)
+    }
+    return {
+      id: String(item.id ?? index),
+      fornecedorId: fId,
+      nome: String(item.razao_social ?? item.nome_fantasia ?? item.nome ?? '—'),
+      status: String(item.status_convite ?? item.status ?? '—'),
+      valor: item.valor != null ? String(item.valor) : totalProp,
+    }
+  })
+
+  const handleAbrirPortal = async (fornecedorId: number, fornecedorNome: string) => {
+    try {
+      setLoadingPortal(String(fornecedorId))
+      const res = await CotacoesService.reenviarConvite(cotacao.id, fornecedorId)
+      const link = res.data?.link || `/portal/cotacao/${res.data?.token}`
+      const fullUrl = res.data?.full_url || `${window.location.origin}${link}`
+      try {
+        await navigator.clipboard.writeText(fullUrl)
+      } catch {
+        // fallback
+      }
+      window.open(link, '_blank')
+      toast.success(`Portal de ${fornecedorNome} aberto em nova aba! Link copiado para a área de transferência.`)
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao gerar link de acesso ao portal do fornecedor.')
+    } finally {
+      setLoadingPortal(null)
+    }
+  }
 
   return (
     <>
@@ -56,7 +97,7 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
               <FormField label="Status" value={cotacao.status} disabled />
             </div>
             <div style={{ marginTop: '16px' }}>
-              <FormField label="Observações" value="—" disabled />
+              <FormField label="Observações" value={cotacao.rawCotacao?.observacao || '—'} disabled />
             </div>
           </AccordionSection>
 
@@ -129,8 +170,9 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
                     <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                       <tr>
                         <th style={{ padding: '10px 12px', fontWeight: 600, color: '#334155' }}>Fornecedor</th>
-                        <th style={{ padding: '10px 12px', fontWeight: 600, color: '#334155', width: '150px' }}>Status Convite</th>
-                        <th style={{ padding: '10px 12px', fontWeight: 600, color: '#334155', width: '150px' }}>Valor Proposto</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: '#334155', width: '130px' }}>Status Convite</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: '#334155', width: '130px' }}>Valor Proposto</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: '#334155', width: '150px' }}>Ações / Portal</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -144,6 +186,18 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
                           </td>
                           <td style={{ padding: '10px 12px', fontWeight: 600, color: '#334155' }}>
                             {f.valor || '-'}
+                          </td>
+                          <td style={{ padding: '10px 12px' }}>
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              style={{ padding: '4px 8px', fontSize: '12px', height: '26px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              disabled={loadingPortal === String(f.fornecedorId)}
+                              onClick={() => handleAbrirPortal(f.fornecedorId, f.nome)}
+                              title="Abrir ou copiar link de acesso ao portal do fornecedor"
+                            >
+                              {loadingPortal === String(f.fornecedorId) ? 'Gerando...' : '🔗 Abrir Portal'}
+                            </button>
                           </td>
                         </tr>
                       ))}

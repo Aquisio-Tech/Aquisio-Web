@@ -317,6 +317,7 @@ class DemoDataSeeder extends Seeder
         $prodMonitor = $produtos['PROD-002'];
         $prodPerifericos = $produtos['PROD-003'];
         $prodPapel = $produtos['PROD-004'];
+        $prodCadeira = $produtos['PROD-005'];
 
         // 4. Solicitações de Produto
         $solicConcluida = SolicitacaoProduto::updateOrCreate(
@@ -369,6 +370,38 @@ class DemoDataSeeder extends Seeder
         SolicitacaoProdutoItem::updateOrCreate(
             ['solicitacao_produto_id' => $solicAberta->id, 'produto_id' => $prodPapel->id],
             ['quantidade' => 10, 'observacao' => 'Estoque trimestral']
+        );
+
+        $solicAberta2 = SolicitacaoProduto::updateOrCreate(
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260004],
+            [
+                'departamento_solicitante_id' => $depTI->id,
+                'usuario_solicitante_id' => $solicitante->id,
+                'gerente_responsavel_id' => $gerenteTI->id,
+                'justificativa' => 'Aquisição de cadeiras ergonômicas para a nova sala de desenvolvimento',
+                'status' => 'aberto',
+                'data_autorizacao' => null,
+            ]
+        );
+        SolicitacaoProdutoItem::updateOrCreate(
+            ['solicitacao_produto_id' => $solicAberta2->id, 'produto_id' => $prodCadeira->id],
+            ['quantidade' => 3, 'observacao' => 'Norma NR17 com apoio de braço ajustável']
+        );
+
+        $solicAberta3 = SolicitacaoProduto::updateOrCreate(
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260005],
+            [
+                'departamento_solicitante_id' => $depCompras->id,
+                'usuario_solicitante_id' => $comprador->id,
+                'gerente_responsavel_id' => $gerenteCompras->id,
+                'justificativa' => 'Reposição de kits teclado e mouse para estações de atendimento',
+                'status' => 'aberto',
+                'data_autorizacao' => null,
+            ]
+        );
+        SolicitacaoProdutoItem::updateOrCreate(
+            ['solicitacao_produto_id' => $solicAberta3->id, 'produto_id' => $prodPerifericos->id],
+            ['quantidade' => 6, 'observacao' => 'Kits wireless padrão ABNT2']
         );
 
         // 5. Cotações

@@ -3,6 +3,8 @@ import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import DashboardLayout from '../layouts/DashboardLayout'
 import ErrorBoundary from '../components/ErrorBoundary'
 import GlobalLoader from '../components/GlobalLoader'
+import Erro500 from '../pages/Erros/Erro500'
+import PortalCotacao from '../pages/PortalFornecedor/Cotacao'
 import type { Permission } from '../types/permissions'
 import PrivateRoute, { RequireAuth } from './PrivateRoute'
 
@@ -15,13 +17,11 @@ const Superadmin = lazy(() => import('../pages/Superadmin'))
 const SaasCustomers = lazy(() => import('../pages/Superadmin/Clientes'))
 const OnboardingEmpresa = lazy(() => import('../pages/Onboarding/Empresa'))
 const PortalCotacaoAcesso = lazy(() => import('../pages/PortalFornecedor/Acesso'))
-const PortalCotacao = lazy(() => import('../pages/PortalFornecedor/Cotacao'))
 
 // Páginas de Erro
 const Erro403 = lazy(() => import('../pages/Erros/Erro403'))
 const Erro404 = lazy(() => import('../pages/Erros/Erro404'))
 const Erro503 = lazy(() => import('../pages/Erros/Erro503'))
-import Erro500 from '../pages/Erros/Erro500'
 
 // Cadastros
 const Usuarios = lazy(() => import('../pages/Cadastros/Usuarios'))

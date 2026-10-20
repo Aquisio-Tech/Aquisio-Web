@@ -25,13 +25,13 @@
 .fornecedor-acesso-page .fornecedor-field-readonly {
   background: #f8fafc;
   border-color: #dbe3ec;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .fornecedor-acesso-page .fornecedor-field-readonly input {
   background: transparent;
   color: #475569;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .fornecedor-acesso-page .fornecedor-field-readonly .field-icon {

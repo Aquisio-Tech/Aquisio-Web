@@ -114,10 +114,14 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
       await onSave({
         codigo: '',
         periodo: `${form.periodoInicio} a ${form.periodoFim}`,
+        data_abertura: form.periodoInicio,
+        data_encerramento: form.periodoFim,
+        fornecedores: fornecedores.map(f => Number(f.id)),
         convidados: String(fornecedores.length),
         respostas: '0',
         vencedor: '—',
         status: form.status,
+        observacao: form.observacoes,
       })
       setFeedbackOpen(true)
     } catch (err: any) {

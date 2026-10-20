@@ -4,7 +4,9 @@ import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import FormField from '../../../components/FormField'
 import TopHeader from '../../../components/TopHeader'
+import GlobalLoader from '../../../components/GlobalLoader'
 import PreenchimentoItemModal, { PropostaItem } from './components/PreenchimentoItemModal'
+import Alerta from '../../../assets/iconeAlerta.svg'
 import IconeEditar from '../../../assets/iconeEditar.svg'
 import './style.css'
 
@@ -225,31 +227,17 @@ export default function PortalCotacao() {
   }
 
   if (loading) {
-    return (
-      <div className="supplier-portal">
-        <TopHeader variant="auth" />
-        <main className="supplier-portal__body" aria-live="polite">
-          <div className="supplier-portal__loading">
-            <div className="supplier-portal__spinner" aria-hidden="true" />
-            <p>Carregando dados da cotação...</p>
-          </div>
-        </main>
-      </div>
-    )
+    return <GlobalLoader message="Carregando dados da cotação..." />
   }
 
   if (error || !cotacaoInfo) {
     return (
       <div className="supplier-portal">
-        <TopHeader variant="auth" />
+        <TopHeader variant="auth" systemName="Fornecedor" />
         <main className="supplier-portal__body">
           <section className="supplier-portal__error" role="alert" aria-labelledby="supplier-portal-error-title">
             <div className="supplier-portal__error-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="5" y="10" width="14" height="11" rx="1.5" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                <path d="M12 14v3" />
-              </svg>
+              <img src={Alerta} alt="" />
             </div>
             <p className="supplier-portal__eyebrow">Portal do fornecedor</p>
             <h1 id="supplier-portal-error-title">Link de acesso inválido</h1>
@@ -268,7 +256,9 @@ export default function PortalCotacao() {
   const totais = calcularTotais()
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 20px', fontFamily: 'inherit' }}>
+    <div className="supplier-portal supplier-portal--quote">
+      <TopHeader variant="auth" systemName="Fornecedor" />
+      <main className="supplier-quote-page">
       {/* Cabeçalho */}
       <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px', marginBottom: '24px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
@@ -503,6 +493,7 @@ export default function PortalCotacao() {
         itemToEdit={itemToEdit}
         onSave={handleSaveItem}
       />
+      </main>
     </div>
   )
 }

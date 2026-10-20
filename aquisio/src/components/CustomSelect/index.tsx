@@ -42,15 +42,10 @@ export default function CustomSelect({ id, value, onChange, options, disabled, c
     if (!containerRef.current) return
     const rect = containerRef.current.getBoundingClientRect()
     const spaceBelow = window.innerHeight - rect.bottom
-    const spaceAbove = rect.top
-    const openUpwards = spaceBelow < 220 && spaceAbove > spaceBelow
-    const maxHeight = openUpwards
-      ? Math.max(120, Math.min(280, spaceAbove - 16))
-      : Math.max(120, Math.min(280, spaceBelow - 16))
+    const maxHeight = Math.max(120, Math.min(220, spaceBelow - 12))
 
     setDropdownPos({
-      top: openUpwards ? undefined : rect.bottom + 4,
-      bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
+      top: rect.bottom + 4,
       left: rect.left,
       width: rect.width,
       maxHeight,

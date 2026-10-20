@@ -41,9 +41,6 @@ export default function VisualizacaoModal({ isOpen, onClose, usuario, departamen
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', paddingTop: '6px' }}>
             <FormField label="Departamento" value={departamentoNomeStr} onChange={() => {}} disabled />
             <FormField label="Perfil" value={usuario.perfil} onChange={() => {}} disabled />
-            <div style={{ gridColumn: '1 / -1' }}>
-              <FormField label="Segurança de Acesso" value="Senha individual criptografada" disabled />
-            </div>
           </div>
         </AccordionSection>
       </div>

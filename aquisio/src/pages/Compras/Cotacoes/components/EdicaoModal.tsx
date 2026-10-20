@@ -130,8 +130,12 @@ export default function EdicaoModal({ isOpen, onClose, cotacao, onSave, onOpenLo
       
       await onSave(cotacao.id, {
         periodo: `${form.periodoInicio} a ${form.periodoFim}`,
+        data_abertura: form.periodoInicio,
+        data_encerramento: form.periodoFim,
+        fornecedores: fornecedores.map(f => Number(f.id)),
         convidados: String(fornecedores.length),
         status: targetStatus as any,
+        observacao: form.observacoes,
       })
       setFeedbackOpen(true)
     } catch (err: any) {

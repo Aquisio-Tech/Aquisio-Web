@@ -30,12 +30,12 @@ class PortalCotacaoController extends Controller
     }
 
     /**
-     * Resolve o convite pelo token do link público.
+     * Resolve o convite pelo token do link público com detalhamento de status.
      */
-    private function convitePorToken(string $token): ?CotacaoFornecedor
+    private function verificarConvite(string $token): array
     {
         if (! preg_match('/^[0-9a-f]{64}$/i', $token)) {
-            return null;
+            return ['status' => 'invalido', 'convite' => null];
         }
 
         $hash = hash('sha256', strtolower($token), true);
@@ -45,18 +45,25 @@ class PortalCotacaoController extends Controller
             ->first();
 
         if (! $convite) {
-            return null;
-        }
-
-        if ($convite->token_expira_em && $convite->token_expira_em->isPast()) {
-            return null;
+            return ['status' => 'nao_encontrado', 'convite' => null];
         }
 
         if (! hash_equals($convite->token_acesso_hash, $hash)) {
-            return null;
+            return ['status' => 'invalido', 'convite' => null];
         }
 
-        return $convite;
+        if ($convite->token_expira_em && $convite->token_expira_em->isPast()) {
+            return ['status' => 'expirado', 'convite' => $convite];
+        }
+
+        return ['status' => 'valido', 'convite' => $convite];
+    }
+
+    private function convitePorToken(string $token): ?CotacaoFornecedor
+    {
+        $res = $this->verificarConvite($token);
+
+        return $res['status'] === 'valido' ? $res['convite'] : null;
     }
 
     /**
@@ -107,7 +114,15 @@ class PortalCotacaoController extends Controller
      */
     public function show(string $token): JsonResponse
     {
-        $convite = $this->convitePorToken($token);
+        $verificacao = $this->verificarConvite($token);
+
+        if ($verificacao['status'] === 'expirado') {
+            return response()->json([
+                'message' => 'O portal do fornecedor está temporariamente indisponível.',
+            ], 410);
+        }
+
+        $convite = $verificacao['convite'];
 
         if (! $convite) {
             return response()->json([

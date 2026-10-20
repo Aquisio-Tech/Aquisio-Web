@@ -120,6 +120,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         Route::middleware(['perfil:administrador,comprador,gerente,contabilidade'])->group(function () {
             Route::post('cotacoes/{id}/definir-vencedor', [CotacaoController::class, 'definirVencedor'])->name('cotacoes.definir-vencedor');
             Route::post('cotacoes/{id}/gerar-ordem-compra', [CotacaoController::class, 'gerarOrdemCompra'])->name('cotacoes.gerar-ordem-compra');
+            Route::post('cotacoes/{id}/fornecedores/{fornecedorId}/reenviar-convite', [CotacaoController::class, 'reenviarConvite'])->name('cotacoes.fornecedores.reenviar-convite');
             Route::apiResource('cotacoes', CotacaoController::class);
             Route::apiResource('ordens-compra', OrdemCompraController::class);
         });

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import TopHeader from '../../../components/TopHeader'
 import Alerta from '../../../assets/iconeAlerta.svg'
-import Senha from '../../../assets/iconeSenha.svg'
+import IconeSenha from '../../../assets/iconeSenha.svg'
 import Usuario from '../../../assets/iconeUser.svg'
 import './style.css'
 
@@ -151,11 +151,11 @@ export default function AcessoFornecedor() {
             <div className="form-field">
               <label htmlFor="fornecedor-token">Token do convite</label>
               <div className={`input-container${fieldErrors.token ? ' input-error' : ''}`}>
-                <img className="field-icon" src={Senha} alt="" aria-hidden="true" />
+                <img className="field-icon" src={IconeSenha} alt="" aria-hidden="true" />
                 <input
                   id="fornecedor-token"
                   name="token"
-                  placeholder="Cole o token recebido no e-mail"
+                  placeholder="Digite ou cole o token recebido no e-mail da cotação"
                   value={token}
                   disabled={loading || loadingFornecedor}
                   onChange={(event) => setToken(event.target.value)}

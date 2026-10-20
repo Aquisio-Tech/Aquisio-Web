@@ -50,7 +50,7 @@
 .user-menu-header__name {
   font-family: var(--font-heading, inherit);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text, #0f172a);
   margin: 0;
   white-space: nowrap;
@@ -63,7 +63,7 @@
   align-items: center;
   padding: 2px 8px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: #1e40af;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
@@ -94,18 +94,21 @@
 
 .user-menu-row__label {
   color: var(--color-text-muted, #64748b);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .user-menu-row__value {
-  color: var(--color-text, #0f172a);
-  font-weight: 600;
+  color: #1e293b;
+  font-weight: 500;
   text-align: right;
+  letter-spacing: -0.01em;
 }
 
 .user-menu-row__value.tabular {
-  font-family: monospace, sans-serif;
-  font-size: 13px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  letter-spacing: 0.02em;
 }
 
 .user-menu-actions {

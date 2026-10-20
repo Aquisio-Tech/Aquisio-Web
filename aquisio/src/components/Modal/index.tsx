@@ -18,6 +18,7 @@ export interface ModalProps {
   hideCloseButton?: boolean
   className?: string
   onHistory?: () => void   // botão Histórico no header
+  showPlusIcon?: boolean
 }
 
 // Global stack to keep track of open modals
@@ -40,6 +41,7 @@ export default function Modal({
   hideCloseButton,
   className,
   onHistory,
+  showPlusIcon = false,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -165,7 +167,7 @@ export default function Modal({
                 disabled={isLoading}
                 style={isDestructive ? { backgroundColor: 'var(--color-error)', borderColor: 'var(--color-error)' } : {}}
               >
-                <span className="ui-modal__btn-plus">{isLoading ? '' : '+'}</span>
+                {showPlusIcon && !isLoading && <span className="ui-modal__btn-plus">+</span>}
                 {isLoading ? 'Aguarde...' : primaryLabel}
               </button>
             )}

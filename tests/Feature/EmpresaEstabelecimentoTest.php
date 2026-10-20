@@ -59,7 +59,7 @@ class EmpresaEstabelecimentoTest extends TestCase
         ])->assertOk()->assertJsonPath('data.nome', 'AQUISIO Matriz Atualizada');
 
         $this->assertDatabaseHas('estabelecimento', ['id' => $this->estabelecimento->id, 'nome' => 'AQUISIO Matriz Atualizada']);
-        $this->assertDatabaseHas('endereco', ['endereçavel_id' => $this->estabelecimento->id, 'cidade' => 'São Paulo']);
+        $this->assertDatabaseHas('endereco', ['enderecavel_id' => $this->estabelecimento->id, 'cidade' => 'São Paulo']);
     }
 
     public function test_empresa_aquisio_rejeita_segunda_matriz(): void
