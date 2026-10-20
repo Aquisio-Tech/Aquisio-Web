@@ -86,9 +86,9 @@ class TenantEmpresaApiTest extends TestCase
 
         $this->postJson(route('usuarios.store'), [
             'departamento_id' => $departamento->id, 'nome' => 'Usuário Bloqueado',
-            'email' => 'bloqueado@scopi.com', 'senha' => 'SenhaForte@123', 'perfil' => 'usuario',
+            'email' => 'bloqueado@aquisio.com', 'senha' => 'SenhaForte@123', 'perfil' => 'usuario',
         ])->assertUnprocessable()->assertJsonValidationErrors('usuario');
 
-        $this->assertDatabaseMissing('usuario', ['email' => 'bloqueado@scopi.com']);
+        $this->assertDatabaseMissing('usuario', ['email' => 'bloqueado@aquisio.com']);
     }
 }

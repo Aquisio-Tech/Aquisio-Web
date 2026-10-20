@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Observers\CotacaoFornecedorObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[ObservedBy(CotacaoFornecedorObserver::class)]
 class CotacaoFornecedor extends Model
 {
     use SoftDeletes;

@@ -114,10 +114,12 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
     getStorage()?.removeItem('aquisio_usuario_autenticado')
     window.dispatchEvent(new Event('aquisio:auth-change'))
     const publicPaths = ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha']
+    const isSupplierPortal = window.location.pathname.startsWith('/portal/cotacao/')
     if (
       typeof window !== 'undefined' &&
       !publicPaths.includes(window.location.pathname) &&
-      !window.location.pathname.startsWith('/fornecedor')
+      !window.location.pathname.startsWith('/fornecedor') &&
+      !isSupplierPortal
     ) {
       window.location.href = '/login'
     }

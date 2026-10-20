@@ -85,7 +85,7 @@ XML;
             'matricula' => 'MAT-'.uniqid(),
             'departamento_id' => $dep->id,
             'nome' => 'Admin NFe',
-            'email' => 'nfe.'.uniqid().'@scopi.com',
+            'email' => 'nfe.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('SenhaForte@1234'),
             'status' => true,
         ]);
@@ -129,7 +129,7 @@ XML;
             'matricula' => 'MAT-'.uniqid(),
             'departamento_id' => $dep->id,
             'nome' => 'Admin NFe 2',
-            'email' => 'nfe2.'.uniqid().'@scopi.com',
+            'email' => 'nfe2.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('SenhaForte@1234'),
             'status' => true,
         ]);

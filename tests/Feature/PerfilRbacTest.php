@@ -29,7 +29,7 @@ class PerfilRbacTest extends TestCase
             'matricula' => 'USR-'.uniqid(),
             'departamento_id' => $dep->id,
             'nome' => 'AQUISIO Usuário '.ucfirst($perfil),
-            'email' => 'rbac.'.uniqid().'@scopi.com',
+            'email' => 'rbac.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('Senha@1234'),
             'contato' => '(11) 99999-9999',
             'perfil' => $perfil,
@@ -130,7 +130,7 @@ class PerfilRbacTest extends TestCase
     public function test_root_ativo_autenticado_acessa_rota_operacional_fora_do_perfil_listado(): void
     {
         $root = $this->criarUsuarioComPerfil('superadmin');
-        $root->forceFill(['email' => ' ROOT@SCOPI.COM '])->save();
+        $root->forceFill(['email' => ' ROOT@AQUISIO.COM '])->save();
         Sanctum::actingAs($root);
 
         $response = $this->withHeaders([
@@ -144,7 +144,7 @@ class PerfilRbacTest extends TestCase
     public function test_root_inativo_continua_negado_em_rota_operacional(): void
     {
         $root = $this->criarUsuarioComPerfil('superadmin', false);
-        $root->forceFill(['email' => 'root@scopi.com'])->save();
+        $root->forceFill(['email' => 'root@aquisio.com'])->save();
         Sanctum::actingAs($root);
 
         $response = $this->withHeaders([
@@ -166,7 +166,7 @@ class PerfilRbacTest extends TestCase
             'X-Empresa-Id' => (string) $this->empresa->id,
             'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
         ])->postJson(route('departamentos.store'), [
-            'email' => 'root@scopi.com',
+            'email' => 'root@aquisio.com',
             'codigo' => 'ROOT-PAYLOAD',
             'nome' => 'Tentativa de bypass',
         ]);
@@ -177,7 +177,7 @@ class PerfilRbacTest extends TestCase
     public function test_policy_de_nota_fiscal_concede_todas_as_habilidades_ao_root_ativo(): void
     {
         $root = $this->criarUsuarioComPerfil('superadmin');
-        $root->forceFill(['email' => 'root@scopi.com'])->save();
+        $root->forceFill(['email' => 'root@aquisio.com'])->save();
         $nota = new NotaFiscal;
         $policy = new NotaFiscalPolicy;
 
@@ -191,7 +191,7 @@ class PerfilRbacTest extends TestCase
     public function test_policy_de_nota_fiscal_nega_todas_as_habilidades_ao_root_inativo(): void
     {
         $root = $this->criarUsuarioComPerfil('superadmin', false);
-        $root->forceFill(['email' => 'root@scopi.com'])->save();
+        $root->forceFill(['email' => 'root@aquisio.com'])->save();
         $nota = new NotaFiscal;
         $policy = new NotaFiscalPolicy;
 
@@ -206,7 +206,7 @@ class PerfilRbacTest extends TestCase
     {
         $usuario = $this->criarUsuarioComPerfil('comprador');
 
-        $response = $this->withHeader('X-Scopi-Auth', 'token')->postJson(route('auth.login'), [
+        $response = $this->withHeader('X-Aquisio-Auth', 'token')->postJson(route('auth.login'), [
             'email' => $usuario->email,
             'senha' => 'Senha@1234',
         ]);

@@ -6,12 +6,11 @@ import Lupa from '../../assets/iconeLupa.svg'
 import Seta from '../../assets/iconeSeta.svg'
 import Notificacao from '../../assets/iconeNotificacao.svg'
 import Usuario from '../../assets/iconeUsuario.svg'
-import NotificationPanel from '../NotificationPanel'
+import NotificationPanel, { useNotificationCount } from '../NotificationPanel'
+import UserMenuModal from '../UserMenuModal'
 import { authService } from '../../services/authService'
 import './style.css'
 import { useTenant } from '../../context/TenantContext'
-
-const UNREAD_COUNT = 3
 
 type BreadcrumbInfo = {
   section?: string
@@ -39,12 +38,15 @@ const rotas: Record<string, BreadcrumbInfo> = {
 
 export type TopHeaderProps = {
   variant?: 'app' | 'auth'
+  systemName?: string
   onToggleSidebar?: () => void
   isSidebarOpen?: boolean
 }
 
-function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
+function TopHeader({ variant, systemName = 'Empresa', onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
   const [notifOpen, setNotifOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const unreadCount = useNotificationCount()
   const location = useLocation()
   const { empresas, empresa, estabelecimento, selectContext } = useTenant()
   const isAuthPage = variant === 'auth' || ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
@@ -62,7 +64,7 @@ function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps =
             <div className="top-header__divider" aria-hidden="true" />
 
             <span className="top-header__system-name">
-              {empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'}
+              {systemName === 'Fornecedor' ? 'Fornecedor' : empresa?.nome_fantasia || empresa?.razao_social || systemName}
             </span>
           </div>
 
@@ -156,21 +158,40 @@ function TopHeader({ variant, onToggleSidebar, isSidebarOpen }: TopHeaderProps =
             style={{ position: 'relative' }}
           >
             <img src={Notificacao} alt="Notificações" />
-            {UNREAD_COUNT > 0 && (
-              <span className="btn-notificacao__badge">{UNREAD_COUNT}</span>
+            {unreadCount > 0 && (
+              <span className="btn-notificacao__badge">{unreadCount}</span>
             )}
           </button>
 
           <NotificationPanel isOpen={notifOpen} onClose={() => setNotifOpen(false)} />
 
           {/* Grupo do Usuário com contorno no grupo todo */}
-          <div className="top-header__usuario" title="Perfil">
+          <div
+            className="top-header__usuario"
+            title="Perfil do Usuário"
+            role="button"
+            tabIndex={0}
+            onClick={() => setUserMenuOpen((v) => !v)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                setUserMenuOpen((v) => !v)
+              }
+            }}
+          >
             <img src={Usuario} alt="" aria-hidden="true" />
             <div className="top-header__usuario-texto">
               <p>{authService.getUsuario()?.nome || 'Usuário'}</p>
               <span>{authService.getUsuario()?.perfil ? authService.getUsuario()!.perfil!.charAt(0).toUpperCase() + authService.getUsuario()!.perfil!.slice(1) : (authService.getUsuario()?.departamento?.nome || 'Administrador')}</span>
             </div>
           </div>
+
+          <UserMenuModal
+            isOpen={userMenuOpen}
+            onClose={() => setUserMenuOpen(false)}
+            user={authService.getUsuario()}
+            estabelecimento={estabelecimento}
+          />
         </div>
       </div>
     </header>

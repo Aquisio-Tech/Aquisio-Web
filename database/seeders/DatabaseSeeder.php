@@ -19,9 +19,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $rootPassword = env('SCOPI_ROOT_PASSWORD');
+        $rootPassword = env('AQUISIO_ROOT_PASSWORD');
         if (! is_string($rootPassword) || mb_strlen($rootPassword) < 12) {
-            throw new \RuntimeException('SCOPI_ROOT_PASSWORD deve conter pelo menos 12 caracteres antes do seed.');
+            throw new \RuntimeException('AQUISIO_ROOT_PASSWORD deve conter pelo menos 12 caracteres antes do seed.');
         }
 
         // ── Dados globais (sem empresa_id) ───────────────────────────────────
@@ -66,13 +66,14 @@ class DatabaseSeeder extends Seeder
         // ── Usuário raiz do sistema ──────────────────────────────────────────
         $dep = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'TI')->firstOrFail();
 
-        $admin = Usuario::firstOrNew(['email' => 'root@scopi.com']);
+        $admin = Usuario::where('email', 'root@aquisio.com')->first() ?? new Usuario(['email' => 'root@aquisio.com']);
         $admin->fill(
             [
                 'matricula' => 'ROOT001',
                 'departamento_id' => $dep->id,
                 'empresa_id' => null,
-                'nome' => 'Root SCOPI',
+                'nome' => 'Root AQUISIO',
+                'email' => 'root@aquisio.com',
                 'contato' => '(11) 99999-9999',
                 'perfil' => 'superadmin',
                 'status' => true,
@@ -104,5 +105,8 @@ class DatabaseSeeder extends Seeder
                 ],
             ]);
         }
+
+        // Popula dados demonstrativos para os módulos e notificações reais
+        app(DemoDataSeeder::class)->run();
     }
 }

@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\DB;
 class ModalidadeFreteSeeder extends Seeder
 {
     private const MODALIDADES = [
-        ['codigo' => 'CIF',      'descricao' => 'CIF — Por conta do emitente'],
-        ['codigo' => 'FOB',      'descricao' => 'FOB — Por conta do destinatário'],
-        ['codigo' => 'TERCEIROS', 'descricao' => 'Por conta de terceiros'],
-        ['codigo' => 'PROPRIO',  'descricao' => 'Transporte próprio por conta do emitente'],
-        ['codigo' => 'PROPRIO-D', 'descricao' => 'Transporte próprio por conta do destinatário'],
-        ['codigo' => 'SEM',      'descricao' => 'Sem frete'],
+        ['codigo' => '0', 'descricao' => '0 — CIF (Por conta do emitente/remetente)'],
+        ['codigo' => '1', 'descricao' => '1 — FOB (Por conta do destinatário)'],
+        ['codigo' => '2', 'descricao' => '2 — Por conta de terceiros'],
+        ['codigo' => '3', 'descricao' => '3 — Transporte próprio por conta do remetente'],
+        ['codigo' => '4', 'descricao' => '4 — Transporte próprio por conta do destinatário'],
+        ['codigo' => '9', 'descricao' => '9 — Sem frete / Sem transporte'],
     ];
 
     public function run(): void

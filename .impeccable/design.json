@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-09-29T21:23:00Z",
-  "title": "Design System: SCOPI",
+  "title": "Design System: AQUISIO",
   "extensions": {
     "colorMeta": {
       "primary": {
@@ -195,14 +195,14 @@
       "name": "Page Header Card",
       "kind": "card",
       "refersTo": "page-header",
-      "description": "Cabeçalho padrão do topo de páginas operacionais do SCOPI.",
+      "description": "Cabeçalho padrão do topo de páginas operacionais do AQUISIO.",
       "html": "<div class=\"ds-header-card\"><div class=\"ds-header-info\"><span class=\"ds-header-tag\">Módulo de Compras</span><h1 class=\"ds-header-title\">Ordens de Compra</h1><p class=\"ds-header-desc\">Emissão, conferência e autorizações de ordens de fornecimento</p></div><div class=\"ds-header-actions\"><button class=\"ds-btn-primary\">Nova Ordem</button></div></div>",
       "css": ".ds-header-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); font-family: 'Inter', sans-serif; box-sizing: border-box; width: 100%; } .ds-header-info { display: flex; flex-direction: column; gap: 4px; } .ds-header-tag { display: inline-block; width: fit-content; padding: 2px 8px; background: rgba(239, 246, 255, 0.85); border: 1px solid #dbeafe; border-radius: 4px; color: #1e40af; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; } .ds-header-title { margin: 0; color: #0f172a; font-family: 'Montserrat', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; } .ds-header-desc { margin: 0; color: #64748b; font-size: 13px; line-height: 1.5; } .ds-header-actions { display: flex; align-items: center; gap: 10px; }"
     }
   ],
   "narrative": {
     "northStar": "The Corporate Ledger",
-    "overview": "O SCOPI adota a metáfora do \"Livro-Razão Corporativo\": um ambiente de alta fidelidade contábil, precisão cirúrgica e sobriedade executiva. Projetado para profissionais que operam volumes expressivos de cotações, requisições de compras e conferências fiscais, o sistema privilegia a densidade informacional, o ritmo ordenado de leitura tabular e o foco absoluto na integridade dos dados.",
+    "overview": "O AQUISIO adota a metáfora do \"Livro-Razão Corporativo\": um ambiente de alta fidelidade contábil, precisão cirúrgica e sobriedade executiva. Projetado para profissionais que operam volumes expressivos de cotações, requisições de compras e conferências fiscais, o sistema privilegia a densidade informacional, o ritmo ordenado de leitura tabular e o foco absoluto na integridade dos dados.",
     "keyCharacteristics": [
       "Densidade visual orientada a produtividade: base tipográfica nítida de 13px e tabelas fluidas com altura padronizada de 44px por linha.",
       "Cores de alto contraste e significado estrito: azul cobalto institucional (#1e40af) como cor de confiança e propósito, com superfícies de papel frio em Slate (#f8fafc e #ffffff).",

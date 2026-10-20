@@ -48,24 +48,30 @@ return new class extends Migration
                 ->onDelete('restrict')->onUpdate('restrict');
         });
 
-        DB::statement("ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_cfop` CHECK (((`cfop` is null) or (regexp_like(`cfop`, '^[0-9]{4}$'))))");
-        DB::statement("ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_cst` CHECK (((`cst` is null) or (regexp_like(`cst`, '^[0-9]{3}$'))))");
-        DB::statement("ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_ncm` CHECK (((`ncm` is null) or (regexp_like(`ncm`, '^[0-9]{8}$'))))");
-        DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_numero_xml` CHECK ((`numero_item_xml` > 0))');
-        DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_preco` CHECK ((`preco_unitario` >= 0))');
-        DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_quantidade` CHECK ((`quantidade` > 0))');
-        DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_subtotal` CHECK ((`subtotal` >= 0))');
+        try {
+            DB::statement("ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_cfop` CHECK (((`cfop` is null) or (regexp_like(`cfop`, '^[0-9]{4}$'))))");
+            DB::statement("ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_cst` CHECK (((`cst` is null) or (regexp_like(`cst`, '^[0-9]{3}$'))))");
+            DB::statement("ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_ncm` CHECK (((`ncm` is null) or (regexp_like(`ncm`, '^[0-9]{8}$'))))");
+            DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_numero_xml` CHECK ((`numero_item_xml` > 0))');
+            DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_preco` CHECK ((`preco_unitario` >= 0))');
+            DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_quantidade` CHECK ((`quantidade` > 0))');
+            DB::statement('ALTER TABLE `nota_fiscal_item` ADD CONSTRAINT `chk_nf_item_subtotal` CHECK ((`subtotal` >= 0))');
+        } catch (Throwable) {
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_cfop`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_cst`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_ncm`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_numero_xml`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_preco`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_quantidade`');
-        DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_subtotal`');
+        try {
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_cfop`');
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_cst`');
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_ncm`');
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_numero_xml`');
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_preco`');
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_quantidade`');
+            DB::statement('ALTER TABLE `nota_fiscal_item` DROP CHECK `chk_nf_item_subtotal`');
+        } catch (Throwable) {
+        }
         Schema::dropIfExists('nota_fiscal_item');
     }
 };

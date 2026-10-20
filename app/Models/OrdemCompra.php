@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Observers\OrdemCompraObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[ObservedBy(OrdemCompraObserver::class)]
 class OrdemCompra extends Model
 {
     use SoftDeletes;
@@ -24,6 +27,9 @@ class OrdemCompra extends Model
         'modalidade_frete_id',
         'transportadora_id',
         'prazo_entrega',
+        'valor_produtos',
+        'valor_impostos',
+        'valor_frete',
         'valor_total',
         'status',
         'data_emissao',
@@ -45,6 +51,9 @@ class OrdemCompra extends Model
     public function casts(): array
     {
         return [
+            'valor_produtos' => 'decimal:2',
+            'valor_impostos' => 'decimal:2',
+            'valor_frete' => 'decimal:2',
             'valor_total' => 'decimal:2',
             'prazo_entrega' => 'integer',
             'data_emissao' => 'datetime',

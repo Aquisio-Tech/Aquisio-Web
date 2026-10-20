@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'token_prefix' => env('SANCTUM_TOKEN_PREFIX', 'scopi_'),
+    'token_prefix' => env('SANCTUM_TOKEN_PREFIX', 'aquisio_'),
 
     /*
     |--------------------------------------------------------------------------

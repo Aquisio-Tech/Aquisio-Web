@@ -83,7 +83,7 @@ class FornecedorController extends BaseApiController
             'status' => ['sometimes', 'boolean'],
             // Categorias (array de IDs)
             'categorias' => ['sometimes', 'array'],
-            'categorias.*' => ['integer', 'distinct', Rule::exists('categoria', 'id')->where('empresa_id', $empresaId)->whereNull('deletado_em')],
+            'categorias.*' => ['integer', 'distinct', Rule::exists('categoria', 'id')->where(fn ($q) => $q->whereNull('empresa_id')->orWhere('empresa_id', $empresaId))->whereNull('deletado_em')],
             // Endereço embutido (RF06)
             'endereco' => ['sometimes', 'array'],
             'endereco.pais' => ['sometimes', 'string', 'max:50'],
@@ -138,7 +138,7 @@ class FornecedorController extends BaseApiController
             ],
             'status' => ['sometimes', 'boolean'],
             'categorias' => ['sometimes', 'array'],
-            'categorias.*' => ['integer', 'distinct', Rule::exists('categoria', 'id')->where('empresa_id', $empresaId)->whereNull('deletado_em')],
+            'categorias.*' => ['integer', 'distinct', Rule::exists('categoria', 'id')->where(fn ($q) => $q->whereNull('empresa_id')->orWhere('empresa_id', $empresaId))->whereNull('deletado_em')],
             'endereco' => ['sometimes', 'array'],
             'endereco.pais' => ['sometimes', 'string', 'max:50'],
             'endereco.estado' => ['nullable', 'string', 'max:100'],
@@ -191,6 +191,7 @@ class FornecedorController extends BaseApiController
         if ($request->filled('endereco')) {
             $record->salvarEndereco($request->input('endereco'));
         }
+        parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
@@ -202,6 +203,7 @@ class FornecedorController extends BaseApiController
         if ($request->has('endereco')) {
             $record->salvarEndereco($request->input('endereco'));
         }
+        parent::afterUpdate($record, $request);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

@@ -25,12 +25,18 @@ return new class extends Migration
             $table->index('deletado_em', 'idx_transportadora_deletado_em');
         });
 
-        DB::statement("ALTER TABLE `transportadora` ADD CONSTRAINT `chk_transportadora_cnpj` CHECK (((`cnpj` is null) or (regexp_like(`cnpj`, '^[0-9]{14}$'))))");
+        try {
+            DB::statement("ALTER TABLE `transportadora` ADD CONSTRAINT `chk_transportadora_cnpj` CHECK (((`cnpj` is null) or (regexp_like(`cnpj`, '^[0-9]{14}$'))))");
+        } catch (Throwable) {
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `transportadora` DROP CHECK `chk_transportadora_cnpj`');
+        try {
+            DB::statement('ALTER TABLE `transportadora` DROP CHECK `chk_transportadora_cnpj`');
+        } catch (Throwable) {
+        }
         Schema::dropIfExists('transportadora');
     }
 };

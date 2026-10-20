@@ -18,16 +18,16 @@ class DatabaseIntegrityTest extends TestCase
     public function test_endereco_polimorfico_e_unico_por_proprietario(): void
     {
         Endereco::create([
-            'endereçavel_type' => Empresa::class,
-            'endereçavel_id' => $this->empresa->id,
+            'enderecavel_type' => Empresa::class,
+            'enderecavel_id' => $this->empresa->id,
             'pais' => 'Brasil',
         ]);
 
         $this->expectException(QueryException::class);
 
         Endereco::create([
-            'endereçavel_type' => Empresa::class,
-            'endereçavel_id' => $this->empresa->id,
+            'enderecavel_type' => Empresa::class,
+            'enderecavel_id' => $this->empresa->id,
             'pais' => 'Brasil',
         ]);
     }

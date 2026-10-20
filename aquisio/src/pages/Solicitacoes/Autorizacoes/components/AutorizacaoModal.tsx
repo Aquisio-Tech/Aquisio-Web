@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import IconeAutorizarSol from '../../../../assets/iconeAutorizarSol.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
+import AccordionSection from '../../../../components/AccordionSection'
 import type { SolicitacaoView as Solicitacao } from '../../../../services/viewMappers'
 import '../../Listagem/components/style.css'
 
@@ -17,6 +18,19 @@ export default function AutorizacaoModal({ isOpen, onClose, solicitacao, onAprov
   const [obs, setObs] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const handleClose = () => {
+    setObs('')
+    setError('')
+    onClose()
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      setObs('')
+      setError('')
+    }
+  }, [isOpen])
 
   if (!isOpen || !solicitacao) return null
 
@@ -56,59 +70,62 @@ export default function AutorizacaoModal({ isOpen, onClose, solicitacao, onAprov
       className="solicitacao-modal"
       width="950px"
     >
-      <div className="form-section">
-        <h3 className="section-title">Dados da Solicitação</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          <FormField label="Código" value={solicitacao.codigo} onChange={() => {}} disabled />
-          <FormField label="Data" value={solicitacao.data} onChange={() => {}} disabled />
-          <FormField label="Departamento" value={solicitacao.departamento} onChange={() => {}} disabled />
-          <FormField label="Solicitante" value={solicitacao.solicitante} onChange={() => {}} disabled />
-        </div>
-        <div style={{ marginTop: '16px' }}>
-          <FormField label="Justificativa do Solicitante" value={solicitacao.justificativa || '—'} onChange={() => {}} disabled />
-        </div>
-      </div>
-
-      <div className="form-section" style={{ marginTop: '24px' }}>
-        <h3 className="section-title" style={{ marginBottom: '16px' }}>Itens Solicitados</h3>
-        {itens.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', background: '#f8fafc', borderRadius: '8px', color: '#64748b' }}>
-            Nenhum item cadastrado nesta solicitação.
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <AccordionSection title="1. Dados da Solicitação" defaultOpen={true}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+            <FormField label="Código" value={solicitacao.codigo} onChange={() => {}} disabled />
+            <FormField label="Data" value={solicitacao.data} onChange={() => {}} disabled />
+            <FormField label="Departamento" value={solicitacao.departamento} onChange={() => {}} disabled />
+            <FormField label="Solicitante" value={solicitacao.solicitante} onChange={() => {}} disabled />
           </div>
-        ) : (
-          <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
-              <thead style={{ background: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
-                <tr>
-                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '80px' }}>Nº Item</th>
-                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155' }}>Produto</th>
-                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '120px' }}>Qtd</th>
-                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '200px' }}>Observação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {itens.map((item: any, idx: number) => (
-                  <tr key={item.id || idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                    <td style={{ padding: '12px' }}>{idx + 1}</td>
-                    <td style={{ padding: '12px' }}>{item.produtoNome}</td>
-                    <td style={{ padding: '12px' }}>{item.quantidade}</td>
-                    <td style={{ padding: '12px' }}>{item.observacao || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div style={{ marginTop: '16px' }}>
+            <FormField label="Justificativa do Solicitante" value={solicitacao.justificativa || '—'} onChange={() => {}} disabled />
           </div>
-        )}
-      </div>
+        </AccordionSection>
 
-      <div className="form-section" style={{ marginTop: '24px' }}>
-        <h3 className="section-title">Parecer (Opcional para aprovar, Obrigatório para rejeitar)</h3>
-        <FormField
-          label="Observações da Autorização"
-          value={obs}
-          onChange={setObs}
-          placeholder="Motivo da aprovação/rejeição..."
-        />
+        <AccordionSection title="2. Itens Solicitados" defaultOpen={true} badge={`${itens.length} item(ns)`}>
+          <div style={{ paddingTop: '6px' }}>
+            {itens.length === 0 ? (
+              <div style={{ padding: '24px', textAlign: 'center', background: '#f8fafc', borderRadius: '8px', color: '#64748b' }}>
+                Nenhum item cadastrado nesta solicitação.
+              </div>
+            ) : (
+              <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+                  <thead style={{ background: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
+                    <tr>
+                      <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '80px' }}>Nº Item</th>
+                      <th style={{ padding: '12px', fontWeight: 600, color: '#334155' }}>Produto</th>
+                      <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '120px' }}>Qtd</th>
+                      <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '200px' }}>Observação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {itens.map((item: any, idx: number) => (
+                      <tr key={item.id || idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                        <td style={{ padding: '12px' }}>{idx + 1}</td>
+                        <td style={{ padding: '12px' }}>{item.produtoNome}</td>
+                        <td style={{ padding: '12px' }}>{item.quantidade}</td>
+                        <td style={{ padding: '12px' }}>{item.observacao || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </AccordionSection>
+
+        <AccordionSection title="3. Parecer da Autorização" defaultOpen={true}>
+          <div style={{ paddingTop: '6px' }}>
+            <FormField
+              label="Observações da Autorização"
+              value={obs}
+              onChange={setObs}
+              placeholder="Motivo da aprovação/rejeição (obrigatório para rejeitar)..."
+            />
+          </div>
+        </AccordionSection>
       </div>
 
       {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}

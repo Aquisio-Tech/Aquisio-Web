@@ -4,6 +4,7 @@ import FilterPanel, { FilterFieldDef } from '../../../../components/FilterPanel'
 import ActionBar from '../../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../../components/DataTable'
 import LookupModal from '../../../../components/LookupModal'
+import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { OrdensCompraService } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
@@ -59,15 +60,29 @@ function OrdensCompraAutorizacoes() {
     }
   }
 
+  const [feedback, setFeedback] = useState<{ open: boolean; title: string; message: string }>({
+    open: false,
+    title: '',
+    message: '',
+  })
+
   const handleAprovar = async (id: string, obs: string) => {
     await OrdensCompraService.update(id, { status: 'autorizado' })
-    console.log('Aprovou OC com obs:', obs)
+    setFeedback({
+      open: true,
+      title: 'Ordem de Compra Autorizada!',
+      message: 'A ordem de compra foi autorizada com sucesso e está liberada para envio ao fornecedor.',
+    })
     loadData()
   }
 
   const handleRejeitar = async (id: string, obs: string) => {
     await OrdensCompraService.update(id, { status: 'cancelado' })
-    console.log('Rejeitou OC com obs:', obs)
+    setFeedback({
+      open: true,
+      title: 'Ordem de Compra Rejeitada',
+      message: 'A ordem de compra foi rejeitada e cancelada.',
+    })
     loadData()
   }
 
@@ -136,6 +151,13 @@ function OrdensCompraAutorizacoes() {
         ordem={selectedOC}
         onAprovar={handleAprovar}
         onRejeitar={handleRejeitar}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedback.open}
+        onClose={() => setFeedback(prev => ({ ...prev, open: false }))}
+        title={feedback.title}
+        message={feedback.message}
       />
     </div>
   )

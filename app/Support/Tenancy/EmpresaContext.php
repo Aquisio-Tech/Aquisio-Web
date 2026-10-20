@@ -19,6 +19,12 @@ final class EmpresaContext
     {
         $empresaId = $request->header('X-Empresa-Id');
         $empresaId = $empresaId !== null ? (int) $empresaId : $usuario->empresa_id;
+        if ($empresaId === null && $usuario->isRoot()) {
+            $empresaId = Empresa::query()->ativaParaContexto()
+                ->orderBy('id', 'asc')
+                ->value('id');
+        }
+
         if ($empresaId === null) {
             throw ValidationException::withMessages([
                 'empresa_id' => ['Selecione uma empresa antes de acessar este recurso.'],

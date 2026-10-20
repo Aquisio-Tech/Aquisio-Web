@@ -9,7 +9,7 @@ trait HasEndereco
 {
     public function endereco(): MorphOne
     {
-        return $this->morphOne(Endereco::class, 'endereçavel');
+        return $this->morphOne(Endereco::class, 'enderecavel');
     }
 
     public function salvarEndereco(array $dados): Endereco

@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, Fragment, type ReactNode, type CSSProperties } from 'react'
 import IconeEditar from '../../assets/iconeEditar.svg'
-import IconeApagar from '../../assets/iconeApagar.svg'
+import IconeAtualizar from '../../assets/iconeAtualizar.svg'
 import StatusPill, { StatusPillType } from '../StatusPill'
 import {
   useReactTable,
@@ -37,6 +37,9 @@ import './style.css'
 export type DataTableCell =
   | string
   | number
+  | null
+  | undefined
+  | ReactNode
   | { type: 'status'; label: string; variant: StatusPillType }
   | { type: 'link'; label: string; onClick: () => void }
 
@@ -55,25 +58,41 @@ export type DataTableProps = {
   headers: string[]
   rows: DataTableRow[]
   hasCheckbox?: boolean
+  selectedIds?: string[]
+  onSelectionChange?: (ids: string[]) => void
   onEdit?: (id: string) => void
   actions?: DataTableAction[]
   expandable?: boolean
   renderExpanded?: (id: string) => ReactNode
 }
 
+function isStatusCell(cell: unknown): cell is { type: 'status'; label: string; variant: StatusPillType } {
+  return typeof cell === 'object' && cell !== null && (cell as any).type === 'status' && 'label' in (cell as any) && 'variant' in (cell as any)
+}
+
+function isLinkCell(cell: unknown): cell is { type: 'link'; label: string; onClick: () => void } {
+  return typeof cell === 'object' && cell !== null && (cell as any).type === 'link' && 'label' in (cell as any) && typeof (cell as any).onClick === 'function'
+}
+
 function renderCellData(cell: DataTableCell, isFirst: boolean) {
+  if (cell === null || cell === undefined) {
+    return '—'
+  }
   if (typeof cell === 'string' || typeof cell === 'number') {
     return <span className={isFirst ? 'dt__td--first' : ''}>{cell}</span>
   }
-  if (cell.type === 'status') {
+  if (isStatusCell(cell)) {
     return <StatusPill label={cell.label} type={cell.variant} />
   }
-  if (cell.type === 'link') {
+  if (isLinkCell(cell)) {
     return (
       <button type="button" className="dt__link-cell" onClick={cell.onClick}>
         {cell.label}
       </button>
     )
+  }
+  if (typeof cell === 'object') {
+    return cell as ReactNode
   }
   return '—'
 }
@@ -180,14 +199,20 @@ function DataTable({
   onEdit,
   actions = EMPTY_ACTIONS,
   hasCheckbox = false,
+  selectedIds,
+  onSelectionChange,
   expandable = false,
   renderExpanded,
 }: DataTableProps) {
   const [page, setPage] = useState<number | ''>(1)
   const [pageSize, setPageSize] = useState(10)
   const [containerWidth, setContainerWidth] = useState(0)
-  const [isMeasured, setIsMeasured] = useState(false)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [isMeasured, setIsMeasured] = useState(true)
+  const [internalSelected, setInternalSelected] = useState<Set<string>>(new Set())
+  const selected = useMemo(() => {
+    if (selectedIds !== undefined) return new Set(selectedIds)
+    return internalSelected
+  }, [selectedIds, internalSelected])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
   const location = useLocation()
@@ -242,19 +267,25 @@ function DataTable({
   }, [isMeasured, rows, safePage, pageSize])
 
   function toggleRow(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
-      return next
-    })
+    const next = new Set(selected)
+    next.has(id) ? next.delete(id) : next.add(id)
+    if (selectedIds === undefined) {
+      setInternalSelected(next)
+    }
+    onSelectionChange?.(Array.from(next))
   }
 
   function toggleAll() {
+    let next: Set<string>
     if (selected.size === paginated.length) {
-      setSelected(new Set())
+      next = new Set()
     } else {
-      setSelected(new Set(paginated.map((r) => r.id)))
+      next = new Set(paginated.map((r) => r.id))
     }
+    if (selectedIds === undefined) {
+      setInternalSelected(next)
+    }
+    onSelectionChange?.(Array.from(next))
   }
 
   function toggleExpand(id: string) {
@@ -321,10 +352,13 @@ function DataTable({
         id: `col-${i}`,
         accessorFn: (row) => {
           const cell = row.cells[i]
-          if (typeof cell === 'object' && cell !== null && 'label' in cell) {
+          if (isStatusCell(cell) || isLinkCell(cell)) {
             return cell.label
           }
-          return cell
+          if (typeof cell === 'string' || typeof cell === 'number') {
+            return cell
+          }
+          return ''
         },
         header: h,
         cell: ({ row }) => renderCellData(row.original.cells[i], i === 0 && !hasCheckbox && !expandable),
@@ -337,8 +371,8 @@ function DataTable({
       id: 'actions',
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end', paddingRight: '4px' }}>
-           <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão" aria-label="Restaurar tabela ao padrão">
-            <img src={IconeApagar} alt="Resetar" className="dt__reset-icon" />
+           <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar visualização da tabela" aria-label="Restaurar visualização da tabela">
+            <img src={IconeAtualizar} alt="Restaurar" className="dt__reset-icon" />
           </button>
         </div>
       ),
@@ -363,8 +397,8 @@ function DataTable({
       id: 'dummy_actions',
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-             <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar tabela ao padrão" aria-label="Restaurar tabela ao padrão">
-            <img src={IconeApagar} alt="Resetar" className="dt__reset-icon" />
+             <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar visualização da tabela" aria-label="Restaurar visualização da tabela">
+            <img src={IconeAtualizar} alt="Restaurar" className="dt__reset-icon" />
           </button>
         </div>
       ),

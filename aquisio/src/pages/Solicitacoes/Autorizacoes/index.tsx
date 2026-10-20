@@ -7,8 +7,10 @@ import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry'
 import HistoryModal from '../../../components/HistoryModal'
+import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
+import IconeAutorizarSol from '../../../assets/iconeAutorizarSol.svg'
 import AutorizacaoModal from './components/AutorizacaoModal'
 
 function SolicitacoesAutorizacoes() {
@@ -65,13 +67,23 @@ function SolicitacoesAutorizacoes() {
     setAuthOpen(true)
   }
 
+  const [feedback, setFeedback] = useState<{ open: boolean; title: string; message: string }>({
+    open: false,
+    title: '',
+    message: '',
+  })
+
   const handleAprovar = async (id: string, _obs: string) => {
     try {
       await SolicitacoesService.update(id, {
         status: 'autorizado',
         data_autorizacao: new Date().toISOString().split('T')[0],
       })
-      toast.success('Solicitação autorizada com sucesso!')
+      setFeedback({
+        open: true,
+        title: 'Solicitação Autorizada!',
+        message: 'A solicitação foi autorizada com sucesso e está liberada para cotação.',
+      })
       loadData()
     } catch (err: any) {
       toast.error(err?.message || 'Erro ao autorizar solicitação')
@@ -81,7 +93,11 @@ function SolicitacoesAutorizacoes() {
   const handleRejeitar = async (id: string, _obs: string) => {
     try {
       await SolicitacoesService.update(id, { status: 'cancelado' })
-      toast.success('Solicitação rejeitada com sucesso!')
+      setFeedback({
+        open: true,
+        title: 'Solicitação Rejeitada',
+        message: 'A solicitação foi rejeitada e seu status alterado para cancelado.',
+      })
       loadData()
     } catch (err: any) {
       toast.error(err?.message || 'Erro ao rejeitar solicitação')
@@ -131,7 +147,38 @@ function SolicitacoesAutorizacoes() {
     <div className="page-container">
       <PageHeader title="Autorização de Solicitações" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="" onPrimary={() => {}} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar
+        onReload={loadData}
+        primaryLabel="Analisar Solicitação"
+        primaryIcon={IconeAutorizarSol}
+        onPrimary={() => {
+          const pending = dbRows.find(r => r.status === 'Aberto')
+          if (pending) handleEdit(pending.id)
+          else toast('Nenhuma solicitação pendente para autorizar no momento.')
+        }}
+        secondaryLabel="Exportar"
+        onSecondary={() => {
+          if (filtered.length === 0) return
+          const headers = ['Número', 'Departamento', 'Solicitante', 'Data', 'Status']
+          const csvRows = [headers.join(';')]
+          filtered.forEach((r) => {
+            const rowValues = r.cells.map((c) => {
+              if (typeof c === 'object' && c !== null && 'label' in c) return `"${c.label}"`
+              return `"${c || ''}"`
+            })
+            csvRows.push(rowValues.join(';'))
+          })
+          const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.setAttribute('download', `autorizacoes_solicitacoes_${new Date().toISOString().split('T')[0]}.csv`)
+          document.body.appendChild(link)
+          link.click()
+          document.body.removeChild(link)
+        }}
+        count={filtered.length}
+      />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -142,7 +189,17 @@ function SolicitacoesAutorizacoes() {
         </div>
       )}
 
-      <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
+      <DataTable
+        headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']}
+        rows={filtered}
+        actions={[
+          {
+            icon: IconeAutorizarSol,
+            title: 'Analisar e Autorizar',
+            onClick: handleEdit,
+          },
+        ]}
+      />
 
       {/* Global Lookup */}
       {lookupState.open && (
@@ -164,6 +221,13 @@ function SolicitacoesAutorizacoes() {
         solicitacao={selectedSol}
         onAprovar={handleAprovar}
         onRejeitar={handleRejeitar}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedback.open}
+        onClose={() => setFeedback(prev => ({ ...prev, open: false }))}
+        title={feedback.title}
+        message={feedback.message}
       />
     </div>
   )

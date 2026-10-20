@@ -57,10 +57,10 @@
 .page-header-card__title {
   margin: 0;
   color: #0f172a;
-  font-family: var(--font-heading, 'Montserrat', sans-serif);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-heading, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   user-select: none;
 }
 

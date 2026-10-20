@@ -42,11 +42,8 @@ class SolicitacaoProdutoController extends BaseApiController
             );
 
         $user = auth()->user();
-        if ($user && $user->perfil === 'usuario') {
-            $query->where(function ($q) use ($user) {
-                $q->where('solicitacao_produto.usuario_solicitante_id', $user->id)
-                    ->orWhere('solicitacao_produto.departamento_solicitante_id', $user->departamento_id);
-            });
+        if ($user && ! $user->canViewAllSolicitacoes()) {
+            $query->where('solicitacao_produto.departamento_solicitante_id', $user->departamento_id);
         }
 
         return $query;
@@ -129,6 +126,7 @@ class SolicitacaoProdutoController extends BaseApiController
     protected function afterStore(Model $record, Request $request): void
     {
         $this->replaceItens($record, (array) $request->input('itens', []));
+        parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
@@ -136,6 +134,7 @@ class SolicitacaoProdutoController extends BaseApiController
         if ($request->has('itens')) {
             $this->replaceItens($record, (array) $request->input('itens'));
         }
+        parent::afterUpdate($record, $request);
     }
 
     protected function afterDestroy(Model $record): void

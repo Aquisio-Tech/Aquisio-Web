@@ -1,5 +1,5 @@
 ---
-name: SCOPI
+name: AQUISIO
 description: Sistema Corporativo de Compras e Cotações com precisão executiva e alta densidade operacional
 colors:
   primary: "#1e40af"
@@ -97,15 +97,15 @@ components:
     padding: "2px 8px"
 ---
 
-# Design System: SCOPI
+# Design System: AQUISIO
 
 ## Overview
 
 **Creative North Star: "The Corporate Ledger"**
 
-O SCOPI adota a metáfora do "Livro-Razão Corporativo": um ambiente de alta fidelidade contábil, precisão cirúrgica e sobriedade executiva. Projetado para profissionais que operam volumes expressivos de cotações, requisições de compras e conferências fiscais, o sistema privilegia a densidade informacional, o ritmo ordenado de leitura tabular e o foco absoluto na integridade dos dados.
+O AQUISIO adota a metáfora do "Livro-Razão Corporativo": um ambiente de alta fidelidade contábil, precisão cirúrgica e sobriedade executiva. Projetado para profissionais que operam volumes expressivos de cotações, requisições de compras e conferências fiscais, o sistema privilegia a densidade informacional, o ritmo ordenado de leitura tabular e o foco absoluto na integridade dos dados.
 
-A filosofia estética fundamenta-se na rejeição consciente de dois extremos opostos: de um lado, o aspecto visual cinzento, pesado e obsoleto dos ERPs legados do início dos anos 2000; de outro, os excessos espalhafatosos dos SaaS modernos orientados a marketing (como gradientes berrantes, botões pílula gigantes, cantos ultra-arredondados e sombras difusas artificiais). O SCOPI posiciona-se no ápice da maturidade corporativa: superfícies planas limpas, contraste de alto padrão, tipografia geométrica precisa e microinterações rápidas e mecânicas.
+A filosofia estética fundamenta-se na rejeição consciente de dois extremos opostos: de um lado, o aspecto visual cinzento, pesado e obsoleto dos ERPs legados do início dos anos 2000; de outro, os excessos espalhafatosos dos SaaS modernos orientados a marketing (como gradientes berrantes, botões pílula gigantes, cantos ultra-arredondados e sombras difusas artificiais). O AQUISIO posiciona-se no ápice da maturidade corporativa: superfícies planas limpas, contraste de alto padrão, tipografia geométrica precisa e microinterações rápidas e mecânicas.
 
 **Key Characteristics:**
 - Densidade visual orientada a produtividade: base tipográfica nítida de 13px e tabelas fluidas com altura padronizada de 44px por linha.
@@ -170,7 +170,7 @@ A combinação une o dinamismo geométrico e imponente do Montserrat para títul
 
 ## Layout
 
-O modelo espacial do SCOPI estrutura o espaço de trabalho em painéis firmes, com rolagem isolada e sem quebras visuais:
+O modelo espacial do AQUISIO estrutura o espaço de trabalho em painéis firmes, com rolagem isolada e sem quebras visuais:
 - **Sidebar Fixa (270px)**: Navegação lateral permanente à esquerda, com rolagem independente, calha estável (`scrollbar-gutter: stable`), agrupamento de módulos expansíveis e rodapé de sessão.
 - **TopHeader Superior**: Barra horizontal contínua de status, perfil e notificações rápidas.
 - **Canvas de Conteúdo Principal (`.page-container`)**: Área fluida com espaçamento interno de 12px a 20px, preenchendo 100% da viewport útil (`min-height: 0`).
@@ -191,7 +191,7 @@ O sistema utiliza a estratégia de **Tonal Layering** (camadas tonais de fundo) 
 
 ## Shapes
 
-A linguagem de formas do SCOPI reflete a seriedade e o rigor do ambiente contábil:
+A linguagem de formas do AQUISIO reflete a seriedade e o rigor do ambiente contábil:
 - **Controles e Entradas (`--radius-control: 4px`)**: Botões, inputs de texto, selects e botões de paginação utilizam cantos contidos de 4px.
 - **Painéis e Estruturas (`--radius-panel: 6px a 8px`)**: Cartões de cabeçalho (6px) e invólucros de tabelas (8px).
 - **Sem Pílulas Exageradas**: Nenhum botão interativo ou cartão possui raios excessivos (>8px) ou formatos ovais completos.

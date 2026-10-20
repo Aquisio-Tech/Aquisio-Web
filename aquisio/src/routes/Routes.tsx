@@ -1,8 +1,10 @@
 import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { Route, Routes as ReactRoutes } from 'react-router-dom'
+import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import DashboardLayout from '../layouts/DashboardLayout'
 import ErrorBoundary from '../components/ErrorBoundary'
 import GlobalLoader from '../components/GlobalLoader'
+import Erro500 from '../pages/Erros/Erro500'
+import PortalCotacao from '../pages/PortalFornecedor/Cotacao'
 import type { Permission } from '../types/permissions'
 import PrivateRoute, { RequireAuth } from './PrivateRoute'
 
@@ -14,13 +16,12 @@ const Inicio = lazy(() => import('../pages/Inicio'))
 const Superadmin = lazy(() => import('../pages/Superadmin'))
 const SaasCustomers = lazy(() => import('../pages/Superadmin/Clientes'))
 const OnboardingEmpresa = lazy(() => import('../pages/Onboarding/Empresa'))
-const PortalCotacao = lazy(() => import('../pages/PortalFornecedor/Cotacao'))
+const PortalCotacaoAcesso = lazy(() => import('../pages/PortalFornecedor/Acesso'))
 
 // Páginas de Erro
 const Erro403 = lazy(() => import('../pages/Erros/Erro403'))
 const Erro404 = lazy(() => import('../pages/Erros/Erro404'))
 const Erro503 = lazy(() => import('../pages/Erros/Erro503'))
-import Erro500 from '../pages/Erros/Erro500'
 
 // Cadastros
 const Usuarios = lazy(() => import('../pages/Cadastros/Usuarios'))
@@ -38,7 +39,7 @@ const SolicitacoesAutorizacoes = lazy(() => import('../pages/Solicitacoes/Autori
 
 // Compras
 const Cotacoes = lazy(() => import('../pages/Compras/Cotacoes'))
-const OrdensCompra = lazy(() => import('../pages/Compras/OrdensCompra'))
+const OrdensCompra = lazy(() => import('../pages/Compras/OrdensCompra/Listagem'))
 const ComprasAutorizacoes = lazy(() => import('../pages/Compras/Autorizacoes'))
 
 // Fiscal
@@ -86,7 +87,8 @@ function Routes() {
           <Route path="/login" element={<LoginUsuario />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
-          <Route path="/portal/cotacao/:token" element={<PortalCotacao />} />
+          <Route path="/portal/cotacao/:token" element={<PortalCotacaoAcesso />} />
+          <Route path="/portal/cotacao/:token/preencher" element={<PortalCotacao />} />
           {/* Páginas de Erro Públicas ou Diretas */}
           <Route path="/500" element={<Erro500 />} />
           <Route path="/503" element={<Erro503 />} />
@@ -97,6 +99,10 @@ function Routes() {
             <Route element={<DashboardLayout />}>
               <Route path="/403" element={<Erro403 />} />
               <Route path="/404" element={<Erro404 />} />
+              <Route path="/compras/ordens-compra" element={<Navigate to="/ordens-compra" replace />} />
+              <Route path="/compras/ordens-compra/autorizacoes" element={<Navigate to="/ordens-compra/autorizacoes" replace />} />
+              <Route path="/compras/cotacoes" element={<Navigate to="/cotacoes" replace />} />
+              <Route path="/compras/autorizacoes" element={<Navigate to="/ordens-compra/autorizacoes" replace />} />
 
               {PROTECTED_ROUTES.map(({ path, component: Component, permission, requiredRole }) => (
                 <Route

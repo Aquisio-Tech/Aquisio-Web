@@ -6,6 +6,7 @@ use App\Enums\PerfilUsuario;
 use App\Models\ClienteSaas;
 use App\Models\Departamento;
 use App\Models\Estabelecimento;
+use App\Models\Notificacao;
 use App\Models\Usuario;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,6 +40,11 @@ class UsuarioController extends BaseApiController
         $actor = request()->user();
         $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId() ?? request()->query('estabelecimento_id');
 
+        if ($actor?->perfil === PerfilUsuario::Gerente->value
+            && ! in_array('usuarios.manage', $actor->permissoes, true)) {
+            $query->where('departamento_id', $actor->departamento_id);
+        }
+
         if ($estabelecimentoId !== null && ! $actor?->hasPerfil(PerfilUsuario::Superadmin->value)) {
             $query->whereHas('estabelecimentos', fn (Builder $establishmentQuery) => $establishmentQuery
                 ->whereKey($estabelecimentoId)->where('usuario_estabelecimento.status', true));
@@ -60,6 +66,21 @@ class UsuarioController extends BaseApiController
         }
 
         return $query;
+    }
+
+    protected function findOrFailById($id): Model
+    {
+        $actor = request()->user();
+        $query = $actor?->hasPerfil(PerfilUsuario::Superadmin->value)
+            ? Usuario::query()->where($this->lookupColumn(), $id)
+            : $this->newQuery()->where($this->lookupColumn(), $id);
+
+        if ($actor?->perfil === PerfilUsuario::Gerente->value
+            && ! in_array('usuarios.manage', $actor->permissoes, true)) {
+            $query->where('departamento_id', $actor->departamento_id);
+        }
+
+        return $query->firstOrFail();
     }
 
     private function senhaRule(): array
@@ -107,7 +128,7 @@ class UsuarioController extends BaseApiController
 
         if (array_key_exists('email', $data)) {
             $requestedEmail = mb_strtolower(trim((string) $data['email']));
-            $changesToRootEmail = $requestedEmail === 'root@scopi.com';
+            $changesToRootEmail = $requestedEmail === 'root@aquisio.com';
             $changesRootEmail = $target?->isRoot() && $requestedEmail !== mb_strtolower(trim((string) $target->email));
 
             if ((! $actor?->isRoot() && $changesToRootEmail) || (! $actor?->isRoot() && $changesRootEmail)) {
@@ -155,9 +176,9 @@ class UsuarioController extends BaseApiController
         // por mass assignment do payload.
         unset($data['empresa_id'], $data['estabelecimento_id']);
 
-        // Administradores de tenant podem definir o perfil operacional, mas
-        // somente superadmin pode ativar/desativar contas.
-        if (! request()->user()?->hasPerfil(PerfilUsuario::Superadmin->value)) {
+        // Administradores de tenant podem definir o perfil operacional e status, mas
+        // outros perfis não podem alterar status arbitrariamente.
+        if (! request()->user()?->hasPerfil([PerfilUsuario::Superadmin->value, PerfilUsuario::Administrador->value])) {
             unset($data['status']);
         }
 
@@ -168,6 +189,9 @@ class UsuarioController extends BaseApiController
     {
         $this->applyPrivilegedAttributes($record, $request);
         $this->syncEstabelecimento($record, $request);
+        if ($record instanceof Usuario) {
+            $this->notifyDepartmentManager($record, 'cadastrado');
+        }
         parent::afterStore($record, $request);
     }
 
@@ -188,7 +212,39 @@ class UsuarioController extends BaseApiController
     {
         $this->applyPrivilegedAttributes($record, $request);
         $this->syncEstabelecimento($record, $request);
+        if ($record instanceof Usuario) {
+            $this->notifyDepartmentManager($record, 'atualizado');
+        }
         parent::afterUpdate($record, $request);
+    }
+
+    private function notifyDepartmentManager(Usuario $usuario, string $acao = 'vinculado'): void
+    {
+        if (! $usuario->departamento_id) {
+            return;
+        }
+
+        $departamento = Departamento::find($usuario->departamento_id);
+        if (! $departamento) {
+            return;
+        }
+
+        $gerentes = Usuario::query()
+            ->where('departamento_id', $departamento->id)
+            ->where('perfil', PerfilUsuario::Gerente->value)
+            ->where('id', '!=', $usuario->id)
+            ->get();
+
+        foreach ($gerentes as $gerente) {
+            Notificacao::create([
+                'usuario_destinatario_id' => $gerente->id,
+                'assunto' => "Colaborador {$acao} no departamento",
+                'mensagem' => "O colaborador {$usuario->nome} ({$usuario->matricula}) foi {$acao} ao departamento {$departamento->nome}.",
+                'categoria' => 'sistema',
+                'lida' => false,
+                'data' => now(),
+            ]);
+        }
     }
 
     private function syncEstabelecimento(Model $record, Request $request): void
@@ -210,12 +266,13 @@ class UsuarioController extends BaseApiController
     private function applyPrivilegedAttributes(Model $record, Request $request): void
     {
         $user = $request->user();
+        $isPrivileged = $user?->hasPerfil([PerfilUsuario::Superadmin->value, PerfilUsuario::Administrador->value]);
         $dirty = false;
-        if ($user?->hasPerfil(PerfilUsuario::Superadmin->value) && $request->has('perfil')) {
+        if ($isPrivileged && $request->has('perfil')) {
             $record->perfil = (string) $request->input('perfil');
             $dirty = true;
         }
-        if ($user?->hasPerfil(PerfilUsuario::Superadmin->value) && $request->has('status')) {
+        if ($isPrivileged && $request->has('status')) {
             $record->status = filter_var($request->input('status'), FILTER_VALIDATE_BOOLEAN);
             $dirty = true;
         }

@@ -11,6 +11,7 @@ import { mapSolicitacaoToView, mapSolicitacaoFormToPayload, type SolicitacaoView
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
+import SolicitacaoItensTabelaModal from './components/SolicitacaoItensTabelaModal'
 
 const STATUS_OPTIONS = [
   { value: 'aberto', label: 'Aberto' },
@@ -48,6 +49,8 @@ function SolicitacoesListagem() {
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [itensModalOpen, setItensModalOpen] = useState(false)
+  const [selectedSolForItens, setSelectedSolForItens] = useState<Solicitacao | null>(null)
   const [selectedSol, setSelectedSol] = useState<Solicitacao | null>(null)
 
   const filterFields: FilterFieldDef[] = [
@@ -93,6 +96,22 @@ function SolicitacoesListagem() {
     setHistoryOpen(true)
   }
 
+  const handleOpenItens = (id: string) => {
+    const sol = dbRows.find(row => row.id === id)
+    if (sol) {
+      setSelectedSolForItens(sol)
+      setItensModalOpen(true)
+    }
+  }
+
+  const handleSaveItensForSol = async (updatedItems: any[]) => {
+    if (!selectedSolForItens) return
+    await SolicitacoesService.update(selectedSolForItens.id, {
+      itens: updatedItems,
+    })
+    await loadData()
+  }
+
   const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
     setLookupState({ open: true, entity, cb })
   }
@@ -105,12 +124,15 @@ function SolicitacoesListagem() {
       if (sol.status === 'Concluído') variant = 'success'
       if (sol.status === 'Cancelado') variant = 'error'
 
+      const itensCount = sol.itens?.length || 0
+
       return {
         id: sol.id,
         cells: [
           { type: 'link', label: sol.codigo, onClick: () => handleView(sol) },
           sol.departamento,
           sol.solicitante,
+          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => handleOpenItens(sol.id) },
           sol.data,
           { type: 'status', label: sol.status, variant }
         ]
@@ -121,7 +143,7 @@ function SolicitacoesListagem() {
       const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
       const depto = String(row.cells[1])
       const solic = String(row.cells[2])
-      const status = typeof row.cells[4] === 'object' && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4])
+      const status = typeof row.cells[5] === 'object' && 'label' in row.cells[5] ? row.cells[5].label : String(row.cells[5])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.departamento) {
@@ -152,7 +174,7 @@ function SolicitacoesListagem() {
         </div>
       )}
 
-      <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
+      <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Itens', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Global Lookup */}
       {lookupState.open && (
@@ -184,6 +206,7 @@ function SolicitacoesListagem() {
         onClose={() => setEdicaoOpen(false)}
         solicitacao={selectedSol}
         onOpenLookup={handleOpenLookup}
+        onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
           await SolicitacoesService.update(id, mapSolicitacaoFormToPayload(data))
           loadData()
@@ -198,12 +221,24 @@ function SolicitacoesListagem() {
         onShowHistory={handleShowHistory}
       />
 
+      {/* Itens da Solicitação Modal */}
+      {itensModalOpen && selectedSolForItens && (
+        <SolicitacaoItensTabelaModal
+          isOpen={itensModalOpen}
+          onClose={() => { setItensModalOpen(false); setSelectedSolForItens(null) }}
+          itens={selectedSolForItens.itens || []}
+          onSaveItem={handleSaveItensForSol}
+          onOpenLookup={handleOpenLookup}
+          onHistory={() => { setSelectedSol(selectedSolForItens); setHistoryOpen(true); }}
+        />
+      )}
+
       {/* History Modal */}
       {historyOpen && selectedSol && (
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedSol.codigo}`}
+          title={`Histórico da Solicitação - ${selectedSol.codigo}`}
           entity="Solicitacoes"
           entityId={selectedSol.id}
         />

@@ -64,12 +64,12 @@
 .ui-modal__title {
   font-family: var(--font-heading);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #1e40af);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
 }
 
 .ui-modal__header-actions {
@@ -139,6 +139,7 @@
 /* ── Body ────────────────────────────────────────────── */
 .ui-modal__body {
   padding: 24px;
+  padding-bottom: 36px;
   overflow-y: auto;
   flex: 1;
   display: flex;

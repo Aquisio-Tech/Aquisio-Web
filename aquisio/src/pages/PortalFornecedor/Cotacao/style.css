@@ -1,0 +1,192 @@
+.supplier-portal {
+  min-height: 100vh;
+  background-color: #f8fafc;
+  background-image: linear-gradient(rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+  background-size: 30px 30px;
+  color: #0f172a;
+}
+
+.supplier-portal__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 64px);
+  padding: 32px 20px;
+}
+
+.supplier-portal__error {
+  width: min(100%, 560px);
+  padding: 36px 32px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.supplier-portal__error-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 20px;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 50%;
+}
+
+.supplier-portal__error-icon img {
+  width: 25px;
+  height: 25px;
+  filter: var(
+    --filter-warning,
+    brightness(0) saturate(100%) invert(35%) sepia(80%) saturate(1600%) hue-rotate(25deg) brightness(95%) contrast(95%)
+  );
+}
+
+.supplier-portal__eyebrow {
+  margin: 0 0 8px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.supplier-portal__error h1 {
+  margin: 0;
+  color: #0f172a;
+  font-family: Montserrat, sans-serif;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.supplier-portal__message {
+  max-width: 42ch;
+  margin: 12px auto 24px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.supplier-portal__error button {
+  min-height: 36px;
+  padding: 0 16px;
+  color: #ffffff;
+  background: #1e40af;
+  border: 1px solid #1e40af;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.supplier-portal__error button:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.supplier-portal__error button:focus-visible {
+  outline: 3px solid rgba(30, 64, 175, 0.28);
+  outline-offset: 2px;
+}
+
+.supplier-quote-page {
+  max-width: 1120px !important;
+  padding: 28px 24px 48px !important;
+  color: #0f172a;
+  font-family: Inter, sans-serif !important;
+}
+
+.supplier-portal--quote {
+  overflow: auto;
+}
+
+.supplier-quote-page > div {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
+}
+
+.supplier-quote-page > div:first-child {
+  padding: 24px !important;
+  margin-bottom: 20px !important;
+}
+
+.supplier-quote-page > div:nth-child(2),
+.supplier-quote-page > div:nth-child(3) {
+  padding: 20px !important;
+  margin-bottom: 20px !important;
+}
+
+.supplier-quote-page h1,
+.supplier-quote-page h2 {
+  font-family: Montserrat, sans-serif !important;
+  letter-spacing: -0.02em;
+}
+
+.supplier-quote-page h1 {
+  font-size: 22px !important;
+  line-height: 1.3 !important;
+}
+
+.supplier-quote-page h2 {
+  font-size: 16px !important;
+  color: #0f172a !important;
+}
+
+.supplier-quote-page table {
+  border-collapse: collapse !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.supplier-quote-page th {
+  padding: 11px 12px !important;
+  color: #475569 !important;
+  background: #f8fafc !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.supplier-quote-page td {
+  padding: 12px !important;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.supplier-quote-page button {
+  border-radius: 4px !important;
+}
+
+@media (max-width: 700px) {
+  .supplier-quote-page {
+    padding: 16px 12px 32px !important;
+  }
+
+  .supplier-quote-page > div:first-child,
+  .supplier-quote-page > div:nth-child(2),
+  .supplier-quote-page > div:nth-child(3) {
+    padding: 16px !important;
+  }
+
+  .supplier-quote-page table {
+    min-width: 860px;
+  }
+}
+
+@media (max-width: 640px) {
+  .supplier-portal__body {
+    min-height: calc(100vh - 56px);
+    padding: 20px 16px;
+  }
+
+  .supplier-portal__error {
+    padding: 28px 20px;
+  }
+}

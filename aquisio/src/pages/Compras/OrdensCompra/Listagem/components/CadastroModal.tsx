@@ -1,16 +1,10 @@
-import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { useState, useEffect } from 'react'
 import IconeOrdensCompra from '../../../../../assets/iconeOrdensCompra.svg'
 import Modal from '../../../../../components/Modal'
 import FormField from '../../../../../components/FormField'
+import AccordionSection from '../../../../../components/AccordionSection'
+import SuccessFeedbackModal from '../../../../../components/FeedbackModal'
 import '../../../../Solicitacoes/Listagem/components/style.css'
-
-interface OCItem {
-  id: string
-  produtoNome: string
-  quantidade: string
-  valorUnitario: string
-}
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -19,125 +13,149 @@ interface CadastroModalProps {
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
 }
 
+const INITIAL_FORM = {
+  fornecedorNome: '',
+  condicaoPagamentoNome: '',
+  data: new Date().toLocaleDateString('pt-BR'),
+  status: 'Emitida',
+}
+
 export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }: CadastroModalProps) {
-  const [form, setForm] = useState({
-    fornecedorNome: '',
-    condicaoPagamentoNome: '',
-    data: new Date().toLocaleDateString('pt-BR'),
-    status: 'Emitida',
-  })
-  
-  const [itens, setItens] = useState<OCItem[]>([])
-  
+  const [form, setForm] = useState(INITIAL_FORM)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm(INITIAL_FORM)
+      setError('')
+      setFieldErrors({})
+      setFeedbackOpen(false)
+    }
+  }, [isOpen])
 
   if (!isOpen) return null
 
-  const handleAddItem = () => setItens([...itens, { id: Date.now().toString(), produtoNome: '', quantidade: '1', valorUnitario: '0.00' }])
-  const handleRemoveItem = (id: string) => setItens(itens.filter(i => i.id !== id))
-  const handleItemChange = (id: string, field: string, value: string) => {
-    setItens(itens.map(i => i.id === id ? { ...i, [field]: value } : i))
-  }
-
-  const calcularTotal = () => {
-    return itens.reduce((acc, item) => {
-      const q = parseFloat(item.quantidade) || 0
-      const v = parseFloat(item.valorUnitario) || 0
-      return acc + (q * v)
-    }, 0)
-  }
-
   const handleSubmit = async () => {
-    
     const errors: Record<string, string> = {}
     if (!form.fornecedorNome) errors.fornecedorNome = 'Campo obrigatório'
     if (!form.condicaoPagamentoNome) errors.condicaoPagamentoNome = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
-      if (!form.fornecedorNome || !form.condicaoPagamentoNome) {
-        throw new Error('Preencha os campos obrigatórios da capa')
-      }
-      if (itens.length === 0) throw new Error('Adicione pelo menos um item.')
-const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(calcularTotal())
-      
+
       await onSave({
         codigo: '',
         fornecedor: form.fornecedorNome,
+        condicaoPagamento: form.condicaoPagamentoNome,
         data: form.data,
-        valor: totalFormatado,
-        status: form.status,
+        valor: 'R$ 0,00',
+        status: 'Emitida',
       })
-      toast.success('Cadastro efetuado com sucesso!')
-      onClose()
+      setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      setError(err.message || 'Erro ao salvar ordem de compra')
     } finally {
       setLoading(false)
     }
   }
 
-  const total = calcularTotal()
-  const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)
+  const handleFeedbackClose = () => {
+    setFeedbackOpen(false)
+    onClose()
+  }
+
+  const handleClose = () => {
+    setForm(INITIAL_FORM)
+    setError('')
+    setFieldErrors({})
+    setFeedbackOpen(false)
+    onClose()
+  }
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      icon={IconeOrdensCompra} title="Nova Ordem de Compra"
-      onPrimary={handleSubmit}
-      primaryLabel="Salvar"
-      secondaryLabel="Cancelar"
-      onSecondary={onClose}
-      isLoading={loading}
-      className="solicitacao-modal"
-    >
-      <div className="form-section">
-        <h3 className="section-title">Dados da OC</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          <FormField label="Código (Gerado)" value="" onChange={() => {}} disabled />
-          <FormField label="Data" value={form.data} onChange={() => {}} disabled />
-          <FormField
-            label="Fornecedor" required error={fieldErrors.fornecedorNome}
-            type="lookup"
-            value={form.fornecedorNome}
-          onChange={(v) => setForm({ ...form, fornecedorNome: v })}
-            placeholder="Buscar..."
-            onLookup={() => {
-              onOpenLookup('fornecedores', (_id, display) => {
-                setForm({ ...form, fornecedorNome: display })
-              })
-            }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, fornecedorNome: display || prev.fornecedorNome }))}
-          />
-          <FormField
-            label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
-            type="lookup"
-            value={form.condicaoPagamentoNome}
-          onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
-            placeholder="Buscar..."
-            onLookup={() => {
-              onOpenLookup('condicoesPagamento', (_id, display) => {
-                setForm({ ...form, condicaoPagamentoNome: display })
-              })
-            }}
-              onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
-          />
-        </div>
-      </div>
+    <>
+      <Modal
+        isOpen={isOpen && !feedbackOpen}
+        onClose={handleClose}
+        icon={IconeOrdensCompra}
+        title="Nova Ordem de Compra"
+        onPrimary={handleSubmit}
+        primaryLabel="Salvar"
+        secondaryLabel="Cancelar"
+        onSecondary={handleClose}
+        isLoading={loading}
+        className="solicitacao-modal"
+        width="680px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <AccordionSection title="1. Identificação Geral da Capa" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField label="Código (Gerado)" value="" onChange={() => {}} disabled />
+              <FormField label="Data de Emissão" value={form.data} onChange={() => {}} disabled />
+              <FormField
+                label="Status"
+                value={form.status}
+                disabled
+              />
+            </div>
+          </AccordionSection>
 
-      <div className="form-section" style={{ marginTop: '24px' }}>
-        {/* Itens managed via modal */}
-        <div style={{ marginTop: '16px', textAlign: 'right', fontSize: '18px', fontWeight: 'bold' }}>
-          Total da OC: {totalFormatado}
+          <AccordionSection title="2. Fornecedor & Condições Comerciais" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField
+                label="Fornecedor"
+                required
+                error={fieldErrors.fornecedorNome}
+                type="lookup"
+                value={form.fornecedorNome}
+                onChange={(v) => setForm({ ...form, fornecedorNome: v })}
+                placeholder="Buscar fornecedor..."
+                lookupEntity="fornecedores"
+                onLookup={() => {
+                  onOpenLookup('fornecedores', (_id, display) => {
+                    setForm({ ...form, fornecedorNome: display })
+                  })
+                }}
+                onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, fornecedorNome: display || prev.fornecedorNome }))}
+              />
+              <FormField
+                label="Condição de Pagamento"
+                required
+                error={fieldErrors.condicaoPagamentoNome}
+                type="lookup"
+                value={form.condicaoPagamentoNome}
+                onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+                placeholder="Buscar condição..."
+                lookupEntity="condicoesPagamento"
+                onLookup={() => {
+                  onOpenLookup('condicoesPagamento', (_id, display) => {
+                    setForm({ ...form, condicaoPagamentoNome: display })
+                  })
+                }}
+                onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
+              />
+            </div>
+          </AccordionSection>
         </div>
-      </div>
-      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
-    </Modal>
+
+        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+      </Modal>
+
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={handleFeedbackClose}
+        title="Ordem de Compra Criada com Sucesso!"
+        message={`A Capa da Ordem de Compra para o fornecedor "${form.fornecedorNome}" foi cadastrada com sucesso. Acesse a lista de itens da ordem para inserir produtos.`}
+        durationSeconds={4}
+      />
+    </>
   )
 }
+

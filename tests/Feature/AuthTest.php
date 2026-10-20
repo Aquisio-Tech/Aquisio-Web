@@ -39,7 +39,7 @@ class AuthTest extends TestCase
             'matricula' => 'USR-'.uniqid(),
             'departamento_id' => $dep->id,
             'nome' => 'Usuário Teste',
-            'email' => 'teste.'.uniqid().'@scopi.com',
+            'email' => 'teste.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('Senha@1234'),
             'contato' => '(11) 99999-9999',
             'perfil' => 'administrador',
@@ -52,12 +52,12 @@ class AuthTest extends TestCase
     public function test_login_com_credenciais_validas_retorna_usuario(): void
     {
         $usuario = $this->criarUsuario([
-            'email' => 'login.valido@scopi.com',
+            'email' => 'login.valido@aquisio.com',
             'senha' => Hash::make('MinhaSenha@123'),
         ]);
 
         $response = $this->postJsonComCsrf(route('auth.login'), [
-            'email' => 'login.valido@scopi.com',
+            'email' => 'login.valido@aquisio.com',
             'senha' => 'MinhaSenha@123',
         ]);
 
@@ -76,11 +76,11 @@ class AuthTest extends TestCase
     public function test_cabecalho_bearer_legado_nao_emite_token_por_padrao(): void
     {
         $usuario = $this->criarUsuario([
-            'email' => 'legacy.disabled@scopi.com',
+            'email' => 'legacy.disabled@aquisio.com',
             'senha' => Hash::make('MinhaSenha@123'),
         ]);
 
-        $response = $this->withHeader('X-Scopi-Auth', 'token')->postJson(route('auth.login'), [
+        $response = $this->withHeader('X-Aquisio-Auth', 'token')->postJson(route('auth.login'), [
             'email' => $usuario->email,
             'senha' => 'MinhaSenha@123',
         ]);
@@ -98,12 +98,12 @@ class AuthTest extends TestCase
     public function test_login_com_senha_incorreta_incrementa_tentativas_falhas(): void
     {
         $usuario = $this->criarUsuario([
-            'email' => 'senha.errada@scopi.com',
+            'email' => 'senha.errada@aquisio.com',
             'senha' => Hash::make('Correta@123'),
         ]);
 
         $response = $this->postJsonComCsrf(route('auth.login'), [
-            'email' => 'senha.errada@scopi.com',
+            'email' => 'senha.errada@aquisio.com',
             'senha' => 'Incorreta@123',
         ]);
 
@@ -119,14 +119,14 @@ class AuthTest extends TestCase
     public function test_bloqueio_apos_cinco_tentativas_falhas(): void
     {
         $usuario = $this->criarUsuario([
-            'email' => 'bloqueio@scopi.com',
+            'email' => 'bloqueio@aquisio.com',
             'senha' => Hash::make('Correta@123'),
             'tentativas_falhas' => 4,
             'ultima_tentativa' => now(),
         ]);
 
         $response = $this->postJsonComCsrf(route('auth.login'), [
-            'email' => 'bloqueio@scopi.com',
+            'email' => 'bloqueio@aquisio.com',
             'senha' => 'Incorreta@123',
         ]);
 
@@ -143,11 +143,11 @@ class AuthTest extends TestCase
         Mail::fake();
 
         $usuario = $this->criarUsuario([
-            'email' => 'recuperar@scopi.com',
+            'email' => 'recuperar@aquisio.com',
         ]);
 
         $response = $this->postJsonComCsrf(route('auth.esqueci-senha'), [
-            'email' => 'recuperar@scopi.com',
+            'email' => 'recuperar@aquisio.com',
         ]);
 
         $response->assertStatus(200);
@@ -241,10 +241,10 @@ class AuthTest extends TestCase
         $response->assertStatus(401);
     }
 
-    public function test_portal_com_token_na_url_permanece_bloqueado(): void
+    public function test_portal_com_token_invalido_retorna_404(): void
     {
         $this->getJson('/api/portal/cotacao/'.str_repeat('a', 64))
-            ->assertStatus(410)
-            ->assertJsonPath('message', 'O portal do fornecedor está temporariamente indisponível.');
+            ->assertStatus(404)
+            ->assertJsonPath('message', 'Convite inválido ou expirado.');
     }
 }

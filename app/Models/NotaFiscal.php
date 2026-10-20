@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Observers\NotaFiscalObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[ObservedBy(NotaFiscalObserver::class)]
 class NotaFiscal extends Model
 {
     use SoftDeletes;
@@ -28,6 +31,8 @@ class NotaFiscal extends Model
         'valor_produtos',
         'valor_desconto',
         'valor_impostos',
+        'valor_frete',
+        'valor_seguro',
         'taxas_adicionais',
         'valor_total',
         'observacao',
@@ -111,6 +116,8 @@ class NotaFiscal extends Model
             'valor_produtos' => 'decimal:2',
             'valor_desconto' => 'decimal:2',
             'valor_impostos' => 'decimal:2',
+            'valor_frete' => 'decimal:2',
+            'valor_seguro' => 'decimal:2',
             'taxas_adicionais' => 'decimal:2',
             'valor_total' => 'decimal:2',
             'xml_tamanho_bytes' => 'integer',

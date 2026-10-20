@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Modal from '../Modal'
+import { HistoricoService } from '../../services/apiServices'
 import './style.css'
 
 export interface HistoryEvent {
@@ -32,12 +33,32 @@ export default function HistoryModal({
   entityId,
 }: HistoryModalProps) {
   const [events, setEvents] = useState<HistoryEvent[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    if (isOpen) {
+    let cancelled = false
+    if (isOpen && entityId) {
+      setIsLoading(true)
+      HistoricoService.list(entity, entityId)
+        .then((items) => {
+          if (!cancelled) {
+            setEvents(items)
+            setIsLoading(false)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setEvents([])
+            setIsLoading(false)
+          }
+        })
+    } else if (isOpen) {
       setEvents([])
       setIsLoading(false)
+    }
+
+    return () => {
+      cancelled = true
     }
   }, [isOpen, entity, entityId])
 
@@ -47,12 +68,13 @@ export default function HistoryModal({
       onClose={onClose}
       title={title}
       width="600px"
+      className="ui-backdrop--history"
     >
       <div className="hm-container">
         {isLoading ? (
           <div className="hm-loading">Carregando histórico...</div>
         ) : events.length === 0 ? (
-          <div className="hm-empty">Histórico indisponível: a API ainda não fornece eventos para esta entidade.</div>
+          <div className="hm-empty">Nenhum evento registrado.</div>
         ) : (
           <ul className="hm-timeline">
             {events.map((ev) => (
@@ -75,18 +97,24 @@ export default function HistoryModal({
                     <div className="hm-event-desc">{ev.description}</div>
                   )}
 
-                  {ev.changes && ev.changes.length > 0 && (
-                    <div className="hm-changes">
-                      {ev.changes.map((change, idx) => (
-                        <div key={idx} className="hm-change-item">
-                          <span className="hm-change-field">{change.field}:</span>
-                          <span className="hm-change-old">{change.oldValue}</span>
-                          <span className="hm-change-arrow">→</span>
-                          <span className="hm-change-new">{change.newValue}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const safeChanges = (ev.changes || []).filter(
+                      (c) => !c.field.toLowerCase().includes('senha') && !c.field.toLowerCase().includes('password')
+                    )
+                    if (safeChanges.length === 0) return null
+                    return (
+                      <div className="hm-changes">
+                        {safeChanges.map((change, idx) => (
+                          <div key={idx} className="hm-change-item">
+                            <span className="hm-change-field">{change.field}:</span>
+                            <span className="hm-change-old">{change.oldValue}</span>
+                            <span className="hm-change-arrow">→</span>
+                            <span className="hm-change-new">{change.newValue}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </div>
               </li>
             ))}

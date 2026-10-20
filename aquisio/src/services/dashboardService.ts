@@ -31,6 +31,7 @@ export type DashboardAcaoImediata = {
 }
 
 export type DashboardResumo = {
+  perfil?: string
   kpis: {
     economiaMes: DashboardKpi
     slaCompras: DashboardKpi

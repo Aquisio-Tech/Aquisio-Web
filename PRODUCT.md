@@ -45,7 +45,7 @@ Diferencia-se por oferecer um fluxo contínuo e integrado de ponta a ponta (Soli
   - Gestão Fiscal com upload/leitura de XML de NF-e e conciliação de notas fiscais de entrada com ordens de compra.
 - **Arquitetura & Restrições**:
   - Backend em Laravel 13 / PHP 8.4 em ambiente Docker (MySQL 8.0, porta externa 3308, web na porta 8090).
-  - Frontend SPA em React 19 + TypeScript + Vite localizado em `scopi/scopi`.
+  - Frontend SPA em React 19 + TypeScript + Vite localizado em `aquisio`.
   - Abordagem de construção visual definida como **Code-first**.
 
 ## Brand Commitments
@@ -55,10 +55,10 @@ Diferencia-se por oferecer um fluxo contínuo e integrado de ponta a ponta (Soli
 
 ## Evidence on Hand
 
-- **Modelo do Banco de Dados**: arquivo do MySQL Workbench em `scopi/scopi/scopi_final (1).mwb`.
-- **Levantamento de Requisitos**: planilha consolidada em `scopi/scopi/Requisitos_SCOPi_consolidado.xlsx`.
-- **Rotas e Estrutura de Telas**: implementadas em [Routes.tsx](file:///c:/Users/matheus.vieira/Documents/Projetos-IF/AQUISIO-6P/scopi/scopi/src/routes/Routes.tsx).
-- **Design Tokens**: base já iniciada em [tokens.css](file:///c:/Users/matheus.vieira/Documents/Projetos-IF/AQUISIO-6P/scopi/scopi/src/styles/tokens.css).
+- **Modelo do Banco de Dados**: arquivo do MySQL Workbench em `aquisio_final.mwb`.
+- **Levantamento de Requisitos**: planilha consolidada em `Requisitos_AQUISIO_consolidado.xlsx`.
+- **Rotas e Estrutura de Telas**: implementadas em [App.tsx](aquisio/src/App.tsx).
+- **Design Tokens**: base implementada em [tokens.css](aquisio/src/styles/tokens.css).
 
 ## Product Principles
 

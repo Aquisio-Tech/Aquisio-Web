@@ -18,6 +18,10 @@ class NotaFiscalItem extends Model
         'quantidade',
         'unidade_id',
         'preco_unitario',
+        'aliquota_icms',
+        'aliquota_ipi',
+        'valor_impostos',
+        'unidade_comercial',
         'subtotal',
         'ncm',
         'cfop',
@@ -39,6 +43,9 @@ class NotaFiscalItem extends Model
         return [
             'quantidade' => 'decimal:6',
             'preco_unitario' => 'decimal:4',
+            'aliquota_icms' => 'decimal:2',
+            'aliquota_ipi' => 'decimal:2',
+            'valor_impostos' => 'decimal:2',
             'subtotal' => 'decimal:2',
             'numero_item_xml' => 'integer',
         ];

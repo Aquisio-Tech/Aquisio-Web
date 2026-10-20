@@ -19,13 +19,23 @@ use Illuminate\Support\Facades\DB;
  */
 class PortalCotacaoController extends Controller
 {
+    private function normalizarDocumento(string $documento): string
+    {
+        return preg_replace('/\D+/', '', $documento) ?? '';
+    }
+
+    private function normalizarTexto(string $texto): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $texto)));
+    }
+
     /**
-     * Resolve o convite pelo token do link público.
+     * Resolve o convite pelo token do link público com detalhamento de status.
      */
-    private function convitePorToken(string $token): ?CotacaoFornecedor
+    private function verificarConvite(string $token): array
     {
         if (! preg_match('/^[0-9a-f]{64}$/i', $token)) {
-            return null;
+            return ['status' => 'invalido', 'convite' => null];
         }
 
         $hash = hash('sha256', strtolower($token), true);
@@ -35,11 +45,7 @@ class PortalCotacaoController extends Controller
             ->first();
 
         if (! $convite) {
-            return null;
-        }
-
-        if ($convite->token_expira_em && $convite->token_expira_em->isPast()) {
-            return null;
+            return ['status' => 'nao_encontrado', 'convite' => null];
         }
 
         if ($convite->deletado_em || in_array($convite->status_convite, ['revogado', 'cancelado', 'expirado'], true)
@@ -49,10 +55,64 @@ class PortalCotacaoController extends Controller
         }
 
         if (! hash_equals($convite->token_acesso_hash, $hash)) {
-            return null;
+            return ['status' => 'invalido', 'convite' => null];
         }
 
-        return $convite;
+        if ($convite->token_expira_em && $convite->token_expira_em->isPast()) {
+            return ['status' => 'expirado', 'convite' => $convite];
+        }
+
+        return ['status' => 'valido', 'convite' => $convite];
+    }
+
+    private function convitePorToken(string $token): ?CotacaoFornecedor
+    {
+        $res = $this->verificarConvite($token);
+
+        return $res['status'] === 'valido' ? $res['convite'] : null;
+    }
+
+    /**
+     * Valida a identificação informada pelo fornecedor antes de liberar o formulário.
+     */
+    public function acesso(Request $request, string $token): JsonResponse
+    {
+        $validated = $request->validate([
+            'documento' => ['required', 'string', 'max:18'],
+            'razao_social' => ['required', 'string', 'max:255'],
+            'token' => ['required', 'string', 'size:64'],
+        ], [
+            'documento.required' => 'Informe o CNPJ ou CPF do fornecedor.',
+            'razao_social.required' => 'Informe a razão social do fornecedor.',
+            'token.required' => 'Informe o token recebido no convite.',
+            'token.size' => 'O token informado é inválido.',
+        ]);
+
+        $convite = $this->convitePorToken($token);
+        $documento = $this->normalizarDocumento($validated['documento']);
+        $fornecedor = $convite?->fornecedor;
+        $documentoFornecedor = $fornecedor?->tipo_documento === 'cpf'
+            ? $fornecedor->cpf
+            : $fornecedor?->cnpj;
+
+        if (
+            ! $convite
+            || ! $fornecedor
+            || $documento === ''
+            || $documento !== $this->normalizarDocumento((string) $documentoFornecedor)
+            || $this->normalizarTexto($validated['razao_social']) !== $this->normalizarTexto($fornecedor->razao_social)
+        ) {
+            return response()->json([
+                'message' => 'Não foi possível validar os dados do fornecedor e do convite.',
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Fornecedor identificado com sucesso.',
+            'fornecedor' => [
+                'razao_social' => $fornecedor->razao_social,
+            ],
+        ]);
     }
 
     /**
@@ -60,7 +120,15 @@ class PortalCotacaoController extends Controller
      */
     public function show(string $token): JsonResponse
     {
-        $convite = $this->convitePorToken($token);
+        $verificacao = $this->verificarConvite($token);
+
+        if ($verificacao['status'] === 'expirado') {
+            return response()->json([
+                'message' => 'O portal do fornecedor está temporariamente indisponível.',
+            ], 410);
+        }
+
+        $convite = $verificacao['convite'];
 
         if (! $convite) {
             return response()->json([
@@ -112,6 +180,10 @@ class PortalCotacaoController extends Controller
             'data' => [
                 'cotacao_numero' => $convite->cotacao->numero,
                 'fornecedor' => $convite->fornecedor->razao_social,
+                'fornecedor_tipo_documento' => $convite->fornecedor->tipo_documento,
+                'fornecedor_documento' => $convite->fornecedor->tipo_documento === 'cpf'
+                    ? $convite->fornecedor->cpf
+                    : $convite->fornecedor->cnpj,
                 'status_convite' => $convite->status_convite,
                 'data_encerramento' => $convite->cotacao->data_encerramento,
                 'observacao' => $convite->cotacao->observacao,
@@ -154,6 +226,10 @@ class PortalCotacaoController extends Controller
             'itens.*.modelo_ofertado' => ['nullable', 'string', 'max:255'],
             'itens.*.quantidade_disponivel' => ['nullable', 'numeric', 'min:0'],
             'itens.*.preco_unitario' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.aliquota_icms' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.aliquota_ipi' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.valor_impostos' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.valor_frete' => ['nullable', 'numeric', 'min:0'],
             'itens.*.prazo_entrega' => ['nullable', 'integer', 'min:0'],
             'itens.*.garantia' => ['nullable', 'string', 'max:255'],
             'itens.*.observacao' => ['nullable', 'string', 'max:1000'],
@@ -190,6 +266,15 @@ class PortalCotacaoController extends Controller
             $numeroEnvio = ((int) $convite->numero_envios) + 1;
 
             foreach ($validated['itens'] as $item) {
+                $qtd = (float) ($item['quantidade_disponivel'] ?? 0);
+                $preco = (float) ($item['preco_unitario'] ?? 0);
+                $aliqIcms = (float) ($item['aliquota_icms'] ?? 0);
+                $aliqIpi = (float) ($item['aliquota_ipi'] ?? 0);
+                $vImp = isset($item['valor_impostos'])
+                    ? (float) $item['valor_impostos']
+                    : round($qtd * $preco * (($aliqIcms + $aliqIpi) / 100), 2);
+                $vFrete = (float) ($item['valor_frete'] ?? 0);
+
                 CotacaoProposta::updateOrCreate(
                     [
                         'cotacao_fornecedor_id' => $convite->id,
@@ -197,9 +282,13 @@ class PortalCotacaoController extends Controller
                     ],
                     [
                         'modelo_ofertado' => $item['modelo_ofertado'] ?? null,
-                        'quantidade_disponivel' => $item['quantidade_disponivel'] ?? 0,
+                        'quantidade_disponivel' => $qtd,
                         'disponivel' => $item['disponivel'],
-                        'preco_unitario' => $item['preco_unitario'] ?? null,
+                        'preco_unitario' => $preco > 0 ? $preco : null,
+                        'aliquota_icms' => $aliqIcms,
+                        'aliquota_ipi' => $aliqIpi,
+                        'valor_impostos' => $vImp,
+                        'valor_frete' => $vFrete,
                         'prazo_entrega' => $item['prazo_entrega'] ?? null,
                         'garantia' => $item['garantia'] ?? null,
                         'observacao' => $item['observacao'] ?? null,
@@ -212,9 +301,13 @@ class PortalCotacaoController extends Controller
                     'cotacao_item_id' => $item['cotacao_item_id'],
                     'numero_envio' => $numeroEnvio,
                     'modelo_ofertado' => $item['modelo_ofertado'] ?? null,
-                    'quantidade_disponivel' => $item['quantidade_disponivel'] ?? 0,
+                    'quantidade_disponivel' => $qtd,
                     'disponivel' => $item['disponivel'],
-                    'preco_unitario' => $item['preco_unitario'] ?? null,
+                    'preco_unitario' => $preco > 0 ? $preco : null,
+                    'aliquota_icms' => $aliqIcms,
+                    'aliquota_ipi' => $aliqIpi,
+                    'valor_impostos' => $vImp,
+                    'taxas_adicionais' => $vFrete,
                     'prazo_entrega' => $item['prazo_entrega'] ?? null,
                     'garantia' => $item['garantia'] ?? null,
                     'observacao' => $item['observacao'] ?? null,

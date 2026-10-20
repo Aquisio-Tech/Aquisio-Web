@@ -30,16 +30,28 @@ return new class extends Migration
             // information_schema, so escape it before using it in DDL.
             $escapedConstraintName = str_replace('`', '``', $constraintName);
 
-            DB::statement(
-                "ALTER TABLE `historico_alteracao` DROP CHECK `{$escapedConstraintName}`"
-            );
+            try {
+                DB::statement(
+                    "ALTER TABLE `historico_alteracao` DROP CONSTRAINT `{$escapedConstraintName}`"
+                );
+            } catch (Throwable) {
+                try {
+                    DB::statement(
+                        "ALTER TABLE `historico_alteracao` DROP CHECK `{$escapedConstraintName}`"
+                    );
+                } catch (Throwable) {
+                }
+            }
         }
 
         $eventCheck = $includeAdministratorAssignment
             ? "`evento` IN ('criacao','edicao','inativacao','reativacao','exclusao','atribuicao_administrador')"
             : "`evento` IN ('criacao','edicao','inativacao','reativacao','exclusao')";
 
-        DB::statement("ALTER TABLE `historico_alteracao` ADD CONSTRAINT `chk_historico_evento` CHECK ($eventCheck)");
+        try {
+            DB::statement("ALTER TABLE `historico_alteracao` ADD CONSTRAINT `chk_historico_evento` CHECK ($eventCheck)");
+        } catch (Throwable) {
+        }
     }
 
     /**

@@ -208,7 +208,7 @@ function Fornecedores() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedFornecedor.cnpj}`}
+          title={`Histórico de Fornecedor - ${selectedFornecedor.codigo || selectedFornecedor.cnpj}`}
           entity="Fornecedores"
           entityId={selectedFornecedor.id}
         />

@@ -35,7 +35,7 @@ class BackendPrioritiesTest extends TestCase
             'departamento_id' => $dep->id,
             'empresa_id' => $this->empresa->id,
             'nome' => 'Usuário '.ucfirst($perfil),
-            'email' => 'user.'.uniqid().'@scopi.com',
+            'email' => 'user.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('Senha@1234'),
             'contato' => '(11) 99999-9999',
             'perfil' => $perfil,
@@ -157,7 +157,7 @@ class BackendPrioritiesTest extends TestCase
             </emit>
             <dest>
                 <CNPJ>11111111000111</CNPJ>
-                <xNome>EMPRESA SCOPI LTDA</xNome>
+                <xNome>EMPRESA AQUISIO LTDA</xNome>
             </dest>
             <det nItem="1">
                 <prod>

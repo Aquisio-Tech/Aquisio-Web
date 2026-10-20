@@ -5,6 +5,7 @@ import './style.css'
 
 export type ActionBarProps = {
   primaryLabel?: string
+  primaryIcon?: string | false
   onPrimary?: () => void
   secondaryLabel?: string
   onSecondary?: () => void
@@ -12,13 +13,17 @@ export type ActionBarProps = {
   count?: number
 }
 
-function ActionBar({ primaryLabel, onPrimary, secondaryLabel, onSecondary, onReload, count }: ActionBarProps) {
+function ActionBar({ primaryLabel, primaryIcon, onPrimary, secondaryLabel, onSecondary, onReload, count }: ActionBarProps) {
+  const resolvedPrimaryIcon = primaryIcon === false ? null : (primaryIcon || IconeInserir)
+
   return (
     <div className="action-bar">
       <div className="action-bar__left">
         {primaryLabel && (
           <button type="button" className="action-bar__btn action-bar__btn--primary" onClick={onPrimary}>
-            <img src={IconeInserir} alt="" aria-hidden className="action-bar__icon action-bar__icon--primary" />
+            {resolvedPrimaryIcon && (
+              <img src={resolvedPrimaryIcon} alt="" aria-hidden className="action-bar__icon action-bar__icon--primary" />
+            )}
             {primaryLabel}
           </button>
         )}

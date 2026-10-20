@@ -4,6 +4,7 @@ import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
+import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry'
 import HistoryModal from '../../../components/HistoryModal'
 import { UsuariosService, DepartamentosService } from '../../../services/apiServices'
 import { mapUsuarioToView, mapDepartamentoToView, mapUsuarioFormToPayload, type UsuarioView, type DepartamentoView } from '../../../services/viewMappers'
@@ -69,7 +70,7 @@ function Usuarios() {
   const [selectedUsuario, setSelectedUsuario] = useState<UsuarioView | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'matricula', label: 'Matrícula', placeholder: 'Ex: 10001' },
+    { type: 'text', key: 'matricula', label: 'Matrícula', placeholder: 'Ex: US-001' },
     { type: 'text', key: 'nome', label: 'Nome do Usuário', placeholder: 'Nome do usuário...' },
     {
       type: 'lookup', lookupEntity: 'departamentos',
@@ -102,6 +103,10 @@ function Usuarios() {
     setHistoryOpen(true)
   }
 
+  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
+    setLookupState({ open: true, entity, cb })
+  }
+
   const filtered = useMemo(() => {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(u => {
       const depNome = deps.find(d => d.id === u.departamentoId)?.nome || '—'
@@ -126,9 +131,12 @@ function Usuarios() {
       const perfil = String(cells[4])
       const status = typeof cells[5] === 'object' && 'label' in cells[5] ? cells[5].label : String(cells[5])
 
-      if (filters.matricula && !mat.includes(filters.matricula)) return false
+      if (filters.matricula && !mat.toLowerCase().includes(filters.matricula.toLowerCase())) return false
       if (filters.nome && !nome.toLowerCase().includes(filters.nome.toLowerCase())) return false
-      if (filters.departamento && !dept.toLowerCase().includes(filters.departamento.toLowerCase())) return false
+      if (filters.departamento) {
+        const depDisplays = resolveLookupDisplays('departamentos', filters.departamento)
+        if (!depDisplays.some((d) => dept.toLowerCase().includes(d)) && !dept.toLowerCase().includes(filters.departamento.toLowerCase())) return false
+      }
       if (filters.perfil && !perfil.toLowerCase().includes(filters.perfil.toLowerCase())) return false
       if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
@@ -187,6 +195,7 @@ function Usuarios() {
         onClose={() => setCadastroOpen(false)}
         perfilOptions={perfilOptions}
         departamentos={deps}
+        onOpenLookup={handleOpenLookup}
         onSave={async (data) => {
           await UsuariosService.create(mapUsuarioFormToPayload(data))
           loadData() // Refresh list
@@ -198,9 +207,13 @@ function Usuarios() {
         isOpen={edicaoOpen}
         onClose={() => setEdicaoOpen(false)}
         usuario={selectedUsuario}
-        departamentoNomeStr={deps.find(d => d.id === selectedUsuario?.departamentoId)?.nome || ''}
+        departamentoNomeStr={(() => {
+          const dep = deps.find(d => d.id === selectedUsuario?.departamentoId)
+          return dep ? `${dep.codigo} - ${dep.nome}` : ''
+        })()}
         departamentos={deps}
         perfilOptions={perfilOptions}
+        onOpenLookup={handleOpenLookup}
         onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
           await UsuariosService.update(id, mapUsuarioFormToPayload(data))
@@ -213,7 +226,10 @@ function Usuarios() {
         isOpen={viewOpen}
         onClose={() => setViewOpen(false)}
         usuario={selectedUsuario}
-        departamentoNomeStr={deps.find(d => d.id === selectedUsuario?.departamentoId)?.nome || ''}
+        departamentoNomeStr={(() => {
+          const dep = deps.find(d => d.id === selectedUsuario?.departamentoId)
+          return dep ? `${dep.codigo} - ${dep.nome}` : ''
+        })()}
         onShowHistory={handleShowHistory}
       />
 
@@ -222,7 +238,7 @@ function Usuarios() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedUsuario.matricula}`}
+          title={`Histórico de Usuário - ${selectedUsuario.matricula}`}
           entity="Usuarios"
           entityId={selectedUsuario.id}
         />

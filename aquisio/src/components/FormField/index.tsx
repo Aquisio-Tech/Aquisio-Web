@@ -1,7 +1,7 @@
-import { ComponentProps, ReactNode, useEffect, useId, useRef } from 'react'
+import { ComponentProps, ReactNode, useEffect, useId, useRef, useState } from 'react'
 import IconeLupa from '../../assets/iconeLupa.svg'
 import CustomSelect from '../CustomSelect'
-import { ENTITY_REGISTRY } from '../LookupModal/entityRegistry'
+import { ENTITY_REGISTRY, findLookupMatch, inferEntityKey } from '../LookupModal/entityRegistry'
 import './style.css'
 
 export type FormFieldType = 'text' | 'email' | 'tel' | 'password' | 'number' | 'date' | 'select' | 'textarea' | 'lookup'
@@ -19,6 +19,7 @@ export interface FormFieldProps extends Omit<ComponentProps<'input'>, 'type' | '
   required?: boolean
   readonly?: boolean // mapped to readOnly
   value?: string | number
+  description?: string
   onChange?: (value: string) => void
   onLookup?: () => void
   onLookupMatch?: (id: string, display: string) => void
@@ -37,6 +38,7 @@ export default function FormField({
   required,
   readonly,
   value,
+  description,
   children,
   className = '',
   onLookup,
@@ -58,51 +60,82 @@ export default function FormField({
     }
   }
 
+  const effectiveLookupEntity = lookupEntity || (type === 'lookup' ? (inferEntityKey(label) || inferEntityKey(rest.placeholder)) : undefined)
+
   const lastMatchRef = useRef<{ id: string, display: string } | null>(null)
+  const [entityRows, setEntityRows] = useState<any[]>(() => {
+    if ((type === 'lookup' || effectiveLookupEntity) && effectiveLookupEntity) {
+      return ENTITY_REGISTRY[effectiveLookupEntity]?.rows || []
+    }
+    return []
+  })
 
   let inputValue = String(value || '')
-  let lookupDisplay = ''
+  let lookupDisplay = description || ''
+
+  // Se o valor estiver no formato "CODIGO - NOME/DESCRICAO", desmembra imediatamente
+  // garantindo que o input NUNCA mostre o texto concatenado (lookups e visualização/disabled).
+  if ((type === 'lookup' || isReadOnly || rest.disabled) && inputValue.includes(' - ')) {
+    const parts = inputValue.split(' - ')
+    inputValue = parts[0].trim()
+    if (!lookupDisplay) {
+      lookupDisplay = parts.slice(1).join(' - ').trim()
+    }
+  }
 
   useEffect(() => {
-    if (type === 'lookup' && lookupEntity) {
-      const config = ENTITY_REGISTRY[lookupEntity]
-      if (config?.loadRows && config.rows.length === 0) {
-        config.loadRows().catch(() => {})
+    if (effectiveLookupEntity) {
+      const config = ENTITY_REGISTRY[effectiveLookupEntity]
+      if (config?.loadRows) {
+        if (config.rows && config.rows.length > 0) {
+          setEntityRows(config.rows)
+        }
+        config.loadRows()
+          .then((loaded) => {
+            setEntityRows(loaded || [])
+          })
+          .catch(() => {})
       }
     }
-  }, [type, lookupEntity])
+  }, [type, effectiveLookupEntity])
 
-  if (type === 'lookup' && lookupEntity) {
-    const config = ENTITY_REGISTRY[lookupEntity]
-    if (config && config.rows.length > 0) {
-      const match = config.rows.find((r: any) => 
-        r.id.toLowerCase() === inputValue.toLowerCase() || 
-        r.display.toLowerCase() === inputValue.toLowerCase() ||
-        (r.data?.codigo && r.data.codigo.toLowerCase() === inputValue.toLowerCase()) ||
-        inputValue.toLowerCase().startsWith(r.id.toLowerCase() + ' - ') ||
-        (r.data?.codigo && inputValue.toLowerCase().startsWith(r.data.codigo.toLowerCase() + ' - '))
-      )
+  if (effectiveLookupEntity && inputValue.trim()) {
+    const config = ENTITY_REGISTRY[effectiveLookupEntity]
+    const rows = entityRows.length > 0 ? entityRows : (config?.rows || [])
+
+    if (rows.length > 0) {
+      const match = findLookupMatch(rows, inputValue)
       
       if (match) {
-        inputValue = match.data?.codigo || match.id
-        lookupDisplay = match.display.includes(' - ') ? match.display.split(' - ').slice(1).join(' - ') : match.display
+        const cleanDesc = match.display.includes(' - ')
+          ? match.display.split(' - ').slice(1).join(' - ')
+          : (match.data?.nome || match.data?.descricao || match.data?.razao_social || match.display)
+
+        // Se não houver descrição explícita, usa a descrição resolvida
+        if (!lookupDisplay) {
+          lookupDisplay = cleanDesc
+        }
         
-        if (!lastMatchRef.current || lastMatchRef.current.id !== match.id) {
+        if (type === 'lookup' && (!lastMatchRef.current || lastMatchRef.current.id !== match.id)) {
           lastMatchRef.current = { id: match.id, display: match.display }
           if (onLookupMatch) {
             setTimeout(() => onLookupMatch(match.id, match.display), 0)
           }
         }
-      } else {
-        if (inputValue) {
-          lookupDisplay = 'Não encontrado'
-        }
+      } else if (!lookupDisplay && type === 'lookup') {
         if (lastMatchRef.current) {
           lastMatchRef.current = null
           if (onLookupMatch) {
             setTimeout(() => onLookupMatch('', ''), 0)
           }
         }
+      }
+    }
+  } else if (!inputValue.trim() && type === 'lookup') {
+    if (lastMatchRef.current) {
+      lastMatchRef.current = null
+      if (onLookupMatch) {
+        setTimeout(() => onLookupMatch('', ''), 0)
       }
     }
   }
@@ -143,7 +176,7 @@ export default function FormField({
         />
       ) : type === 'lookup' ? (
         <div className="ff-lookup-container" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div className="ff-lookup-wrap">
+          <div className="ff-lookup-wrap" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               type="text"
               className="ff-input ff-input--lookup"
@@ -155,34 +188,42 @@ export default function FormField({
               onChange={handleChange}
               {...(rest as any)}
             />
-            <button
-              type="button"
-              className="ff-lookup-btn"
-              title={label ? `Buscar ${label}` : 'Buscar'}
-              onClick={onLookup}
-              disabled={isReadOnly}
-            >
-              <img src={IconeLupa} alt="Buscar" style={{ width: '20px', height: '20px', opacity: 0.75 }} />
-            </button>
+            {!isReadOnly && !rest.disabled && onLookup && (
+              <button
+                type="button"
+                className="ff-lookup-btn"
+                title={label ? `Buscar ${label}` : 'Buscar'}
+                onClick={onLookup}
+              >
+                <img src={IconeLupa} alt="Buscar" style={{ width: '20px', height: '20px', opacity: 0.75 }} />
+              </button>
+            )}
           </div>
-          {lookupEntity && inputValue && (
-            <div style={{ fontSize: '12px', fontWeight: 500, color: lookupDisplay === 'Não encontrado' ? '#ef4444' : '#64748b', paddingLeft: '2px' }}>
+          {inputValue && lookupDisplay && (
+            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
               {lookupDisplay}
             </div>
           )}
         </div>
       ) : (
-        <input
-          type={type}
-          className="ff-input"
-          id={fieldId}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          readOnly={isReadOnly}
-          value={value}
-          onChange={handleChange}
-          {...(rest as any)}
-        />
+        <div className="ff-input-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
+          <input
+            type={type}
+            className="ff-input"
+            id={fieldId}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            readOnly={isReadOnly}
+            value={inputValue}
+            onChange={handleChange}
+            {...(rest as any)}
+          />
+          {(isReadOnly || rest.disabled) && lookupDisplay && (
+            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+              {lookupDisplay}
+            </div>
+          )}
+        </div>
       )}
 
       {error && <span className="ff-error" id={errorId} role="alert">{error}</span>}

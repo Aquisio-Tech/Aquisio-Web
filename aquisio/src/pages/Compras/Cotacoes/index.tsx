@@ -1,4 +1,4 @@
-import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry';
+import { resolveLookupDisplays, formatSystemCode } from '../../../components/LookupModal/entityRegistry';
 import { useState, useMemo, useEffect } from 'react'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
@@ -6,13 +6,16 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
-import { CotacoesService } from '../../../services/apiServices'
+import { CotacoesService, OrdensCompraService } from '../../../services/apiServices'
 import { mapCotacaoToView, type CotacaoView as Cotacao } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 import ComparacaoModal from './components/ComparacaoModal'
+import CotacaoItensTabelaModal from './components/CotacaoItensTabelaModal'
 import IconeBarras from '../../../assets/iconeBarras.svg'
+import IconeOrdensCompra from '../../../assets/iconeOrdensCompra.svg'
+import toast from 'react-hot-toast'
 import { usePermissions } from '../../../hooks/usePermissions'
 
 const STATUS_OPTIONS = [
@@ -62,6 +65,8 @@ function Cotacoes() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [comparacaoOpen, setComparacaoOpen] = useState(false)
   const [selectedCot, setSelectedCot] = useState<Cotacao | null>(null)
+  const [itensModalOpen, setItensModalOpen] = useState(false)
+  const [selectedCotForItens, setSelectedCotForItens] = useState<Cotacao | null>(null)
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: COT-2026-041' },
@@ -100,6 +105,41 @@ function Cotacoes() {
     setHistoryOpen(true)
   }
 
+  const handleOpenItens = async (id: string) => {
+    const cotacao = dbRows.find((row) => row.id === id)
+    if (!cotacao) return
+    setSelectedCotForItens(cotacao)
+    setItensModalOpen(true)
+    try {
+      setSelectedCotForItens(mapCotacaoToView(await CotacoesService.getById(id)))
+    } catch {
+      // Keep the list response visible when the detail request fails.
+    }
+  }
+
+  const handleGerarOrdemCompra = async (cotacao: Cotacao) => {
+    if (!cotacao.vencedorId) {
+      setSelectedCot(cotacao)
+      setComparacaoOpen(true)
+      toast('Selecione primeiro o fornecedor vencedor no Mapa de Comparação.', { icon: 'ℹ️' })
+      return
+    }
+    const toastId = toast.loading('Gerando Ordem de Compra a partir da Cotação...')
+    try {
+      const raw = cotacao.rawCotacao
+      const ordem = await OrdensCompraService.create({
+        cotacao_id: Number(cotacao.id),
+        solicitacao_produto_id: raw?.solicitacao_produto_id ? Number(raw.solicitacao_produto_id) : undefined,
+        comprador_responsavel_id: raw?.comprador_responsavel_id ? Number(raw.comprador_responsavel_id) : undefined,
+        fornecedor_id: cotacao.vencedorId,
+      } as any)
+      toast.success(`Ordem de Compra #${ordem.numero ?? ordem.id} gerada com sucesso!`, { id: toastId })
+      await loadData()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao gerar Ordem de Compra.', { id: toastId })
+    }
+  }
+
   const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
     setLookupState({ open: true, entity, cb, isMulti: false })
   }
@@ -121,7 +161,7 @@ function Cotacoes() {
         cells: [
           { type: 'link', label: c.codigo, onClick: () => handleView(c) },
           c.comprador || '—',
-           c.empresa || '—',
+           { type: 'link', label: `${(c.itens ?? []).length} item(ns)`, onClick: () => handleOpenItens(c.id) },
            c.periodo || '—',
           c.convidados,
           c.respostas,
@@ -168,16 +208,19 @@ function Cotacoes() {
       )}
 
        <DataTable
-         headers={['Nº Cotação', 'Comprador Responsável', 'Empresa', 'Abertura / Encerramento', 'Enviadas', 'Respostas', 'Fornecedor Vencedor', 'Cód. Fornecedor', 'Status']}
+         headers={['Nº Cotação', 'Comprador Responsável', 'Itens', 'Abertura / Encerramento', 'Enviadas', 'Respostas', 'Fornecedor Vencedor', 'Cód. Fornecedor', 'Status']}
         rows={filtered} 
         onEdit={handleEdit}
-        actions={[{ icon: IconeBarras, title: 'Comparar Propostas', onClick: (id) => {
-          const c = dbRows.find(x => x.id === id)
-          if (c) {
-            setSelectedCot(c)
-            setComparacaoOpen(true)
-          }
-        } }]}
+        actions={[
+          { icon: IconeBarras, title: 'Comparar Propostas', onClick: (id) => {
+            const c = dbRows.find((row) => row.id === id)
+            if (c) { setSelectedCot(c); setComparacaoOpen(true) }
+          } },
+          { icon: IconeOrdensCompra, title: 'Gerar Ordem de Compra', onClick: (id) => {
+            const c = dbRows.find((row) => row.id === id)
+            if (c) void handleGerarOrdemCompra(c)
+          } },
+        ]}
       />
 
       {/* Global Lookup */}
@@ -232,6 +275,20 @@ function Cotacoes() {
         cotacao={selectedCot}
         onShowHistory={handleShowHistory}
       />
+
+      {itensModalOpen && selectedCotForItens && (
+        <CotacaoItensTabelaModal
+          isOpen={itensModalOpen}
+          onClose={() => { setItensModalOpen(false); setSelectedCotForItens(null) }}
+          itens={selectedCotForItens.itens ?? []}
+          onSaveItem={async (items) => {
+            await CotacoesService.update(selectedCotForItens.id, { itens: items })
+            await loadData()
+          }}
+          onOpenLookup={handleOpenLookup}
+          onHistory={() => { setSelectedCot(selectedCotForItens); setHistoryOpen(true) }}
+        />
+      )}
 
       {/* History Modal */}
       {historyOpen && selectedCot && (

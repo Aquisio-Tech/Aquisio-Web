@@ -83,10 +83,11 @@ export default function LandingPage() {
             <a href="#indicadores">Indicadores</a>
             <a href="#contato">Contato</a>
           </nav>
-          <Link to="/login" className="top-header__about-link" id="landing-back-login">
-            <span>Voltar ao login</span>
-            <img src={IconeSeta} alt="" className="top-header__about-icon" aria-hidden="true" />
-          </Link>
+          <div className="landing__header-actions">
+            <Link to="/login" className="top-header__about-link" id="landing-back-login">
+              Voltar ao login
+            </Link>
+          </div>
         </div>
       </header>
 

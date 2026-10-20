@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import IconeInserir from '../../../assets/iconeInserir.svg'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
@@ -8,6 +9,7 @@ import VisualizacaoModal from '../NotasEntrada/components/VisualizacaoModal'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../../../hooks/useSession'
 import ConfirmDialog from '../../../components/ConfirmDialog'
+import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { lerXmlNFe, importarXmlNFe, type NFeExtraida } from '../../../services/nfeService'
 
 function ImportarNFe() {
@@ -27,6 +29,7 @@ function ImportarNFe() {
   const [ordemCompraVinculada, setOrdemCompraVinculada] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [divergencias, setDivergencias] = useState<string[]>([])
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   const [viewModalOpen, setViewModalOpen] = useState(false)
   const [savedNota, setSavedNota] = useState<any>(null)
@@ -89,7 +92,7 @@ function ImportarNFe() {
       setDivergencias(res.divergencias)
       setConfirmOpen(false)
       setSavedNota(res.data)
-      setViewModalOpen(true)
+      setFeedbackOpen(true)
     } catch (e) {
       setParseError(e instanceof Error ? e.message : 'Falha ao importar a NF-e.')
     } finally {
@@ -233,6 +236,24 @@ function ImportarNFe() {
         isLoading={isProcessing}
         onConfirm={handleConfirmImport}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      {/* Success Feedback Modal */}
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={() => {
+          setFeedbackOpen(false)
+          setViewModalOpen(true)
+        }}
+        title="NF-e Importada e Gravada com Sucesso!"
+        message={`A Nota Fiscal nº ${xmlData?.numero} do fornecedor "${fornecedorNome}" foi conciliada e registrada no sistema.`}
+        details={[
+          { label: 'Número NF', value: String(xmlData?.numero || '—') },
+          { label: 'Fornecedor', value: fornecedorNome },
+          { label: 'Valor Total', value: valorTotalBR },
+          ...(ordemCompraVinculada ? [{ label: 'Ordem de Compra', value: ordemCompraVinculada }] : [])
+        ]}
+        durationSeconds={4}
       />
 
       {/* Success View */}

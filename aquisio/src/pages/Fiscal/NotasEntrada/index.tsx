@@ -11,8 +11,10 @@ import LookupModal from '../../../components/LookupModal'
 import HistoryModal from '../../../components/HistoryModal'
 import { NotasEntradaService } from '../../../services/apiServices'
 import { mapNotaToView, type NotaEntradaView as NotaEntrada } from '../../../services/viewMappers'
+import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
+import NotasEntradaItensTabelaModal from './components/NotasEntradaItensTabelaModal'
 
 const STATUS_OPTIONS = [
   { value: 'não lançada', label: 'Não Lançada' },
@@ -50,7 +52,9 @@ function NotasEntrada() {
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [itensModalOpen, setItensModalOpen] = useState(false)
   const [selectedNota, setSelectedNota] = useState<NotaEntrada | null>(null)
+  const [selectedNotaForItens, setSelectedNotaForItens] = useState<NotaEntrada | null>(null)
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número NF', placeholder: 'Ex: 000891' },
@@ -75,17 +79,25 @@ function NotasEntrada() {
     { type: 'date', key: 'ate', label: 'Data Final' },
   ]
 
-  const handleView = (n: NotaEntrada) => {
-    setSelectedNota(n)
+  const handleView = async (n: NotaEntrada) => {
+    try {
+      const full = await NotasEntradaService.getById(n.id)
+      setSelectedNota(mapNotaToView(full))
+    } catch {
+      setSelectedNota(n)
+    }
     setViewOpen(true)
   }
 
-  const handleEdit = (id: string) => {
-    const n = dbRows.find(row => row.id === id)
-    if (n) {
-      setSelectedNota(n)
-      setEdicaoOpen(true)
+  const handleEdit = async (id: string) => {
+    const fallback = dbRows.find(row => row.id === id) || null
+    try {
+      const full = await NotasEntradaService.getById(id)
+      setSelectedNota(mapNotaToView(full))
+    } catch {
+      setSelectedNota(fallback)
     }
+    setEdicaoOpen(true)
   }
 
   const handleShowHistory = () => {
@@ -97,6 +109,40 @@ function NotasEntrada() {
     setLookupState({ open: true, entity, cb })
   }
 
+  const handleOpenItens = (id: string) => {
+    const nota = dbRows.find(row => row.id === id)
+    if (nota) {
+      setSelectedNotaForItens(nota)
+      setItensModalOpen(true)
+    }
+  }
+
+  const handleSaveItensForNota = async (updatedItems: any[]) => {
+    if (!selectedNotaForItens) return
+    try {
+      await NotasEntradaService.update(selectedNotaForItens.id, {
+        itens: updatedItems.map(i => ({
+          id: i.id,
+          produto_id: i.produtoId || i.produto_id || null,
+          descricao: i.produtoXml || i.descricao || 'Item NF',
+          quantidade: parseFloat(String(i.quantidadeXml || i.quantidade || 1)) || 1,
+          preco_unitario: parseFloat(String(i.valorUnitarioXml || i.precoUnitario || i.preco_unitario || 0)) || 0,
+          valor_impostos: parseFloat(String(i.valorImpostos || i.valor_impostos || 0)) || 0,
+          aliquota_icms: parseFloat(String(i.aliquotaIcms || i.aliquota_icms || i.icms || 0)) || 0,
+          aliquota_ipi: parseFloat(String(i.aliquotaIpi || i.aliquota_ipi || i.ipi || 0)) || 0,
+          ordem_compra_item_id: i.itemOcVinculadoId ? Number(i.itemOcVinculadoId) : (Number(i.ordem_compra_item_id) || null),
+          numero_item_xml: parseInt(String(i.numeroItemXml || i.numero_item_xml || 1)) || 1,
+          ncm: i.ncm || null,
+          cfop: i.cfop || null,
+        })) as any,
+      })
+      toast.success('Itens da Nota Fiscal atualizados com sucesso!')
+      await loadData()
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao salvar itens da nota fiscal')
+    }
+  }
+
   const filtered = useMemo(() => {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(n => {
       let variant: any = 'neutral'
@@ -105,26 +151,29 @@ function NotasEntrada() {
       if (n.status === 'Paga') variant = 'success'
       if (n.status === 'Cancelada') variant = 'error'
 
+      const itensCount = n.itens?.length || 0
+
       return {
         id: n.id,
         cells: [
-          { type: 'link', label: n.nfe, onClick: () => handleView(n) },
+          { type: 'link', label: n.nfe || n.numero || '—', onClick: () => handleView(n) },
           n.serie || '55',
-          n.ordemCompra,
-          n.fornecedor,
-          n.dataEmissao,
-          n.status === 'Lançada' ? n.valor : '—',
-          { type: 'status', label: n.status, variant }
+          n.ordemCompra || '—',
+          n.fornecedor || '—',
+          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => handleOpenItens(n.id) },
+          n.dataEmissao || '—',
+          n.status === 'Lançada' ? (n.valor || '—') : '—',
+          { type: 'status', label: n.status || 'Não Lançada', variant }
         ]
       }
     })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
-      const mod = String(row.cells[1])
-      const oc = String(row.cells[2])
-      const forn = String(row.cells[3])
-      const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? String(row.cells[0].label || '') : String(row.cells[0] ?? '')
+      const mod = String(row.cells[1] ?? '')
+      const oc = String(row.cells[2] ?? '')
+      const forn = String(row.cells[3] ?? '')
+      const status = typeof row.cells[7] === 'object' && row.cells[7] !== null && 'label' in row.cells[7] ? String(row.cells[7].label || '') : String(row.cells[7] ?? '')
       const chave = dbRows.find((nota) => nota.id === row.id)?.chaveAcesso ?? ''
       const cnpjFornecedor = dbRows.find((nota) => nota.id === row.id)?.cnpjFornecedor ?? ''
       const dataEmissao = dbRows.find((nota) => nota.id === row.id)?.dataEmissao ?? ''
@@ -151,7 +200,7 @@ function NotasEntrada() {
     <div className="page-container">
       <PageHeader title="Notas de Entrada" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="Importar XML" onPrimary={() => navigate('/notas-fiscais/importar')} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar onReload={loadData} primaryLabel="Nova Nota" onPrimary={() => setCadastroOpen(true)} count={filtered.length} />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -163,7 +212,7 @@ function NotasEntrada() {
       )}
 
       <DataTable 
-        headers={['Número NF', 'Modelo', 'Ordem de Compra', 'Fornecedor', 'Data de Emissão', 'Valor', 'Status']} 
+        headers={['Número NF', 'Modelo', 'Ordem de Compra', 'Fornecedor', 'Itens', 'Data de Emissão', 'Valor', 'Status']} 
         rows={filtered} 
         onEdit={handleEdit} 
         actions={[{ icon: IconePDF, title: 'Baixar PDF', onClick: (id) => toast.success('Download do PDF da Nota iniciado') }]}
@@ -182,12 +231,24 @@ function NotasEntrada() {
         />
       )}
 
+      {/* Cadastro Modal */}
+      <CadastroModal
+        isOpen={cadastroOpen}
+        onClose={() => setCadastroOpen(false)}
+        onOpenLookup={handleOpenLookup}
+        onSave={async (data) => {
+          await NotasEntradaService.create(data)
+          loadData()
+        }}
+      />
+
       {/* Edicao Modal */}
       <EdicaoModal
         isOpen={edicaoOpen}
         onClose={() => setEdicaoOpen(false)}
         nota={selectedNota}
         onOpenLookup={handleOpenLookup}
+        onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
           await NotasEntradaService.update(id, data)
           loadData()
@@ -202,12 +263,24 @@ function NotasEntrada() {
         onShowHistory={handleShowHistory}
       />
 
+      {/* Itens da Nota Modal Direto */}
+      {itensModalOpen && selectedNotaForItens && (
+        <NotasEntradaItensTabelaModal
+          isOpen={itensModalOpen}
+          onClose={() => { setItensModalOpen(false); setSelectedNotaForItens(null) }}
+          itens={selectedNotaForItens.itens || []}
+          onSaveItem={handleSaveItensForNota}
+          onOpenLookup={handleOpenLookup}
+          onHistory={() => { setSelectedNota(selectedNotaForItens); setHistoryOpen(true); }}
+        />
+      )}
+
       {/* History Modal */}
       {historyOpen && selectedNota && (
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - NFe ${selectedNota.nfe}`}
+          title={`Histórico da Nota de Entrada - NFe ${selectedNota.nfe}`}
           entity="NotasEntrada"
           entityId={selectedNota.id}
         />

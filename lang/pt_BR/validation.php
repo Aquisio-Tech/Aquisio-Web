@@ -6,7 +6,7 @@
 |--------------------------------------------------------------------------
 |
 | Mensagens em português para as regras de validação utilizadas pelo
-| SCOPI-6P. O locale da aplicação é pt_BR (config/app.php + .env),
+| AQUISIO. O locale da aplicação é pt_BR (config/app.php + .env),
 | mas o Laravel não distribui tradução — sem este arquivo, os erros
 | chegam ao front como chaves cruas ("validation.required").
 |

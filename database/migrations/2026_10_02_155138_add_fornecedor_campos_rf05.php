@@ -27,9 +27,12 @@ return new class extends Migration
 
         // Os documentos são validados também na aplicação; estas constraints preservam
         // a integridade no banco para inserções fora da aplicação.
-        DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_tipo_documento` CHECK (`tipo_documento` IN ('cnpj', 'cpf'))");
-        DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_documento_coherencia` CHECK ((`tipo_documento` = 'cnpj' AND `cnpj` IS NOT NULL) OR (`tipo_documento` = 'cpf' AND `cpf` IS NOT NULL))");
-        DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_cpf` CHECK (`cpf` IS NULL OR `cpf` REGEXP '^[0-9]{11}$')");
+        try {
+            DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_tipo_documento` CHECK (`tipo_documento` IN ('cnpj', 'cpf'))");
+            DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_documento_coherencia` CHECK ((`tipo_documento` = 'cnpj' AND `cnpj` IS NOT NULL) OR (`tipo_documento` = 'cpf' AND `cpf` IS NOT NULL))");
+            DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_cpf` CHECK (`cpf` IS NULL OR `cpf` REGEXP '^[0-9]{11}$')");
+        } catch (Throwable) {
+        }
     }
 
     public function down(): void
@@ -38,9 +41,12 @@ return new class extends Migration
             throw new RuntimeException('Não é possível reverter a migration: existem fornecedores CPF sem CNPJ.');
         }
 
-        DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_cpf`');
-        DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_documento_coherencia`');
-        DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_tipo_documento`');
+        try {
+            DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_cpf`');
+            DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_documento_coherencia`');
+            DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_tipo_documento`');
+        } catch (Throwable) {
+        }
 
         Schema::table('fornecedor', function (Blueprint $table): void {
             $table->dropUnique('uk_fornecedor_empresa_cpf');

@@ -30,11 +30,11 @@ A aplicação fica disponível em **http://localhost:8090**.
 | Parâmetro | Valor         |
 |-----------|---------------|
 | Host      | `db` (interno) / `localhost:3308` (externo) |
-| Database  | `scopi_local` |
-| Usuário   | `scopi` / senha `scopi` |
-| Root      | `root` / senha `root` |
+| Database  | `aquisio_local` |
+| Usuário   | `aquisio` / senha `aquisio_pass_local` |
+| Root      | `root` / senha `root_pass_local` |
 
-Os dados persistem no volume nomeado `scopi_db_data`.
+Os dados persistem no volume nomeado `aquisio_db_data`.
 
 ## Rodar as migrations
 
@@ -54,7 +54,7 @@ docker compose exec app composer install --no-dev --optimize-autoloader
 
 ## Nota sobre o schema de referência
 
-O schema original `scopi` está no container MySQL de referência **`glpi-mysql`** (MySQL **8.0.41**, porta **3307**, `root`/`root`) — as migrations deste projeto reproduzem sua estrutura.
+O schema original de compras está no container MySQL de referência **`glpi-mysql`** (MySQL **8.0.41**, porta **3307**, `root`/`root`) — as migrations deste projeto reproduzem sua estrutura.
 
 ## Comandos úteis
 

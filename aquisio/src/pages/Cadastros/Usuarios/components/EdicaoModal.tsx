@@ -4,6 +4,9 @@ import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
+import AccordionSection from '../../../../components/AccordionSection'
+import SuccessFeedbackModal from '../../../../components/FeedbackModal'
+import { UsuariosService, DepartamentosService } from '../../../../services/apiServices'
 import type { UsuarioView as Usuario } from '../../../../services/viewMappers'
 
 interface DepartamentoOptionItem {
@@ -21,6 +24,7 @@ interface EdicaoModalProps {
   onHistory?: () => void
   perfilOptions: { value: string; label: string }[]
   departamentos?: DepartamentoOptionItem[]
+  onOpenLookup?: (entity: string, cb: (id: string, display: string) => void) => void
 }
 
 export default function EdicaoModal({
@@ -32,6 +36,7 @@ export default function EdicaoModal({
   onHistory,
   perfilOptions,
   departamentos,
+  onOpenLookup,
 }: EdicaoModalProps) {
   const [form, setForm] = useState({
     nome: '',
@@ -45,25 +50,67 @@ export default function EdicaoModal({
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [saveFeedbackOpen, setSaveFeedbackOpen] = useState(false)
+  const [saveFeedbackMsg, setSaveFeedbackMsg] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [departamentosList, setDepartamentosList] = useState<DepartamentoOptionItem[]>(departamentos || [])
 
   useEffect(() => {
-    setDepartamentosList(departamentos ?? [])
-  }, [departamentos])
+    if (departamentos && departamentos.length > 0) {
+      setDepartamentosList(departamentos)
+    } else if (isOpen) {
+      DepartamentosService.list()
+        .then((items) => {
+          setDepartamentosList(items.map((d) => ({ id: d.id, codigo: d.codigo, nome: d.nome })))
+        })
+        .catch(() => {})
+    }
+  }, [departamentos, isOpen])
 
-  useEffect(() => {
-    if (isOpen && usuario) {
+  const resetToUsuario = () => {
+    if (usuario) {
+      const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+      const normUserPerfil = normalize(usuario.rawPerfil || usuario.perfil || '')
+      const perfilMatch = perfilOptions.find(
+        (o) => normalize(String(o.value)) === normUserPerfil || normalize(o.label) === normUserPerfil
+      )
+      const selectedPerfil = perfilMatch ? perfilMatch.value : (normUserPerfil || 'usuario')
+
       setForm({
         nome: usuario.nome,
         email: usuario.email,
         departamentoId: String(usuario.departamentoId || ''),
         departamentoNome: departamentoNomeStr,
-        perfil: usuario.perfil,
+        perfil: selectedPerfil,
         status: usuario.status || 'Ativo',
       })
-      setError('')
-      setFieldErrors({})
+    } else {
+      setForm({
+        nome: '',
+        email: '',
+        departamentoId: '',
+        departamentoNome: '',
+        perfil: '',
+        status: '',
+      })
+    }
+    setError('')
+    setFieldErrors({})
+    setConfirmOpen(false)
+    setResetConfirmOpen(false)
+    setFeedbackOpen(false)
+    setSaveFeedbackOpen(false)
+  }
+
+  const handleClose = () => {
+    resetToUsuario()
+    onClose()
+  }
+
+  useEffect(() => {
+    if (isOpen && usuario) {
+      resetToUsuario()
     }
   }, [isOpen, usuario, departamentoNomeStr])
 
@@ -99,13 +146,13 @@ export default function EdicaoModal({
         status: targetStatus,
       })
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
-        toast.success('Cadastro inativado com sucesso!')
+        setSaveFeedbackMsg(`O usuário "${form.nome}" foi inativado com sucesso.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        toast.success('Cadastro reativado com sucesso!')
+        setSaveFeedbackMsg(`O usuário "${form.nome}" foi reativado com sucesso.`)
       } else {
-        toast.success('Cadastro editado com sucesso!')
+        setSaveFeedbackMsg(`Os dados do usuário "${form.nome}" foram atualizados com sucesso.`)
       }
-      onClose()
+      setSaveFeedbackOpen(true)
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')
     } finally {
@@ -124,12 +171,13 @@ export default function EdicaoModal({
   return (
     <>
       <Modal
-        isOpen={isOpen}
-        onClose={onClose}
+        isOpen={isOpen && !saveFeedbackOpen && !feedbackOpen}
+        onClose={handleClose}
         icon={IconeUsuario}
-        title="Editar Usuário"
+        title={`Edição de Usuário - ${usuario.matricula}`}
         onHistory={onHistory}
         isLoading={loading}
+        width="680px"
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
             <button
@@ -161,57 +209,68 @@ export default function EdicaoModal({
           </div>
         }
       >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          <FormField label="Matrícula" value={usuario.matricula} disabled />
-          <FormField label="Status" value={form.status} disabled />
-          <FormField
-            label="Nome"
-            required
-            error={fieldErrors.nome}
-            value={form.nome}
-            onChange={(v) => setForm({ ...form, nome: v })}
-          />
-          <FormField
-            label="E-mail"
-            required
-            error={fieldErrors.email}
-            value={form.email}
-            onChange={(v) => setForm({ ...form, email: v })}
-          />
-          <FormField
-            label="Departamento"
-            required
-            error={fieldErrors.departamentoId}
-            type="select"
-            value={form.departamentoId}
-            onChange={(v) => {
-              const depto = departamentosList.find((d) => String(d.id) === String(v))
-              setForm((prev) => ({
-                ...prev,
-                departamentoId: v,
-                departamentoNome: depto ? `${depto.codigo} - ${depto.nome}` : '',
-              }))
-            }}
-            options={departamentoOptions}
-          />
-          <FormField
-            label="Perfil" required error={fieldErrors.perfil}
-            type="select" value={form.perfil}
-            onChange={(v) => setForm({ ...form, perfil: v })} options={perfilOptions}
-          />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <FormField
-              label="Senha Padrão"
-              value="aquisio123"
-              onChange={() => {}}
-              disabled
-              type="text"
-              autoComplete="off"
-            />
-            <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setResetConfirmOpen(true)} style={{ width: 'fit-content' }}>
-              Redefinir para Padrão
-            </button>
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Dados de Identificação" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', paddingTop: '6px' }}>
+              <FormField label="Matrícula" value={usuario.matricula} disabled />
+              <FormField label="Status" value={form.status} disabled />
+              <FormField
+                label="Nome"
+                required
+                error={fieldErrors.nome}
+                value={form.nome}
+                onChange={(v) => setForm({ ...form, nome: v })}
+              />
+              <FormField
+                label="E-mail"
+                required
+                error={fieldErrors.email}
+                value={form.email}
+                onChange={(v) => setForm({ ...form, email: v })}
+              />
+            </div>
+          </AccordionSection>
+
+          <AccordionSection title="2. Lotação e Perfil de Acesso" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', paddingTop: '6px' }}>
+              <FormField
+                label="Departamento"
+                required
+                error={fieldErrors.departamentoId}
+                type="lookup"
+                value={form.departamentoNome}
+                onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+                placeholder="Buscar departamento..."
+                lookupEntity="departamentos"
+                onLookup={() => {
+                  onOpenLookup?.('departamentos', (id, display) => {
+                    setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
+                  })
+                }}
+                onLookupMatch={(id) => {
+                  setForm((prev) => ({ ...prev, departamentoId: id }))
+                }}
+              />
+              <FormField
+                label="Perfil" required error={fieldErrors.perfil}
+                type="select" value={form.perfil}
+                onChange={(v) => setForm({ ...form, perfil: v })} options={perfilOptions}
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', gridColumn: '1 / -1' }}>
+                <FormField
+                  label="Segurança de Acesso"
+                  value="Senha individual criptografada"
+                  onChange={() => {}}
+                  disabled
+                  type="text"
+                  autoComplete="off"
+                />
+                <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setResetConfirmOpen(true)} style={{ width: 'fit-content' }}>
+                  Gerar Nova Senha Aleatória
+                </button>
+              </div>
+            </div>
+          </AccordionSection>
         </div>
         {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
       </Modal>
@@ -229,19 +288,45 @@ export default function EdicaoModal({
 
       <ConfirmDialog
         isOpen={resetConfirmOpen}
-        title="Redefinir Senha"
-        message="Tem certeza que deseja redefinir a senha deste usuário para a Senha Padrão (aquisio123)? Ele precisará alterá-la no próximo login."
-        confirmLabel="Confirmar"
+        title="Redefinir Senha do Usuário"
+        message="Tem certeza que deseja gerar uma nova senha aleatória para este usuário? Uma nova senha segura será gerada e o usuário deverá alterá-la no próximo acesso."
+        confirmLabel="Gerar Nova Senha"
         isDestructive={true}
         isLoading={loading}
         onConfirm={async () => {
-          setLoading(true)
-          await new Promise(r => setTimeout(r, 400))
-          toast.success('Senha redefinida para o padrão com sucesso!')
-          setLoading(false)
-          setResetConfirmOpen(false)
+          if (!usuario) return
+          try {
+            setLoading(true)
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+            let newPass = 'Aq#'
+            for (let i = 0; i < 7; i++) {
+              newPass += chars.charAt(Math.floor(Math.random() * chars.length))
+            }
+            await UsuariosService.update(usuario.id, { senha: newPass })
+            setResetConfirmOpen(false)
+            setFeedbackOpen(true)
+          } catch {
+            toast.error('Erro ao redefinir senha.')
+          } finally {
+            setLoading(false)
+          }
         }}
         onCancel={() => setResetConfirmOpen(false)}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        title="Senha Redefinida com Sucesso!"
+        message={`A senha do usuário "${form.nome}" foi redefinida com segurança. As novas credenciais de acesso foram enviadas diretamente para o e-mail cadastrado (${form.email}).`}
+        durationSeconds={4}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={saveFeedbackOpen}
+        onClose={handleClose}
+        title="Usuário Atualizado!"
+        message={saveFeedbackMsg}
       />
     </>
   )

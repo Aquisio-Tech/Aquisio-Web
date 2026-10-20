@@ -37,7 +37,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-TEST'], ['nome' => 'Root Test', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-TEST', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $clienteSaas = ClienteSaas::create([
@@ -141,7 +141,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-MIG'], ['nome' => 'Root Mig', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-MIG', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $outraEmpresa = Empresa::factory()->create(['cliente_saas_id' => $this->empresa->cliente_saas_id]);
@@ -161,7 +161,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-LINK'], ['nome' => 'Root Link', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-LINK', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $empresaInativa = Empresa::factory()->create(['status' => false, 'cliente_saas_id' => $this->empresa->cliente_saas_id]);
@@ -180,7 +180,7 @@ class RootAdminTest extends TestCase
         $departamento = Departamento::firstOrCreate(['empresa_id' => $this->empresa->id, 'codigo' => 'ROOT-LINK-2'], ['nome' => 'Root Link 2', 'status' => true]);
         $root = Usuario::forceCreate([
             'matricula' => 'ROOT-LINK-2', 'departamento_id' => $departamento->id, 'empresa_id' => null,
-            'nome' => 'Root', 'email' => 'root@scopi.com', 'senha' => Hash::make('Senha@1234'),
+            'nome' => 'Root', 'email' => 'root@aquisio.com', 'senha' => Hash::make('Senha@1234'),
             'perfil' => 'superadmin', 'status' => true,
         ]);
         $filial = Estabelecimento::factory()->create(['empresa_id' => $this->empresa->id]);
@@ -378,7 +378,7 @@ class RootAdminTest extends TestCase
     {
         $root = Usuario::factory()->create($attributes + [
             'perfil' => 'superadmin',
-            'email' => 'root@scopi.com',
+            'email' => 'root@aquisio.com',
         ]);
         $root->forceFill(['empresa_id' => null])->saveQuietly();
 

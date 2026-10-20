@@ -6,11 +6,13 @@ import ActionBar from '../../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../../components/DataTable'
 import LookupModal from '../../../../components/LookupModal'
 import HistoryModal from '../../../../components/HistoryModal'
+import IconeOrdensCompra from '../../../../assets/iconeOrdensCompra.svg'
 import { OrdensCompraService } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
+import OrdemCompraItensTabelaModal from './components/OrdemCompraItensTabelaModal'
 
 const STATUS_OPTIONS = [
   { value: 'emitida', label: 'Emitida' },
@@ -49,7 +51,9 @@ function OrdensCompraListagem() {
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [itensModalOpen, setItensModalOpen] = useState(false)
   const [selectedOC, setSelectedOC] = useState<OrdemCompra | null>(null)
+  const [selectedOCForItens, setSelectedOCForItens] = useState<OrdemCompra | null>(null)
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC-2026-001' },
@@ -93,6 +97,14 @@ function OrdensCompraListagem() {
     }
   }
 
+  const handleOpenItens = (id: string) => {
+    const oc = dbRows.find(row => row.id === id)
+    if (oc) {
+      setSelectedOCForItens(oc)
+      setItensModalOpen(true)
+    }
+  }
+
   const handleShowHistory = () => {
     setViewOpen(false)
     setHistoryOpen(true)
@@ -100,6 +112,22 @@ function OrdensCompraListagem() {
 
   const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
     setLookupState({ open: true, entity, cb })
+  }
+
+  const handleSaveItensForOC = async (updatedItems: any[]) => {
+    if (!selectedOCForItens) return
+    const total = updatedItems.reduce((acc, item) => {
+      const q = parseFloat(String(item.quantidade || 0)) || 0
+      const p = parseFloat(String(item.precoUnitario || item.valorUnitario || 0)) || 0
+      return acc + (q * p)
+    }, 0)
+    const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)
+
+    await OrdensCompraService.update(selectedOCForItens.id, {
+      itens: updatedItems,
+      valor: totalFormatado,
+    })
+    await loadData()
   }
 
   const filtered = useMemo(() => {
@@ -110,6 +138,8 @@ function OrdensCompraListagem() {
       if (oc.status === 'Concluído') variant = 'success'
       if (oc.status === 'Cancelado') variant = 'error'
 
+      const itensCount = oc.itens?.length || 0
+
       return {
         id: oc.id,
         cells: [
@@ -117,6 +147,7 @@ function OrdensCompraListagem() {
           oc.comprador || '—',
           oc.fornecedor,
           oc.fornecedorCodigo || '—',
+          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => handleOpenItens(oc.id) },
           oc.data,
           oc.valor,
           { type: 'status', label: oc.status, variant }
@@ -128,7 +159,7 @@ function OrdensCompraListagem() {
       const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
       const comprador = String(row.cells[1])
       const forn = String(row.cells[2])
-      const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
+      const status = typeof row.cells[7] === 'object' && 'label' in row.cells[7] ? row.cells[7].label : String(row.cells[7])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.comprador) {
@@ -157,7 +188,18 @@ function OrdensCompraListagem() {
         </div>
       )}
 
-      <DataTable headers={['Nº Ordem', 'Comprador Responsável', 'Fornecedor', 'Cód. Fornecedor', 'Data', 'Valor Total', 'Status']} rows={filtered} onEdit={handleEdit} />
+      <DataTable
+        headers={['Nº Ordem', 'Comprador Responsável', 'Fornecedor', 'Cód. Fornecedor', 'Itens do Pedido', 'Data', 'Valor Total', 'Status']}
+        rows={filtered}
+        onEdit={handleEdit}
+        actions={[
+          {
+            icon: IconeOrdensCompra,
+            title: 'Gerenciar Itens do Pedido',
+            onClick: handleOpenItens,
+          }
+        ]}
+      />
 
       {/* Global Lookup */}
       {lookupState.open && (
@@ -172,7 +214,7 @@ function OrdensCompraListagem() {
         />
       )}
 
-      {/* Cadastro Modal */}
+      {/* Cadastro Modal (Capa only) */}
       <CadastroModal
         isOpen={cadastroOpen}
         onClose={() => setCadastroOpen(false)}
@@ -183,17 +225,39 @@ function OrdensCompraListagem() {
         }}
       />
 
-      {/* Edicao Modal */}
+      {/* Edicao Modal (Capa only + link to items) */}
       <EdicaoModal
         isOpen={edicaoOpen}
         onClose={() => setEdicaoOpen(false)}
         ordem={selectedOC}
         onOpenLookup={handleOpenLookup}
+        onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
         onSave={async (id, data) => {
           await OrdensCompraService.update(id, data)
           loadData()
         }}
       />
+
+      {/* Dedicated Items Management Modal */}
+      {selectedOCForItens && (
+        <OrdemCompraItensTabelaModal
+          isOpen={itensModalOpen}
+          onClose={() => { setItensModalOpen(false); setSelectedOCForItens(null) }}
+          itens={(selectedOCForItens.itens ?? []).map((item, index) => ({
+            id: String(item.id ?? index),
+            produtoNome: String(item.produto_nome ?? (item as any).produtoNome ?? (item as any).nome ?? '—'),
+            quantidade: String(item.quantidade ?? 1),
+            precoUnitario: String(item.preco_unitario ?? (item as any).precoUnitario ?? item.valor_unitario ?? 0),
+            valorUnitario: String(item.valor_unitario ?? item.preco_unitario ?? (item as any).precoUnitario ?? 0),
+            valorImpostos: String((item as any).valorImpostos ?? (item as any).impostos ?? 0),
+            unidade: String((item as any).unidade ?? 'UN'),
+            complemento: String((item as any).complemento ?? ''),
+          }))}
+          onSaveItem={handleSaveItensForOC}
+          onOpenLookup={handleOpenLookup}
+          onHistory={() => { setSelectedOC(selectedOCForItens); setHistoryOpen(true); }}
+        />
+      )}
 
       {/* View Modal */}
       <VisualizacaoModal
@@ -208,7 +272,7 @@ function OrdensCompraListagem() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedOC.codigo}`}
+          title={`Histórico da Ordem de Compra - ${selectedOC.codigo}`}
           entity="OrdensCompra"
           entityId={selectedOC.id}
         />
@@ -218,3 +282,4 @@ function OrdensCompraListagem() {
 }
 
 export default OrdensCompraListagem
+

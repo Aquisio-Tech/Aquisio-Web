@@ -41,6 +41,7 @@ function makeService<TList, TCreate = Record<string, unknown>, TUpdate = Record<
   return {
     list: (): Promise<TList[]> => apiList<TList>(base),
     getById: (id: string | number): Promise<TList> => apiGet<TList>(`${base}/${id}`),
+    get: (id: string | number): Promise<TList> => apiGet<TList>(`${base}/${id}`),
     create: (data: TCreate): Promise<TList> => apiMutate<TList>(base, 'POST', data),
     update: (id: string | number, data: TUpdate): Promise<TList> =>
       apiMutate<TList>(`${base}/${id}`, 'PUT', data),
@@ -179,6 +180,11 @@ export type NotaFiscal = {
   fornecedor_id: number
   data_emissao: string
   valor_total?: number
+  valor_produtos?: number
+  valor_impostos?: number
+  valor_frete?: number
+  data_entrada?: string
+  natureza_operacao?: string
   status: string
   xml_hash_sha256?: string
   fornecedor?: Fornecedor
@@ -195,6 +201,83 @@ export const CondicoesPagamentoService = makeService<CondicaoPagamento>('/condic
 export const UnidadesMedidaService = makeService<UnidadeMedida>('/unidades-medida')
 export const ProdutosService = makeService<Produto>('/produtos')
 export const SolicitacoesService = makeService<SolicitacaoProduto>('/solicitacoes')
-export const CotacoesService = makeService<Cotacao>('/cotacoes')
+export const CotacoesService = {
+  ...makeService<Cotacao>('/cotacoes'),
+  definirVencedor: (id: string | number, fornecedorId: number): Promise<Cotacao> =>
+    apiMutate<Cotacao>(`/cotacoes/${id}/definir-vencedor`, 'POST', { fornecedor_id: fornecedorId }),
+  gerarOrdemCompra: (id: string | number): Promise<OrdemCompra> =>
+    apiMutate<OrdemCompra>(`/cotacoes/${id}/gerar-ordem-compra`, 'POST'),
+  reenviarConvite: (id: string | number, fornecedorId: number): Promise<{ message: string; data: { token: string; link: string; full_url: string; fornecedor_id: number; fornecedor_nome: string; numero_envios: number } }> =>
+    apiMutate(`/cotacoes/${id}/fornecedores/${fornecedorId}/reenviar-convite`, 'POST'),
+}
 export const OrdensCompraService = makeService<OrdemCompra>('/ordens-compra')
 export const NotasEntradaService = makeService<NotaFiscal>('/notas-entrada')
+
+export type HistoryItem = {
+  id: string
+  date: string
+  user: string
+  type?: 'creation' | 'edit' | 'status_change'
+  actionLabel?: string
+  description?: string
+  changes?: Array<{
+    field: string
+    oldValue: string
+    newValue: string
+  }>
+}
+
+export const HistoricoService = {
+  list: async (entidade: string, id: string | number): Promise<HistoryItem[]> => {
+    const res = await apiRequest<any>(`/historico/${encodeURIComponent(entidade)}/${encodeURIComponent(id)}`)
+    const items = unwrap<any>(res)
+    return Array.isArray(items) ? items : []
+  },
+}
+
+export type NotificacaoItem = {
+  id: string
+  type: 'info' | 'warning' | 'error' | 'success'
+  categoria?: string
+  title: string
+  body: string
+  time: string
+  read: boolean
+}
+
+export const NotificacoesService = {
+  list: async (): Promise<NotificacaoItem[]> => {
+    try {
+      const res = await apiRequest<{ data: NotificacaoItem[] } | NotificacaoItem[]>('/notificacoes')
+      const items = unwrap(res)
+      return Array.isArray(items) ? items : []
+    } catch {
+      return []
+    }
+  },
+  count: async (): Promise<number> => {
+    try {
+      const res = await apiRequest<{ count: number }>('/notificacoes/count')
+      return res?.count ?? 0
+    } catch {
+      return 0
+    }
+  },
+  marcarLida: async (id: string | number): Promise<void> => {
+    try {
+      await apiRequest(`/notificacoes/${id}/lida`, { method: 'POST' })
+      window.dispatchEvent(new Event('aquisio:notif-update'))
+    } catch {
+      // ignore
+    }
+  },
+  marcarTodasLidas: async (): Promise<void> => {
+    try {
+      await apiRequest('/notificacoes/marcar-todas', { method: 'POST' })
+      window.dispatchEvent(new Event('aquisio:notif-update'))
+    } catch {
+      // ignore
+    }
+  },
+}
+
