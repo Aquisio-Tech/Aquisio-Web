@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\DepartamentoController;
 use App\Http\Controllers\Api\FornecedorController;
 use App\Http\Controllers\Api\HistoricoController;
 use App\Http\Controllers\Api\NotaFiscalController;
+use App\Http\Controllers\Api\NotificacaoController;
 use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OrdemCompraController;
 use App\Http\Controllers\Api\PortalCotacaoController;
@@ -54,6 +55,9 @@ Route::prefix('portal')->group(function () {
     Route::get('cotacao/{token}', [PortalCotacaoController::class, 'show'])
         ->middleware('throttle:30,1')
         ->name('portal.cotacao.show');
+    Route::post('cotacao/{token}/acesso', [PortalCotacaoController::class, 'acesso'])
+        ->middleware('throttle:10,1')
+        ->name('portal.cotacao.acesso');
     Route::post('cotacao/{token}/proposta', [PortalCotacaoController::class, 'enviarProposta'])
         ->middleware('throttle:15,1')
         ->name('portal.cotacao.proposta');
@@ -67,6 +71,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         ->name('cnpj.lookup');
 
     Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+    Route::post('auth/alterar-senha', [AuthController::class, 'alterarSenha'])->name('auth.alterar-senha');
     Route::get('auth/contextos', [TenantController::class, 'empresas'])->name('auth.contextos');
     Route::post('auth/contexto', [TenantController::class, 'selecionar'])->name('auth.contexto.selecionar');
     Route::post('onboarding/empresa', [OnboardingController::class, 'store'])->name('onboarding.empresa.store');
@@ -78,6 +83,10 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
         Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
         Route::get('historico/{entidade}/{id}', [HistoricoController::class, 'show'])->name('historico.show');
+        Route::get('notificacoes', [NotificacaoController::class, 'index'])->name('notificacoes.index');
+        Route::get('notificacoes/count', [NotificacaoController::class, 'count'])->name('notificacoes.count');
+        Route::post('notificacoes/{id}/lida', [NotificacaoController::class, 'marcarLida'])->name('notificacoes.marcar-lida');
+        Route::post('notificacoes/marcar-todas', [NotificacaoController::class, 'marcarTodasLidas'])->name('notificacoes.marcar-todas');
 
         // Solicitações: autorização de leitura/escrita é aplicada pela policy.
         Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
@@ -109,6 +118,8 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
 
         // Compras (Cotações e Ordens de Compra): Administrador, Comprador, Gerente e Contabilidade
         Route::middleware(['perfil:administrador,comprador,gerente,contabilidade'])->group(function () {
+            Route::post('cotacoes/{id}/definir-vencedor', [CotacaoController::class, 'definirVencedor'])->name('cotacoes.definir-vencedor');
+            Route::post('cotacoes/{id}/gerar-ordem-compra', [CotacaoController::class, 'gerarOrdemCompra'])->name('cotacoes.gerar-ordem-compra');
             Route::apiResource('cotacoes', CotacaoController::class);
             Route::apiResource('ordens-compra', OrdemCompraController::class);
         });

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import toast from 'react-hot-toast'
 import IconeCategorias from '../../../../assets/iconeCategorias.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
+import AccordionSection from '../../../../components/AccordionSection'
+import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import type { CategoriaView as Categoria } from '../../../../services/viewMappers'
 
 interface EdicaoModalProps {
@@ -23,6 +24,8 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [feedbackMessage, setFeedbackMessage] = useState('')
 
   useEffect(() => {
     if (isOpen && categoria) {
@@ -32,19 +35,35 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
       })
       setError('')
       setFieldErrors({})
+      setFeedbackOpen(false)
     }
   }, [isOpen, categoria])
 
   if (!isOpen || !categoria) return null
 
+  const handleClose = () => {
+    if (categoria) {
+      setForm({
+        nome: categoria.nome,
+        status: categoria.status,
+      })
+    }
+    setError('')
+    setFieldErrors({})
+    setFeedbackOpen(false)
+    setConfirmOpen(false)
+    onClose()
+  }
+
   const handleSubmit = async (overrideStatus?: string | React.MouseEvent) => {
-    const targetStatus = typeof overrideStatus === 'string' ? overrideStatus : form.status;
+    const targetStatus = typeof overrideStatus === 'string' ? overrideStatus : form.status
     
     const errors: Record<string, string> = {}
     if (!form.nome) errors.nome = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
@@ -57,15 +76,15 @@ try {
         status: targetStatus as any,
       })
 
+      setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
-        toast.success('Cadastro inativado com sucesso!')
+        setFeedbackMessage(`A categoria "${form.nome}" foi inativada.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        toast.success('Cadastro reativado com sucesso!')
+        setFeedbackMessage(`A categoria "${form.nome}" foi reativada.`)
       } else {
-        toast.success('Cadastro editado com sucesso!')
+        setFeedbackMessage(`Os dados da categoria "${form.nome}" foram atualizados com sucesso.`)
       }
-
-      onClose()
+      setFeedbackOpen(true)
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')
     } finally {
@@ -76,42 +95,50 @@ try {
   return (
     <>
       <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      icon={IconeCategorias} title={`Edição de Categoria`}
-      isLoading={loading}
-      onHistory={onHistory}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-          <button
-            type="button"
-            className={`ui-modal__btn ${form.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
-            onClick={() => setConfirmOpen(true)}
-          >
-            {form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
-          </button>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={onClose} disabled={loading}>Fechar</button>
-            <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-              <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-              {loading ? 'Aguarde...' : 'Salvar'}
+        isOpen={isOpen && !feedbackOpen}
+        onClose={handleClose}
+        icon={IconeCategorias}
+        title={`Edição de Categoria - ${categoria.codigo}`}
+        isLoading={loading}
+        onHistory={onHistory}
+        width="680px"
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+            <button
+              type="button"
+              className={`ui-modal__btn ${form.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
+              onClick={() => setConfirmOpen(true)}
+            >
+              {form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
             </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
+              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                {loading ? 'Aguarde...' : 'Salvar'}
+              </button>
+            </div>
           </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Dados da Categoria" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField label="Código" value={categoria.codigo} disabled />
+              <FormField label="Status" value={form.status} disabled />
+              <FormField
+                label="Nome"
+                required
+                error={fieldErrors.nome}
+                value={form.nome}
+                onChange={(v) => setForm({ ...form, nome: v })}
+              />
+            </div>
+          </AccordionSection>
         </div>
-      }
-    >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-        <FormField label="Código" value={categoria.codigo} disabled />
-        <FormField label="Status" value={form.status} disabled />
-                <FormField
-          label="Nome" required error={fieldErrors.nome}
-          value={form.nome}
-          onChange={(v) => setForm({ ...form, nome: v })}
-        />
-      </div>
-      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
-    </Modal>
-  
+        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+      </Modal>
+
       <ConfirmDialog
         isOpen={confirmOpen}
         title={`${form.status === 'Ativo' ? 'Inativar' : 'Ativar'} Cadastro`}
@@ -121,6 +148,14 @@ try {
         isLoading={loading}
         onConfirm={() => handleSubmit(form.status === 'Ativo' ? 'Inativo' : 'Ativo')}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={handleClose}
+        title="Categoria Atualizada!"
+        message={feedbackMessage}
+        durationSeconds={3}
       />
     </>
   )

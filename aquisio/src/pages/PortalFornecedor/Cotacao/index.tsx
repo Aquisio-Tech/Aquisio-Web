@@ -3,8 +3,10 @@ import { useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import FormField from '../../../components/FormField'
+import TopHeader from '../../../components/TopHeader'
 import PreenchimentoItemModal, { PropostaItem } from './components/PreenchimentoItemModal'
 import IconeEditar from '../../../assets/iconeEditar.svg'
+import './style.css'
 
 interface CondicaoPagamentoOption {
   id: number
@@ -89,6 +91,9 @@ export default function PortalCotacao() {
           modeloOfertado: prop.modelo_ofertado || '',
           quantidadeDisponivel: prop.quantidade_disponivel !== undefined ? Number(prop.quantidade_disponivel) : Number(i.quantidade_solicitada) || 1,
           precoUnitario: prop.preco_unitario !== undefined && prop.preco_unitario !== null ? String(prop.preco_unitario) : '',
+          aliquotaIcms: prop.aliquota_icms !== undefined && prop.aliquota_icms !== null ? String(prop.aliquota_icms) : '',
+          aliquotaIpi: prop.aliquota_ipi !== undefined && prop.aliquota_ipi !== null ? String(prop.aliquota_ipi) : '',
+          valorFrete: prop.valor_frete !== undefined && prop.valor_frete !== null ? String(prop.valor_frete) : '',
           prazoEntrega: prop.prazo_entrega !== undefined && prop.prazo_entrega !== null ? String(prop.prazo_entrega) : '',
           garantia: prop.garantia || '',
           observacao: prop.observacao || '',
@@ -117,15 +122,32 @@ export default function PortalCotacao() {
     toast.success(`Valores atualizados para ${updated.produtoNome}`)
   }
 
-  const calcularTotal = () => {
-    return itens.reduce((acc, item) => {
+  const calcularTotais = () => {
+    let subtotalProdutos = 0
+    let impostosTotais = 0
+    let freteTotal = 0
+
+    itens.forEach((item) => {
       if (item.disponivel) {
         const preco = parseFloat(String(item.precoUnitario).replace(',', '.')) || 0
         const qtd = item.quantidadeDisponivel || item.quantidadeSolicitada || 0
-        return acc + preco * qtd
+        const sub = preco * qtd
+        const icms = parseFloat(String(item.aliquotaIcms || 0).replace(',', '.')) || 0
+        const ipi = parseFloat(String(item.aliquotaIpi || 0).replace(',', '.')) || 0
+        const frete = parseFloat(String(item.valorFrete || 0).replace(',', '.')) || 0
+
+        subtotalProdutos += sub
+        impostosTotais += sub * ((icms + ipi) / 100)
+        freteTotal += frete
       }
-      return acc
-    }, 0)
+    })
+
+    return {
+      subtotalProdutos,
+      impostosTotais,
+      freteTotal,
+      totalGeral: subtotalProdutos + impostosTotais + freteTotal,
+    }
   }
 
   const handleEnviarProposta = async () => {
@@ -148,16 +170,33 @@ export default function PortalCotacao() {
         modalidade_frete: formGeral.modalidadeFrete,
         validade_proposta: formGeral.validadeProposta || null,
         observacao: formGeral.observacao || null,
-        itens: itens.map((item) => ({
-          cotacao_item_id: item.id,
-          disponivel: item.disponivel,
-          modelo_ofertado: item.modeloOfertado || null,
-          quantidade_disponivel: item.disponivel ? item.quantidadeDisponivel : 0,
-          preco_unitario: item.disponivel ? parseFloat(String(item.precoUnitario).replace(',', '.')) : 0,
-          prazo_entrega: item.prazoEntrega ? parseInt(item.prazoEntrega, 10) : null,
-          garantia: item.garantia || null,
-          observacao: item.observacao || null,
-        })),
+        itens: itens.map((item) => {
+          const qtd = item.disponivel ? item.quantidadeDisponivel : 0
+          const preco = item.disponivel ? parseFloat(String(item.precoUnitario).replace(',', '.')) : 0
+          const aliqIcms = item.disponivel && item.aliquotaIcms ? parseFloat(String(item.aliquotaIcms).replace(',', '.')) : 0
+          const aliqIpi = item.disponivel && item.aliquotaIpi ? parseFloat(String(item.aliquotaIpi).replace(',', '.')) : 0
+          const frete = item.disponivel && item.valorFrete ? parseFloat(String(item.valorFrete).replace(',', '.')) : 0
+          const imp = roundToTwo(qtd * preco * ((aliqIcms + aliqIpi) / 100))
+
+          return {
+            cotacao_item_id: item.id,
+            disponivel: item.disponivel,
+            modelo_ofertado: item.modeloOfertado || null,
+            quantidade_disponivel: qtd,
+            preco_unitario: preco,
+            aliquota_icms: aliqIcms,
+            aliquota_ipi: aliqIpi,
+            valor_impostos: imp,
+            valor_frete: frete,
+            prazo_entrega: item.prazoEntrega ? parseInt(item.prazoEntrega, 10) : null,
+            garantia: item.garantia || null,
+            observacao: item.observacao || null,
+          }
+        }),
+      }
+
+      function roundToTwo(num: number) {
+        return Math.round((num + Number.EPSILON) * 100) / 100
       }
 
       const res = await fetch(`/api/portal/cotacao/${token}/proposta`, {
@@ -187,33 +226,46 @@ export default function PortalCotacao() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '16px' }}>
-        <div style={{ width: '40px', height: '40px', border: '3px solid #e2e8f0', borderTopColor: '#0ea5e9', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-        <p style={{ color: '#64748b', fontSize: '15px' }}>Carregando dados da cotação...</p>
+      <div className="supplier-portal">
+        <TopHeader variant="auth" />
+        <main className="supplier-portal__body" aria-live="polite">
+          <div className="supplier-portal__loading">
+            <div className="supplier-portal__spinner" aria-hidden="true" />
+            <p>Carregando dados da cotação...</p>
+          </div>
+        </main>
       </div>
     )
   }
 
   if (error || !cotacaoInfo) {
     return (
-      <div style={{ maxWidth: '600px', margin: '80px auto', padding: '32px', textAlign: 'center', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-        <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔒</div>
-        <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#1e293b', marginBottom: '8px' }}>Link de Acesso Inválido</h2>
-        <p style={{ color: '#64748b', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
-          {error || 'Não foi possível localizar o convite de cotação solicitado.'}
-        </p>
-        <button
-          type="button"
-          onClick={carregarCotacao}
-          style={{ background: '#0ea5e9', color: '#fff', padding: '10px 20px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '14px' }}
-        >
-          Tentar Novamente
-        </button>
+      <div className="supplier-portal">
+        <TopHeader variant="auth" />
+        <main className="supplier-portal__body">
+          <section className="supplier-portal__error" role="alert" aria-labelledby="supplier-portal-error-title">
+            <div className="supplier-portal__error-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="10" width="14" height="11" rx="1.5" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                <path d="M12 14v3" />
+              </svg>
+            </div>
+            <p className="supplier-portal__eyebrow">Portal do fornecedor</p>
+            <h1 id="supplier-portal-error-title">Link de acesso inválido</h1>
+            <p className="supplier-portal__message">
+              {error || 'Não foi possível localizar o convite de cotação solicitado.'}
+            </p>
+            <button type="button" onClick={carregarCotacao}>
+              Tentar novamente
+            </button>
+          </section>
+        </main>
       </div>
     )
   }
 
-  const valorTotal = calcularTotal()
+  const totais = calcularTotais()
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 20px', fontFamily: 'inherit' }}>
@@ -319,11 +371,19 @@ export default function PortalCotacao() {
             </span>
           </div>
 
-          <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: '13px', color: '#64748b' }}>Valor Total da Proposta: </span>
-            <span style={{ fontSize: '18px', fontWeight: 800, color: '#0ea5e9' }}>
-              {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valorTotal)}
-            </span>
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
+              Produtos: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.subtotalProdutos)}</strong>
+            </div>
+            <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
+              Impostos: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.impostosTotais)}</strong>
+            </div>
+            <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
+              Frete: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.freteTotal)}</strong>
+            </div>
+            <div style={{ padding: '6px 12px', background: '#eff6ff', borderRadius: '6px', border: '1px solid #bfdbfe', fontSize: '13px', color: '#1d4ed8' }}>
+              Total Geral: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.totalGeral)}</strong>
+            </div>
           </div>
         </div>
 

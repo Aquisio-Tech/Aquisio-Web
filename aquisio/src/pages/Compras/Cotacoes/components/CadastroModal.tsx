@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { useState, useEffect } from 'react'
 import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
 import Modal from '../../../../components/Modal'
+import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
-import '../../../Solicitacoes/Listagem/components/style.css' // Reusing the same grid styles
+import AccordionSection from '../../../../components/AccordionSection'
+import SuccessFeedbackModal from '../../../../components/FeedbackModal'
+import '../../../Solicitacoes/Listagem/components/style.css'
 
 interface FornecedorConvidado {
   id: string
@@ -21,36 +23,61 @@ interface CadastroModalProps {
   onClose: () => void
   onSave: (data: any) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
-  onOpenLookupMulti?: (entity: string, selectedItems: {id: string, display: string}[], multiCb: (items: any[]) => void) => void
+  onOpenLookupMulti?: (entity: string, selectedItems: { id: string; display: string }[], multiCb: (items: any[]) => void) => void
 }
 
+const emptyForm = () => ({
+  periodoInicio: '',
+  periodoFim: '',
+  condicaoPagamentoNome: '',
+  observacoes: '',
+  status: 'Aberta',
+})
+
 export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, onOpenLookupMulti }: CadastroModalProps) {
-  const [form, setForm] = useState({
-    periodoInicio: '',
-    periodoFim: '',
-    condicaoPagamentoNome: '',
-    observacoes: '',
-    status: 'Aberta',
-  })
-  
+  const [form, setForm] = useState(emptyForm())
   const [itens, setItens] = useState<CotacaoItem[]>([])
   const [fornecedores, setFornecedores] = useState<FornecedorConvidado[]>([])
-  
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [fornecedorToDelete, setFornecedorToDelete] = useState<FornecedorConvidado | null>(null)
+
+  const handleReset = () => {
+    setForm(emptyForm())
+    setItens([])
+    setFornecedores([])
+    setError('')
+    setFieldErrors({})
+    setFeedbackOpen(false)
+    setDeleteConfirmOpen(false)
+    setFornecedorToDelete(null)
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      handleReset()
+    }
+  }, [isOpen])
+
+  const handleClose = () => {
+    handleReset()
+    onClose()
+  }
+
+  const handleFeedbackClose = () => {
+    handleReset()
+    onClose()
+  }
 
   if (!isOpen) return null
 
   const handleAddItem = () => {
-    // Ideally this would open a modal to select items from Approved Solicitations
-    // For now we just add a blank line like Solicitacoes
     setItens([...itens, { id: Date.now().toString(), produtoNome: '', quantidade: '1' }])
   }
   const handleRemoveItem = (id: string) => setItens(itens.filter(i => i.id !== id))
-  const handleItemChange = (id: string, field: string, value: string) => {
-    setItens(itens.map(i => i.id === id ? { ...i, [field]: value } : i))
-  }
 
   const handleAddFornecedor = () => {
     if (onOpenLookupMulti) {
@@ -68,23 +95,23 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
   const handleRemoveFornecedor = (id: string) => setFornecedores(fornecedores.filter(f => f.id !== id))
 
   const handleSubmit = async () => {
-    
     const errors: Record<string, string> = {}
     if (!form.condicaoPagamentoNome) errors.condicaoPagamentoNome = 'Campo obrigatório'
     if (!form.periodoInicio) errors.periodoInicio = 'Campo obrigatório'
     if (!form.periodoFim) errors.periodoFim = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
       if (!form.periodoInicio || !form.periodoFim || !form.condicaoPagamentoNome) {
         throw new Error('Preencha os campos obrigatórios da capa')
       }
-      if (itens.length === 0) throw new Error('Adicione pelo menos um item.')
       if (fornecedores.length === 0) throw new Error('Convide pelo menos um fornecedor.')
-await onSave({
+
+      await onSave({
         codigo: '',
         periodo: `${form.periodoInicio} a ${form.periodoFim}`,
         convidados: String(fornecedores.length),
@@ -92,8 +119,7 @@ await onSave({
         vencedor: '—',
         status: form.status,
       })
-      toast.success('Cadastro efetuado com sucesso!')
-      onClose()
+      setFeedbackOpen(true)
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')
     } finally {
@@ -102,64 +128,153 @@ await onSave({
   }
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      icon={IconeCotacoes} title="Nova Cotação"
-      onPrimary={handleSubmit}
-      primaryLabel="Salvar"
-      secondaryLabel="Cancelar"
-      onSecondary={onClose}
-      isLoading={loading}
-      className="solicitacao-modal"
-    >
-      <div className="form-section">
-        <h3 className="section-title">Dados da Cotação</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          <FormField label="Código (Gerado)" value="" onChange={() => {}} disabled />
-          <FormField
-            label="Condição de Pagamento" required error={fieldErrors.condicaoPagamentoNome}
-            type="lookup"
-            value={form.condicaoPagamentoNome}
-            onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
-            placeholder="Buscar condição..."
-            lookupEntity="condicoesPagamento"
-            onLookup={() => {
-              onOpenLookup('condicoesPagamento', (_id, display) => {
-                setForm({ ...form, condicaoPagamentoNome: display })
-              })
-            }}
-            onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
-          />
-          <FormField label="Período Início" required error={fieldErrors.periodoInicio} type="date" value={form.periodoInicio} onChange={v => setForm({ ...form, periodoInicio: v })} />
-          <FormField label="Período Fim" required error={fieldErrors.periodoFim} type="date" value={form.periodoFim} onChange={v => setForm({ ...form, periodoFim: v })} />
-        </div>
-        <div style={{ marginTop: '16px' }}>
-          <FormField label="Observações" value={form.observacoes} onChange={v => setForm({ ...form, observacoes: v })} />
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px', marginTop: '24px' }}>
-
-        <div className="form-section">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 className="section-title" style={{ margin: 0 }}>Fornecedores Convidados</h3>
-            <button className="btn-secondary" onClick={handleAddFornecedor} style={{ padding: '6px 12px', fontSize: '14px' }}>+ Fornecedor</button>
-          </div>
-          {fornecedores.length === 0 ? <div className="empty-items">Sem convidados</div> : (
-            <div className="items-grid">
-              {fornecedores.map((f) => (
-                <div className="item-row" key={f.id} style={{ gridTemplateColumns: '1fr 40px', gap: '8px', padding: '8px' }}>
-                  <div className="item-readonly">{f.nome}</div>
-                  <button className="btn-remove-item" onClick={() => handleRemoveFornecedor(f.id)}>✕</button>
-                </div>
-              ))}
+    <>
+      <Modal
+        isOpen={isOpen && !feedbackOpen}
+        onClose={handleClose}
+        icon={IconeCotacoes}
+        title="Nova Cotação"
+        onPrimary={handleSubmit}
+        primaryLabel="Salvar"
+        secondaryLabel="Cancelar"
+        onSecondary={handleClose}
+        isLoading={loading}
+        className="solicitacao-modal"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <AccordionSection title="1. Dados Gerais da Cotação" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField label="Código (Gerado)" value="" onChange={() => {}} disabled />
+              <FormField
+                label="Condição de Pagamento"
+                required
+                error={fieldErrors.condicaoPagamentoNome}
+                type="lookup"
+                value={form.condicaoPagamentoNome}
+                onChange={(v) => setForm({ ...form, condicaoPagamentoNome: v })}
+                placeholder="Buscar condição..."
+                lookupEntity="condicoesPagamento"
+                onLookup={() => {
+                  onOpenLookup('condicoesPagamento', (_id, display) => {
+                    setForm({ ...form, condicaoPagamentoNome: display })
+                  })
+                }}
+                onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, condicaoPagamentoNome: display || prev.condicaoPagamentoNome }))}
+              />
+              <FormField
+                label="Período Início"
+                required
+                error={fieldErrors.periodoInicio}
+                type="date"
+                value={form.periodoInicio}
+                onChange={v => setForm({ ...form, periodoInicio: v })}
+              />
+              <FormField
+                label="Período Fim"
+                required
+                error={fieldErrors.periodoFim}
+                type="date"
+                value={form.periodoFim}
+                onChange={v => setForm({ ...form, periodoFim: v })}
+              />
             </div>
-          )}
-        </div>
-      </div>
+            <div style={{ marginTop: '16px' }}>
+              <FormField
+                label="Observações"
+                value={form.observacoes}
+                onChange={v => setForm({ ...form, observacoes: v })}
+                placeholder="Observações da cotação..."
+              />
+            </div>
+          </AccordionSection>
 
-      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
-    </Modal>
+          <AccordionSection title="2. Fornecedores Convidados" defaultOpen={true} badge={`${fornecedores.length} convidado(s)`}>
+            <div style={{ paddingTop: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleAddFornecedor}
+                  style={{ padding: '6px 14px', fontSize: '13px' }}
+                >
+                  + Convidar Fornecedor
+                </button>
+              </div>
+              {fornecedores.length === 0 ? (
+                <div className="empty-items" style={{ padding: '24px', textAlign: 'center', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '6px', color: '#64748b', fontSize: '13px' }}>
+                  Nenhum fornecedor convidado ainda. Clique em <strong>+ Convidar Fornecedor</strong> para adicionar.
+                </div>
+              ) : (
+                <div className="items-grid" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {fornecedores.map((f) => (
+                    <div className="item-row" key={f.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                      <span style={{ fontSize: '13px', color: '#334155', fontWeight: 500 }}>{f.nome}</span>
+                      <button
+                        type="button"
+                        className="btn-remove-item"
+                        onClick={() => {
+                          setFornecedorToDelete(f)
+                          setDeleteConfirmOpen(true)
+                        }}
+                        style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px' }}
+                        title="Remover convidado"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </AccordionSection>
+        </div>
+
+        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+      </Modal>
+
+      {/* Confirmação de Remoção com Visualização */}
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        title="Confirmar Remoção de Fornecedor"
+        message="Tem certeza que deseja remover este fornecedor da cotação?"
+        confirmLabel="Remover Fornecedor"
+        cancelLabel="Cancelar"
+        isDestructive={true}
+        onConfirm={() => {
+          if (fornecedorToDelete) {
+            handleRemoveFornecedor(fornecedorToDelete.id)
+          }
+          setDeleteConfirmOpen(false)
+          setFornecedorToDelete(null)
+        }}
+        onCancel={() => {
+          setDeleteConfirmOpen(false)
+          setFornecedorToDelete(null)
+        }}
+      >
+        {fornecedorToDelete && (
+          <div style={{
+            marginTop: '12px',
+            padding: '12px 14px',
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: 'var(--radius-control, 4px)',
+            fontSize: '13px',
+            textAlign: 'left'
+          }}>
+            <span style={{ color: '#64748b', fontWeight: 600 }}>Fornecedor: </span>
+            <strong style={{ color: '#0f172a' }}>{fornecedorToDelete.nome}</strong>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={handleFeedbackClose}
+        title="Cotação Criada com Sucesso!"
+        message={`A Cotação com ${fornecedores.length} fornecedor(es) convidado(s) foi registrada no sistema.`}
+        durationSeconds={4}
+      />
+    </>
   )
 }

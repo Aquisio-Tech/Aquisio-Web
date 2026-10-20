@@ -145,7 +145,7 @@ function CondicoesPagamento() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedCondicao.codigo}`}
+          title={`Histórico de Condição de Pagamento - ${selectedCondicao.codigo}`}
           entity="CondicoesPagamento"
           entityId={selectedCondicao.id}
         />

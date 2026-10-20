@@ -1,0 +1,55 @@
+@import '../../LoginUsuario/style.css';
+
+.fornecedor-acesso-page .login-card {
+  width: min(100%, 560px);
+}
+
+.fornecedor-acesso-page .login-form {
+  gap: 16px;
+}
+
+.fornecedor-identificacao {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+
+.fornecedor-identificacao .form-field {
+  min-width: 0;
+}
+
+.fornecedor-acesso-page .form-field input {
+  text-transform: none;
+}
+
+.fornecedor-acesso-page .fornecedor-field-readonly {
+  background: #f8fafc;
+  border-color: #dbe3ec;
+  cursor: not-allowed;
+}
+
+.fornecedor-acesso-page .fornecedor-field-readonly input {
+  background: transparent;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.fornecedor-acesso-page .fornecedor-field-readonly .field-icon {
+  opacity: 0.85;
+}
+
+.fornecedor-acesso-page #fornecedor-documento {
+  letter-spacing: 0.02em;
+}
+
+.fornecedor-acesso-page #fornecedor-token {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 560px) {
+  .fornecedor-identificacao {
+    grid-template-columns: 1fr;
+  }
+}

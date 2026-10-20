@@ -1,0 +1,207 @@
+.user-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 490;
+}
+
+.user-menu-panel {
+  position: fixed;
+  top: 56px;
+  right: 16px;
+  width: 320px;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-panel, 8px);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: user-menu-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes user-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.user-menu-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.user-menu-header__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.user-menu-header__name {
+  font-family: var(--font-heading, inherit);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text, #0f172a);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-menu-header__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e40af;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  text-transform: capitalize;
+}
+
+.user-menu-header__email {
+  font-size: 12px;
+  color: var(--color-text-muted, #64748b);
+  word-break: break-all;
+}
+
+.user-menu-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.user-menu-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.user-menu-row__label {
+  color: var(--color-text-muted, #64748b);
+  font-weight: 500;
+}
+
+.user-menu-row__value {
+  color: var(--color-text, #0f172a);
+  font-weight: 600;
+  text-align: right;
+}
+
+.user-menu-row__value.tabular {
+  font-family: monospace, sans-serif;
+  font-size: 13px;
+}
+
+.user-menu-actions {
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border, #e2e8f0);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-control, 4px);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.user-menu-btn--secondary {
+  background: #ffffff;
+  border: 1px solid var(--color-border-strong, #cbd5e1);
+  color: var(--color-text, #334155);
+}
+
+.user-menu-btn--secondary:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.user-menu-btn__icon {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  filter: var(--filter-muted);
+}
+
+.user-menu-btn--secondary:hover .user-menu-btn__icon {
+  filter: var(--filter-primary);
+}
+
+/* Modal de Troca de Senha */
+.change-pwd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.change-pwd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.change-pwd-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text, #1e293b);
+}
+
+.change-pwd-field input {
+  padding: 8px 12px;
+  font-size: 13px;
+  border: 1px solid var(--color-border-strong, #cbd5e1);
+  border-radius: var(--radius-control, 4px);
+  background: #ffffff;
+  color: var(--color-text, #0f172a);
+}
+
+.change-pwd-field input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.change-pwd-alert {
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.change-pwd-alert--error {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.change-pwd-alert--success {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}

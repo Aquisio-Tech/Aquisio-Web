@@ -62,8 +62,19 @@ class NFeXmlParser
             $numero = self::tag($ide, 'nNF');
             $serie = self::tag($ide, 'serie');
             $dhEmi = self::tag($ide, 'dhEmi') ?: self::tag($ide, 'dEmi');
+            $natOp = self::tag($ide, 'natOp');
             $cnpj = self::tag($emit, 'CNPJ');
             $valorTotal = (float) str_replace(',', '.', self::tag($total, 'vNF'));
+            $valorProdutos = (float) str_replace(',', '.', self::tag($total, 'vProd'));
+            $valorFrete = (float) str_replace(',', '.', self::tag($total, 'vFrete'));
+            $valorSeguro = (float) str_replace(',', '.', self::tag($total, 'vSeg'));
+            $valorDesconto = (float) str_replace(',', '.', self::tag($total, 'vDesc'));
+            $taxasAdicionais = (float) str_replace(',', '.', self::tag($total, 'vOutro'));
+            $valorImpostos = (float) str_replace(',', '.', self::tag($total, 'vICMS'))
+                + (float) str_replace(',', '.', self::tag($total, 'vST'))
+                + (float) str_replace(',', '.', self::tag($total, 'vIPI'))
+                + (float) str_replace(',', '.', self::tag($total, 'vPIS'))
+                + (float) str_replace(',', '.', self::tag($total, 'vCOFINS'));
 
             if ($numero === '' || $serie === '' || $cnpj === '' || $valorTotal <= 0) {
                 throw new RuntimeException('XML sem campos obrigatórios (nNF/serie/CNPJ/vNF).');
@@ -79,15 +90,57 @@ class NFeXmlParser
 
                 $qtd = (float) str_replace(',', '.', self::tag($prod, 'qCom'));
                 $preco = (float) str_replace(',', '.', self::tag($prod, 'vUnCom'));
+                $subtotal = round($qtd * $preco, 2);
+
+                $imposto = $det->getElementsByTagName('imposto')->item(0);
+                $aliquotaIcms = 0.0;
+                $aliquotaIpi = 0.0;
+                $valorImpItem = 0.0;
+                $cst = null;
+
+                if ($imposto instanceof \DOMElement) {
+                    $icmsNode = $imposto->getElementsByTagName('ICMS')->item(0);
+                    if ($icmsNode instanceof \DOMElement) {
+                        $aliquotaIcms = (float) str_replace(',', '.', self::tag($icmsNode, 'pICMS'));
+                        $valorImpItem += (float) str_replace(',', '.', self::tag($icmsNode, 'vICMS'));
+                        $cstVal = self::tag($icmsNode, 'CST') ?: self::tag($icmsNode, 'CSOSN');
+                        if ($cstVal !== '') {
+                            $cst = substr(preg_replace('/\D/', '', $cstVal) ?? '', 0, 3);
+                        }
+                    }
+
+                    $ipiNode = $imposto->getElementsByTagName('IPI')->item(0);
+                    if ($ipiNode instanceof \DOMElement) {
+                        $aliquotaIpi = (float) str_replace(',', '.', self::tag($ipiNode, 'pIPI'));
+                        $valorImpItem += (float) str_replace(',', '.', self::tag($ipiNode, 'vIPI'));
+                    }
+
+                    $pisNode = $imposto->getElementsByTagName('PIS')->item(0);
+                    if ($pisNode instanceof \DOMElement) {
+                        $valorImpItem += (float) str_replace(',', '.', self::tag($pisNode, 'vPIS'));
+                    }
+
+                    $cofinsNode = $imposto->getElementsByTagName('COFINS')->item(0);
+                    if ($cofinsNode instanceof \DOMElement) {
+                        $valorImpItem += (float) str_replace(',', '.', self::tag($cofinsNode, 'vCOFINS'));
+                    }
+                }
+
+                $uCom = self::tag($prod, 'uCom');
 
                 $itens[] = [
                     'numero' => (int) $det->getAttribute('nItem'),
                     'descricao' => mb_substr(self::tag($prod, 'xProd'), 0, 500),
                     'quantidade' => $qtd,
                     'preco_unitario' => $preco,
-                    'subtotal' => round($qtd * $preco, 2),
+                    'subtotal' => $subtotal,
                     'ncm' => self::tag($prod, 'NCM') !== '' ? self::tag($prod, 'NCM') : null,
                     'cfop' => self::tag($prod, 'CFOP') !== '' ? self::tag($prod, 'CFOP') : null,
+                    'cst' => $cst,
+                    'aliquota_icms' => $aliquotaIcms,
+                    'aliquota_ipi' => $aliquotaIpi,
+                    'valor_impostos' => round($valorImpItem, 2),
+                    'unidade_comercial' => $uCom !== '' ? mb_substr($uCom, 0, 10) : null,
                 ];
             }
 
@@ -101,6 +154,13 @@ class NFeXmlParser
                 'serie' => $serie,
                 'cnpj_emitente' => $cnpj,
                 'data_emissao' => $dhEmi,
+                'natureza_operacao' => $natOp ?: null,
+                'valor_produtos' => $valorProdutos > 0 ? $valorProdutos : $valorTotal,
+                'valor_frete' => $valorFrete,
+                'valor_seguro' => $valorSeguro,
+                'valor_desconto' => $valorDesconto,
+                'valor_impostos' => round($valorImpostos, 2),
+                'taxas_adicionais' => $taxasAdicionais,
                 'valor_total' => $valorTotal,
                 'itens' => $itens,
             ];

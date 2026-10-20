@@ -105,5 +105,8 @@ class DatabaseSeeder extends Seeder
                 ],
             ]);
         }
+
+        // Popula dados demonstrativos para os módulos e notificações reais
+        app(DemoDataSeeder::class)->run();
     }
 }

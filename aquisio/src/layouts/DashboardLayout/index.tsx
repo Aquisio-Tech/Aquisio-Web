@@ -26,7 +26,7 @@ function DashboardLayout() {
           onClose={() => setSidebarOpen(false)}
         />
         <main className="dashboard-layout__content">
-          <Outlet />
+          <Outlet context={{ inDashboard: true }} />
         </main>
       </div>
     </div>

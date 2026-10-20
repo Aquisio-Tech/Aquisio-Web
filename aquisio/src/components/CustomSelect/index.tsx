@@ -20,20 +20,48 @@ export type CustomSelectProps = {
 
 export default function CustomSelect({ id, value, onChange, options, disabled, className = '', placeholder = 'Selecione...' }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const [coords, setCoords] = useState({ top: 0, left: 0, width: 0 })
+  const [dropdownPos, setDropdownPos] = useState<{
+    top?: number
+    bottom?: number
+    left: number
+    width: number
+    maxHeight: number
+  }>({ left: 0, width: 0, maxHeight: 260 })
   const containerRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLUListElement>(null)
 
-  const selectedOption = options.find((o) => String(o.value) === String(value))
+  const normalizedValue = String(value ?? '').trim().toLowerCase()
+  const selectedOption = options.find((o) => {
+    const oVal = String(o.value).trim().toLowerCase()
+    const oLabel = String(o.label).trim().toLowerCase()
+    return Boolean(normalizedValue) && (oVal === normalizedValue || oLabel === normalizedValue)
+  })
   const displayLabel = selectedOption ? selectedOption.label : placeholder
+
+  const updatePosition = () => {
+    if (!containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const spaceAbove = rect.top
+    const openUpwards = spaceBelow < 220 && spaceAbove > spaceBelow
+    const maxHeight = openUpwards
+      ? Math.max(120, Math.min(280, spaceAbove - 16))
+      : Math.max(120, Math.min(280, spaceBelow - 16))
+
+    setDropdownPos({
+      top: openUpwards ? undefined : rect.bottom + 4,
+      bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
+      left: rect.left,
+      width: rect.width,
+      maxHeight,
+    })
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      // Allow click inside portal
       if (dropdownRef.current && dropdownRef.current.contains(event.target as Node)) {
         return
       }
-      // Allow click inside trigger
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false)
       }
@@ -41,14 +69,14 @@ export default function CustomSelect({ id, value, onChange, options, disabled, c
 
     function handleScrollOrResize(e: Event) {
       if (dropdownRef.current && dropdownRef.current.contains(e.target as Node)) {
-        return // Allow scroll inside the dropdown itself
+        return
       }
-      setIsOpen(false) // Close if scrolled outside
+      setIsOpen(false)
     }
 
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside)
-      window.addEventListener('scroll', handleScrollOrResize, true) // capture phase
+      window.addEventListener('scroll', handleScrollOrResize, true)
       window.addEventListener('resize', handleScrollOrResize)
     }
     return () => {
@@ -60,13 +88,8 @@ export default function CustomSelect({ id, value, onChange, options, disabled, c
 
   function toggleOpen() {
     if (disabled) return
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect()
-      setCoords({
-        top: rect.bottom + window.scrollY,
-        left: rect.left + window.scrollX,
-        width: rect.width,
-      })
+    if (!isOpen) {
+      updatePosition()
     }
     setIsOpen(!isOpen)
   }
@@ -94,11 +117,14 @@ export default function CustomSelect({ id, value, onChange, options, disabled, c
           role="listbox"
           ref={dropdownRef}
           style={{
-            top: coords.top,
-            left: coords.left,
-            width: coords.width,
+            position: 'fixed',
+            top: dropdownPos.top !== undefined ? `${dropdownPos.top}px` : 'auto',
+            bottom: dropdownPos.bottom !== undefined ? `${dropdownPos.bottom}px` : 'auto',
+            left: `${dropdownPos.left}px`,
+            width: `${dropdownPos.width}px`,
+            maxHeight: `${dropdownPos.maxHeight}px`,
             margin: 0,
-            marginTop: '4px'
+            zIndex: 99999,
           }}
         >
           {options.map((opt) => {

@@ -50,10 +50,14 @@ function Inicio() {
         type: 'link',
         label: acao.codigo,
         onClick: () => {
-          if (acao.id.startsWith('COT-')) {
+          if (acao.id.startsWith('SOL-')) {
+            navigate('/solicitacoes')
+          } else if (acao.id.startsWith('COT-')) {
             navigate('/cotacoes')
           } else if (acao.id.startsWith('OC-')) {
             navigate('/ordens-compra')
+          } else if (acao.id.startsWith('NF-')) {
+            navigate('/notas-fiscais')
           }
         },
       },
@@ -69,36 +73,72 @@ function Inicio() {
   }))
 
   const kpis = data?.kpis
+  const perfil = data?.perfil || 'admin'
+
+  const getKpiLabel = (pos: 1 | 2 | 3 | 4) => {
+    if (perfil === 'usuario' || perfil === 'cadastrador') {
+      if (pos === 1) return 'Minhas Solicitações'
+      if (pos === 2) return 'Taxa de Aprovação'
+      if (pos === 3) return 'Aguardando Gerência'
+      return 'Aprovadas / Compras'
+    }
+    if (perfil === 'gerente') {
+      if (pos === 1) return 'Aprovações Pendentes'
+      if (pos === 2) return 'SLA de Atendimento'
+      if (pos === 3) return 'Ordens Pendentes'
+      return 'Solicitações do Setor'
+    }
+    if (perfil === 'contabilidade') {
+      if (pos === 1) return 'Notas em Conferência'
+      if (pos === 2) return 'Conformidade Fiscal'
+      if (pos === 3) return 'Ordens a Faturar'
+      return 'Total Escriturado (Mês)'
+    }
+    if (perfil === 'comprador') {
+      if (pos === 1) return 'Economia Negociada'
+      if (pos === 2) return 'SLA de Compras'
+      if (pos === 3) return 'Cotações em Aberto'
+      return 'Ordens Pendentes'
+    }
+    // Admin / Diretor
+    if (pos === 1) return 'Economia Gerada (Mês)'
+    if (pos === 2) return 'SLA de Compras'
+    if (pos === 3) return 'Cotações em Aberto'
+    return 'Gasto Consolidado'
+  }
+
   const kpiList = [
     {
-      label: 'Economia Gerada (Mês)',
-      value: kpis?.economiaMes?.valor ?? 'R$ 0',
-      subtext: kpis?.economiaMes?.detalhe ?? 'Calculado com base em cotações',
+      label: getKpiLabel(1),
+      value: kpis?.economiaMes?.valor ?? '—',
+      subtext: kpis?.economiaMes?.detalhe ?? '',
       trend: (kpis?.economiaMes?.direcao === 'down' ? 'down' : 'up') as 'up' | 'down',
       trendValue: kpis?.economiaMes?.variacao ?? '+0%',
     },
     {
-      label: 'SLA de Compras',
+      label: getKpiLabel(2),
       value: String(kpis?.slaCompras?.valor ?? '100%'),
-      subtext: kpis?.slaCompras?.detalhe ?? 'Pedidos dentro do prazo',
+      subtext: kpis?.slaCompras?.detalhe ?? '',
       trend: 'up' as const,
       trendValue: kpis?.slaCompras?.variacao ?? '0%',
     },
     {
-      label: 'Cotações em Aberto',
+      label: getKpiLabel(3),
       value: String(kpis?.cotacoesAbertas?.valor ?? 0),
-      subtext: kpis?.cotacoesAbertas?.detalhe ?? 'Aguardando propostas',
+      subtext: kpis?.cotacoesAbertas?.detalhe ?? '',
       trend: (kpis?.cotacoesAbertas?.direcao === 'warning' ? 'down' : 'neutral') as any,
       trendValue: kpis?.cotacoesAbertas?.variacao ?? '=',
     },
     {
-      label: 'Gasto Consolidado',
-      value: String(kpis?.gastoTotal?.valor ?? 'R$ 0,00'),
-      subtext: kpis?.gastoTotal?.detalhe ?? 'Total faturado/aprovado',
-      trend: 'down' as const,
+      label: getKpiLabel(4),
+      value: String(kpis?.gastoTotal?.valor ?? '—'),
+      subtext: kpis?.gastoTotal?.detalhe ?? '',
+      trend: (kpis?.gastoTotal?.direcao === 'down' ? 'down' : 'up') as any,
       trendValue: kpis?.gastoTotal?.variacao ?? '0%',
     },
   ]
+
+  const hasCategorias = Boolean(data?.categorias && data.categorias.length > 0)
 
   return (
     <div className="page-container dashboard">
@@ -122,7 +162,9 @@ function Inicio() {
 
       {/* Ciclo / Funil de Compras */}
       <div className="dashboard-pipeline-wrap" style={{ marginBottom: 24 }}>
-        <h3 className="dashboard-section-title">Fluxo do Ciclo de Suprimentos</h3>
+        <h3 className="dashboard-section-title">
+          {perfil === 'usuario' ? 'Fluxo das Minhas Solicitações' : perfil === 'gerente' ? 'Status de Solicitações do Departamento' : perfil === 'contabilidade' ? 'Fluxo de Recebimento e Conferência Fiscal' : 'Fluxo do Ciclo de Suprimentos'}
+        </h3>
         <div className="dashboard-pipeline">
           {(data?.pipeline || []).map((step, i, arr) => (
             <PipelineStep
@@ -138,40 +180,38 @@ function Inicio() {
       </div>
 
       {/* Grid com Pendências Críticas e Distribuição de Categorias */}
-      <div className="dashboard-grid dashboard-grid--2-1">
+      <div className={hasCategorias ? 'dashboard-grid dashboard-grid--2-1' : 'dashboard-grid'}>
         <div className="dashboard-card">
           <div className="dashboard-card__header">
-            <h3 className="dashboard-card__title">Ações Imediatas & Pendências</h3>
+            <h3 className="dashboard-card__title">
+              {perfil === 'usuario' ? 'Minhas Solicitações Recentes' : perfil === 'gerente' ? 'Aprovações & Pendências Críticas' : 'Ações Imediatas & Pendências'}
+            </h3>
           </div>
           {rowsAcoes.length > 0 ? (
             <DataTable
-              headers={['Código', 'Operação', 'Setor Responsável', 'Valor', 'Status']}
+              headers={['Código', 'Operação', 'Setor Responsável', 'Detalhe / Valor', 'Status']}
               rows={rowsAcoes}
             />
           ) : (
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
-              Nenhuma pendência crítica ou cotação aguardando ação imediata.
+              Nenhuma pendência crítica ou ação imediata no momento.
             </div>
           )}
         </div>
 
-        <div className="dashboard-card">
-          <div className="dashboard-card__header">
-            <h3 className="dashboard-card__title">Distribuição por Categoria</h3>
-          </div>
-          <div style={{ padding: 20 }}>
-            {data?.categorias && data.categorias.length > 0 ? (
+        {hasCategorias && (
+          <div className="dashboard-card">
+            <div className="dashboard-card__header">
+              <h3 className="dashboard-card__title">Distribuição por Categoria</h3>
+            </div>
+            <div style={{ padding: 20 }}>
               <ChartBar
                 title="Itens Cadastrados por Categoria"
-                items={data.categorias}
+                items={data!.categorias}
               />
-            ) : (
-              <div style={{ textAlign: 'center', color: 'var(--color-muted)' }}>
-                Nenhuma categoria cadastrada.
-              </div>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   )

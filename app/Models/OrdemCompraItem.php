@@ -16,8 +16,14 @@ class OrdemCompraItem extends Model
         'produto_id',
         'quantidade',
         'preco_unitario',
+        'aliquota_icms',
+        'aliquota_ipi',
+        'valor_impostos',
+        'cfop',
+        'complemento',
         'condicao_pagamento_confirmada_id',
         'prazo_entrega',
+        'data_entrega_prevista',
         'status',
     ];
 
@@ -34,7 +40,11 @@ class OrdemCompraItem extends Model
         return [
             'quantidade' => 'decimal:6',
             'preco_unitario' => 'decimal:4',
+            'aliquota_icms' => 'decimal:2',
+            'aliquota_ipi' => 'decimal:2',
+            'valor_impostos' => 'decimal:2',
             'prazo_entrega' => 'integer',
+            'data_entrega_prevista' => 'date',
         ];
     }
 

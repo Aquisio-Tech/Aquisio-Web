@@ -52,7 +52,7 @@ function Departamentos() {
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: D-001' },
-    { type: 'text', key: 'nome', label: 'Nome', placeholder: 'Nome do departamento...' },
+    { type: 'text', key: 'nome', label: 'Nome do Departamento', placeholder: 'Buscar por nome...' },
     {
       type: 'lookup', lookupEntity: 'usuarios',
       key: 'gerente',
@@ -118,7 +118,7 @@ function Departamentos() {
     <div className="page-container">
       <PageHeader title="Departamentos" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="Cadastrar Departamento" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar onReload={loadData} primaryLabel="Novo Departamento" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -129,7 +129,7 @@ function Departamentos() {
         </div>
       )}
 
-      <DataTable headers={['Código', 'Nome', 'Gerente Responsável', 'Status']} rows={filtered} onEdit={handleEdit} />
+      <DataTable headers={['Código', 'Departamento', 'Gerente Responsável', 'Status']} rows={filtered} onEdit={handleEdit} />
 
       {/* Global Lookup inside the page for both the filter and the forms */}
       {lookupState.open && (
@@ -181,7 +181,7 @@ function Departamentos() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedDep.codigo}`}
+          title={`Histórico de Departamento - ${selectedDep.codigo}`}
           entity="Departamentos"
           entityId={selectedDep.id}
         />

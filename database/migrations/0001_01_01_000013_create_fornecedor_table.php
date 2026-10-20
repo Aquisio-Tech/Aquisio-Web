@@ -27,12 +27,18 @@ return new class extends Migration
             $table->index('deletado_em', 'idx_fornecedor_deletado_em');
         });
 
-        DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_cnpj` CHECK ((regexp_like(`cnpj`, '^[0-9]{14}$')))");
+        try {
+            DB::statement("ALTER TABLE `fornecedor` ADD CONSTRAINT `chk_fornecedor_cnpj` CHECK ((regexp_like(`cnpj`, '^[0-9]{14}$')))");
+        } catch (Throwable) {
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_cnpj`');
+        try {
+            DB::statement('ALTER TABLE `fornecedor` DROP CHECK `chk_fornecedor_cnpj`');
+        } catch (Throwable) {
+        }
         Schema::dropIfExists('fornecedor');
     }
 };

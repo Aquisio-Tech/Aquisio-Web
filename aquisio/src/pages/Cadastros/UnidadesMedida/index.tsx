@@ -147,7 +147,7 @@ function UnidadesMedida() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedUnidade.sigla}`}
+          title={`Histórico de Unidade de Medida - ${selectedUnidade.sigla}`}
           entity="UnidadesMedida"
           entityId={selectedUnidade.id}
         />

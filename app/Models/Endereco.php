@@ -15,8 +15,8 @@ class Endereco extends Model
     public $timestamps = true;
 
     protected $fillable = [
-        'endereçavel_type',
-        'endereçavel_id',
+        'enderecavel_type',
+        'enderecavel_id',
         'pais',
         'estado',
         'cidade',
@@ -36,7 +36,7 @@ class Endereco extends Model
         return [];
     }
 
-    public function endereçavel()
+    public function enderecavel()
     {
         return $this->morphTo();
     }

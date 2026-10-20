@@ -37,7 +37,7 @@ final class TenantController extends BaseApiController
     public function empresas(Request $request): JsonResponse
     {
         $usuario = $request->user();
-        $query = Empresa::query()->ativaParaContexto();
+        $query = Empresa::query()->ativaParaContexto()->orderBy('id', 'asc');
 
         if ($usuario->isRoot()) {
             $query->with(['estabelecimentos' => fn ($estabelecimentos) => $estabelecimentos->where('status', true)]);

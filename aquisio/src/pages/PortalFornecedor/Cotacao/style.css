@@ -1,0 +1,126 @@
+.supplier-portal {
+  min-height: 100vh;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.supplier-portal__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 64px);
+  padding: 32px 20px;
+}
+
+.supplier-portal__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.supplier-portal__loading p {
+  margin: 0;
+}
+
+.supplier-portal__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #dbeafe;
+  border-top-color: #1e40af;
+  border-radius: 50%;
+  animation: supplier-portal-spin 0.8s linear infinite;
+}
+
+.supplier-portal__error {
+  width: min(100%, 560px);
+  padding: 36px 32px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.supplier-portal__error-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 20px;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 50%;
+}
+
+.supplier-portal__error-icon svg {
+  width: 25px;
+  height: 25px;
+}
+
+.supplier-portal__eyebrow {
+  margin: 0 0 8px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.supplier-portal__error h1 {
+  margin: 0;
+  color: #0f172a;
+  font-family: Montserrat, sans-serif;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.supplier-portal__message {
+  max-width: 42ch;
+  margin: 12px auto 24px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.supplier-portal__error button {
+  min-height: 36px;
+  padding: 0 16px;
+  color: #ffffff;
+  background: #1e40af;
+  border: 1px solid #1e40af;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.supplier-portal__error button:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.supplier-portal__error button:focus-visible {
+  outline: 3px solid rgba(30, 64, 175, 0.28);
+  outline-offset: 2px;
+}
+
+@keyframes supplier-portal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .supplier-portal__body {
+    min-height: calc(100vh - 56px);
+    padding: 20px 16px;
+  }
+
+  .supplier-portal__error {
+    padding: 28px 20px;
+  }
+}

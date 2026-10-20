@@ -460,65 +460,25 @@ function LookupModal({
                       />
                     )}
 
-                    {field.type === 'lookup' && (() => {
-                      let inputValue = val;
-                      let lookupDisplay = '';
-
-                      // Se o valor estiver no formato "CODIGO - NOME/DESCRICAO", desmembra imediatamente
-                      // garantindo que o input NUNCA mostre o texto concatenado.
-                      if (inputValue.includes(' - ')) {
-                        const parts = inputValue.split(' - ');
-                        inputValue = parts[0].trim();
-                        lookupDisplay = parts.slice(1).join(' - ').trim();
-                      }
-
-                      if (field.nestedEntity) {
-                        const config = ENTITY_REGISTRY[field.nestedEntity];
-                        if (config) {
-                          if (config.loadRows && config.rows.length === 0) {
-                            config.loadRows()
-                              .then(() => setNestedVersion((v) => v + 1))
-                              .catch(() => {});
-                          }
-                          if (config.rows.length > 0 && inputValue.trim()) {
-                            const match = findLookupMatch(config.rows, inputValue);
-                            if (match) {
-                              inputValue = match.data?.codigo || (match.display.includes(' - ') ? match.display.split(' - ')[0] : match.id);
-                              lookupDisplay = match.display.includes(' - ') ? match.display.split(' - ').slice(1).join(' - ') : (match.data?.nome || match.display);
-                            } else if (!lookupDisplay) {
-                              lookupDisplay = 'Não encontrado';
-                            }
-                          }
-                        }
-                      }
-
-                      return (
-                        <div className="lookup-modal__nested-lookup-container" style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-                          <div className="lookup-modal__nested-input-wrap">
-                            <input
-                              type="text"
-                              className="lookup-modal__nested-input"
-                              placeholder={field.placeholder || 'Selecione...'}
-                              value={inputValue}
-                              onChange={(e) => handleFilterValueChange(field.key, e.target.value)}
-                            />
-                            <button
-                              type="button"
-                              className="lookup-modal__nested-btn"
-                              title={`Buscar ${field.label} (busca aninhada)`}
-                              onClick={() => handleOpenNestedLookup(field)}
-                            >
-                              <img src={IconeLupa} alt="Buscar" style={{ width: '20px', height: '20px', opacity: 0.75 }} />
-                            </button>
-                          </div>
-                          {inputValue && lookupDisplay && (
-                            <div style={{ fontSize: '12px', fontWeight: 500, color: lookupDisplay === 'Não encontrado' ? '#ef4444' : '#64748b', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-                              {lookupDisplay}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {field.type === 'lookup' && (
+                      <div className="lookup-modal__nested-input-wrap">
+                        <input
+                          type="text"
+                          className="lookup-modal__nested-input"
+                          placeholder={field.placeholder || 'Selecione...'}
+                          value={val}
+                          onChange={(e) => handleFilterValueChange(field.key, e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="lookup-modal__nested-btn"
+                          title={`Buscar ${field.label} (busca aninhada)`}
+                          onClick={() => handleOpenNestedLookup(field)}
+                        >
+                          <img src={IconeLupa} alt="Buscar" style={{ width: '20px', height: '20px', opacity: 0.75 }} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )
               })}

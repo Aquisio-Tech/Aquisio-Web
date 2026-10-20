@@ -224,6 +224,28 @@
   color: var(--color-primary);
 }
 
+.landing__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.top-header__about-link {
+  font-family: var(--font-body, 'Inter', sans-serif);
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748b;
+  text-decoration: none;
+  transition: color 0.15s ease;
+  user-select: none;
+}
+
+.top-header__about-link:hover {
+  color: var(--color-primary, #1e40af);
+  text-decoration: underline;
+}
+
 .landing__back-link {
   display: inline-flex;
   align-items: center;

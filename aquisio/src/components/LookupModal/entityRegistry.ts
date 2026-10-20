@@ -181,9 +181,8 @@ export function isLookupMatch(row: LookupRow, input: string): boolean {
   const displayLower = String(row.display ?? '').toLowerCase()
   const nomeLower = String(row.data?.nome ?? row.data?.descricao ?? row.data?.razao_social ?? '').toLowerCase()
 
-  // 1. Match direto exato
+  // 1. Match direto exato (por código, display ou nome)
   if (
-    idLower === inputLower ||
     codLower === inputLower ||
     displayLower === inputLower ||
     nomeLower === inputLower
@@ -194,7 +193,6 @@ export function isLookupMatch(row: LookupRow, input: string): boolean {
   // 2. Prefixo de código (ex: "US-001 - Carlos", "TI - Tecnologia")
   if (
     (codLower && inputLower.startsWith(codLower + ' - ')) ||
-    (idLower && inputLower.startsWith(idLower + ' - ')) ||
     (codLower && codLower.startsWith(inputLower + ' - '))
   ) {
     return true
@@ -203,7 +201,7 @@ export function isLookupMatch(row: LookupRow, input: string): boolean {
   // 3. Normalização de variações de usuário: "us1", "us-1", "us01" -> "us-001"
   if (/^us-?\d+$/i.test(inputLower)) {
     const padded = `us-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded || (inputDigits && idLower === inputDigits)) {
+    if (codLower === padded) {
       return true
     }
   }
@@ -211,7 +209,7 @@ export function isLookupMatch(row: LookupRow, input: string): boolean {
   // 4. Normalização de fornecedor: "f1", "f-1", "for-1" -> "for-001"
   if (/^f(?:or)?-?\d+$/i.test(inputLower)) {
     const padded = `for-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded || (inputDigits && idLower === inputDigits)) {
+    if (codLower === padded) {
       return true
     }
   }
@@ -219,7 +217,7 @@ export function isLookupMatch(row: LookupRow, input: string): boolean {
   // 5. Normalização de categoria: "cat1", "cat-1" -> "cat-001"
   if (/^cat-?\d+$/i.test(inputLower)) {
     const padded = `cat-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded || (inputDigits && idLower === inputDigits)) {
+    if (codLower === padded) {
       return true
     }
   }
@@ -227,19 +225,16 @@ export function isLookupMatch(row: LookupRow, input: string): boolean {
   // 6. Normalização de produto: "p1", "p-1" -> "p-001"
   if (/^p-?\d+$/i.test(inputLower)) {
     const padded = `p-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded || (inputDigits && idLower === inputDigits)) {
+    if (codLower === padded) {
       return true
     }
   }
 
-  // 7. Match por ID numérico puro (ex: id="1" para chave estrangeira vinda do backend)
-  if (/^\d+$/.test(inputTrim) && idLower === inputTrim) {
-    return true
-  }
-
-  // 8. Contém no display ou no nome
-  if (displayLower.includes(inputLower) || (nomeLower && nomeLower.includes(inputLower))) {
-    return true
+  // 7. Contém no display ou no nome (mínimo de 3 caracteres para evitar falsos positivos)
+  if (inputTrim.length >= 3) {
+    if (displayLower.includes(inputLower) || (nomeLower && nomeLower.includes(inputLower))) {
+      return true
+    }
   }
 
   return false
@@ -254,91 +249,56 @@ export function findLookupMatch(rows: LookupRow[], inputValue: string): LookupRo
   const inputLower = inputTrim.toLowerCase()
   const inputDigits = inputTrim.replace(/\D/g, '')
 
-  // 1. Direct exact matches
+  // 1. Direct exact matches por código, display ou nome
   let match = rows.find((r) => {
-    const idLower = String(r.id ?? '').toLowerCase()
     const codLower = String(r.data?.codigo ?? '').toLowerCase()
     const displayLower = String(r.display ?? '').toLowerCase()
     const nomeLower = String(r.data?.nome ?? r.data?.descricao ?? r.data?.razao_social ?? '').toLowerCase()
 
     return (
-      idLower === inputLower ||
-      codLower === inputLower ||
-      displayLower === inputLower ||
-      nomeLower === inputLower
+      (codLower && codLower === inputLower) ||
+      (displayLower && displayLower === inputLower) ||
+      (nomeLower && nomeLower === inputLower)
     )
   })
   if (match) return match
 
   // 2. Starts with code prefix (ex: "US-001 - Carlos", "TI - Tecnologia")
   match = rows.find((r) => {
-    const idLower = String(r.id ?? '').toLowerCase()
     const codLower = String(r.data?.codigo ?? '').toLowerCase()
-    return (
-      (codLower && (inputLower.startsWith(codLower + ' - ') || inputLower === codLower)) ||
-      (idLower && (inputLower.startsWith(idLower + ' - ') || inputLower === idLower))
-    )
+    return codLower && (inputLower.startsWith(codLower + ' - ') || inputLower === codLower)
   })
   if (match) return match
 
   // 3. Normalização de "us1", "us-1", "us01" -> "US-001"
   if (/^us-?\d+$/i.test(inputLower)) {
     const padded = `us-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => {
-      const codLower = String(r.data?.codigo ?? '').toLowerCase()
-      const idDigits = String(r.id ?? '').replace(/\D/g, '')
-      return codLower === padded || (inputDigits && idDigits === inputDigits)
-    })
+    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
     if (match) return match
   }
 
   // 4. Normalização de "f1", "f-1", "for-1" -> "FOR-001"
   if (/^f(?:or)?-?\d+$/i.test(inputLower)) {
     const padded = `for-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => {
-      const codLower = String(r.data?.codigo ?? '').toLowerCase()
-      const idDigits = String(r.id ?? '').replace(/\D/g, '')
-      return codLower === padded || (inputDigits && idDigits === inputDigits)
-    })
+    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
     if (match) return match
   }
 
   // 5. Normalização de "cat1", "cat-1" -> "CAT-001"
   if (/^cat-?\d+$/i.test(inputLower)) {
     const padded = `cat-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => {
-      const codLower = String(r.data?.codigo ?? '').toLowerCase()
-      const idDigits = String(r.id ?? '').replace(/\D/g, '')
-      return codLower === padded || (inputDigits && idDigits === inputDigits)
-    })
+    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
     if (match) return match
   }
 
   // 6. Normalização de "p1", "p-1" -> "P-001"
   if (/^p-?\d+$/i.test(inputLower)) {
     const padded = `p-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => {
-      const codLower = String(r.data?.codigo ?? '').toLowerCase()
-      const idDigits = String(r.id ?? '').replace(/\D/g, '')
-      return codLower === padded || (inputDigits && idDigits === inputDigits)
-    })
+    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
     if (match) return match
   }
 
-  // 7. Match por ID numérico do banco de dados (ex: "1")
-  if (/^\d+$/.test(inputTrim)) {
-    match = rows.find((r) => String(r.id) === inputTrim)
-    if (match) return match
-  }
-
-  // 8. Match parcial no display ou nome
-  match = rows.find((r) => {
-    const displayLower = String(r.display ?? '').toLowerCase()
-    const nomeLower = String(r.data?.nome ?? r.data?.descricao ?? r.data?.razao_social ?? '').toLowerCase()
-    return displayLower.includes(inputLower) || (nomeLower && nomeLower.includes(inputLower))
-  })
-
-  return match
+  return undefined
 }
 
 export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
@@ -429,7 +389,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     entityKey: 'usuarios',
     title: 'Buscar Usuário',
     headers: ['Código', 'Nome', 'Departamento', 'Perfil', 'Status'],
-    searchPlaceholder: 'Buscar usuário por código, nome ou depto...',
+    searchPlaceholder: 'Buscar usuário por código, nome ou departamento...',
     filters: [
       { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: US-001' },
       { key: 'nome', label: 'Nome Completo', type: 'text', placeholder: 'Nome...' },
@@ -537,7 +497,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     entityKey: 'solicitacoes',
     title: 'Buscar Solicitação',
     headers: ['Número', 'Departamento', 'Solicitante', 'Data', 'Status'],
-    searchPlaceholder: 'Buscar solicitação por número, departamento...',
+    searchPlaceholder: 'Buscar solicitação por número ou departamento...',
     filters: [
       { key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL-2024-0101' },
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
@@ -555,7 +515,62 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
   })),
 
   transportadoras: emptyConfig('transportadoras', 'Buscar Transportadora'),
-  ordensItens: emptyConfig('ordensItens', 'Buscar Item na OC'),
+  ordensItens: configWithRows({
+    entityKey: 'ordensItens',
+    title: 'Buscar Item na Ordem de Compra',
+    headers: ['Item Nº', 'Produto', 'Qtd', 'Preço Unit.', 'Ordem de Compra'],
+    searchPlaceholder: 'Buscar item por produto ou OC...',
+    filters: [
+      { key: 'produto', label: 'Produto', type: 'text', placeholder: 'Nome do produto...' },
+      { key: 'oc', label: 'Ordem de Compra', type: 'text', placeholder: 'Número da OC...' },
+    ],
+  }, async () => {
+    try {
+      const ordens = await OrdensCompraService.list()
+      const rows: LookupRow[] = []
+      for (const oc of ordens) {
+        const ocCodigo = formatSystemCode('ordens', oc)
+        let itens = oc.itens
+        if (!itens || itens.length === 0) {
+          try {
+            const full = await OrdensCompraService.getById(oc.id)
+            itens = full.itens
+          } catch {
+            itens = []
+          }
+        }
+        if (Array.isArray(itens)) {
+          itens.forEach((it: any, idx: number) => {
+            const itemNum = String(it.id || idx + 1)
+            const prodNome = it.produto?.nome || it.produto_nome || it.descricao || `Item #${itemNum}`
+            const display = `${ocCodigo} - Item ${itemNum}: ${prodNome}`
+            rows.push({
+              id: String(it.id),
+              display,
+              cells: [
+                itemNum,
+                prodNome,
+                String(it.quantidade ?? 0),
+                it.preco_unitario != null ? `R$ ${Number(it.preco_unitario).toFixed(2)}` : '—',
+                ocCodigo,
+              ],
+              data: {
+                id: String(it.id),
+                ordem_compra_id: String(oc.id),
+                ordem_compra_numero: ocCodigo,
+                produto_nome: prodNome,
+                quantidade: it.quantidade,
+                preco_unitario: it.preco_unitario,
+              },
+            })
+          })
+        }
+      }
+      return rows
+    } catch {
+      return []
+    }
+  }),
 }
 
 function supplierConfig(entityKey: string): LookupEntityConfig {
@@ -611,7 +626,7 @@ export function inferEntityKey(title?: string): string | undefined {
   if (!title) return undefined
   const text = title.toLowerCase()
   if (text.includes('categoria')) return 'categorias'
-  if (text.includes('departamento') || text.includes('depto')) return 'departamentos'
+  if (text.includes('departamento') || text.includes('depto') || text.includes('centro de custo')) return 'departamentos'
   if (text.includes('produto')) return 'produtos'
   if (text.includes('fornecedor') || text.includes('matriz')) return 'fornecedores'
   if (text.includes('transportadora')) return 'transportadoras'

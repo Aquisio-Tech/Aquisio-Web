@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import toast from 'react-hot-toast'
 import IconeUnidade from '../../../../assets/iconeUniMedida.svg'
 import Modal from '../../../../components/Modal'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
+import AccordionSection from '../../../../components/AccordionSection'
+import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import type { UnidadeMedidaView as UnidadeMedida } from '../../../../services/viewMappers'
 
 interface EdicaoModalProps {
@@ -23,6 +24,8 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [feedbackMessage, setFeedbackMessage] = useState('')
 
   useEffect(() => {
     if (isOpen && unidade) {
@@ -32,19 +35,35 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
       })
       setError('')
       setFieldErrors({})
+      setFeedbackOpen(false)
     }
   }, [isOpen, unidade])
 
   if (!isOpen || !unidade) return null
 
+  const handleClose = () => {
+    if (unidade) {
+      setForm({
+        descricao: unidade.descricao || '',
+        status: (unidade.status as string) || 'Ativo',
+      })
+    }
+    setError('')
+    setFieldErrors({})
+    setFeedbackOpen(false)
+    setConfirmOpen(false)
+    onClose()
+  }
+
   const handleSubmit = async (overrideStatus?: string | React.MouseEvent) => {
-    const targetStatus = typeof overrideStatus === 'string' ? overrideStatus : form.status;
+    const targetStatus = typeof overrideStatus === 'string' ? overrideStatus : form.status
     
     const errors: Record<string, string> = {}
     if (!form.descricao) errors.descricao = 'Campo obrigatório'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
-try {
+
+    try {
       setLoading(true)
       setError('')
       setFieldErrors({})
@@ -57,15 +76,15 @@ try {
         status: targetStatus as any,
       })
 
+      setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
-        toast.success('Cadastro inativado com sucesso!')
+        setFeedbackMessage(`A unidade de medida "${unidade.sigla}" foi inativada.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        toast.success('Cadastro reativado com sucesso!')
+        setFeedbackMessage(`A unidade de medida "${unidade.sigla}" foi reativada.`)
       } else {
-        toast.success('Cadastro editado com sucesso!')
+        setFeedbackMessage(`Os dados da unidade de medida "${unidade.sigla}" foram atualizados com sucesso.`)
       }
-
-      onClose()
+      setFeedbackOpen(true)
     } catch (err: any) {
       setError(err.message || 'Erro ao editar')
     } finally {
@@ -76,44 +95,51 @@ try {
   return (
     <>
       <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      icon={IconeUnidade} title="Edição de Unidade de Medida"
-      isLoading={loading}
-      onHistory={onHistory}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-          <button
-            type="button"
-            className={`ui-modal__btn ${form.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
-            onClick={() => setConfirmOpen(true)}
-          >
-            {form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
-          </button>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={onClose} disabled={loading}>Fechar</button>
-            <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-              <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-              {loading ? 'Aguarde...' : 'Salvar'}
+        isOpen={isOpen && !feedbackOpen}
+        onClose={handleClose}
+        icon={IconeUnidade}
+        title={`Edição de Unidade de Medida - ${unidade.codigo}`}
+        isLoading={loading}
+        onHistory={onHistory}
+        width="680px"
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+            <button
+              type="button"
+              className={`ui-modal__btn ${form.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
+              onClick={() => setConfirmOpen(true)}
+            >
+              {form.status === 'Ativo' ? 'Inativar' : 'Ativar'}
             </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
+              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                {loading ? 'Aguarde...' : 'Salvar'}
+              </button>
+            </div>
           </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Dados da Unidade de Medida" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField label="Código" value={unidade.codigo} disabled />
+              <FormField label="Status" value={form.status} disabled />
+              <FormField label="Sigla" value={unidade.sigla} disabled />
+              <FormField
+                label="Descrição"
+                required
+                error={fieldErrors.descricao}
+                value={form.descricao}
+                onChange={(v) => setForm({ ...form, descricao: v })}
+              />
+            </div>
+          </AccordionSection>
         </div>
-      }
-    >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-        <FormField label="Código" value={unidade.codigo} disabled />
-        <FormField label="Status" value={form.status} disabled />
-        <FormField label="Sigla" value={unidade.sigla} disabled />
-                <FormField
-          label="Descrição" required error={fieldErrors.descricao}
-          value={form.descricao}
-          onChange={(v) => setForm({ ...form, descricao: v })}
-        />
+        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+      </Modal>
 
-      </div>
-      {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
-    </Modal>
-  
       <ConfirmDialog
         isOpen={confirmOpen}
         title={`${form.status === 'Ativo' ? 'Inativar' : 'Ativar'} Cadastro`}
@@ -123,6 +149,14 @@ try {
         isLoading={loading}
         onConfirm={() => handleSubmit(form.status === 'Ativo' ? 'Inativo' : 'Ativo')}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={handleClose}
+        title="Unidade de Medida Atualizada!"
+        message={feedbackMessage}
+        durationSeconds={3}
       />
     </>
   )

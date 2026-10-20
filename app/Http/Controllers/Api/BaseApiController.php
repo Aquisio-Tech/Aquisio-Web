@@ -176,6 +176,19 @@ abstract class BaseApiController extends Controller
         }
 
         foreach ($changes as $field => $newValue) {
+            if (in_array($field, ['senha', 'password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'], true)) {
+                $this->recordHistory(
+                    $record,
+                    'edicao',
+                    'senha',
+                    null,
+                    null,
+                    ['acao' => 'Redefinição de senha', 'campo' => 'senha']
+                );
+
+                continue;
+            }
+
             $oldValue = array_key_exists($field, $this->pendingOriginalAttributes)
                 ? $this->pendingOriginalAttributes[$field]
                 : $record->getOriginal($field);

@@ -18,12 +18,11 @@ class SolicitacaoProdutoPolicy
             return false;
         }
 
-        if (in_array($user->perfil, ['superadmin', 'administrador', 'gerente', 'comprador', 'contabilidade', 'cadastrador'], true)) {
+        if ($user->canViewAllSolicitacoes()) {
             return true;
         }
 
-        return (int) $solicitacao->usuario_solicitante_id === (int) $user->id
-            || (int) $solicitacao->departamento_solicitante_id === (int) $user->departamento_id;
+        return (int) $solicitacao->departamento_solicitante_id === (int) $user->departamento_id;
     }
 
     public function create(Usuario $user): bool
@@ -35,6 +34,10 @@ class SolicitacaoProdutoPolicy
     {
         if (! $user->status) {
             return false;
+        }
+
+        if ($user->perfil === 'gerente' && ! $user->canViewAllSolicitacoes()) {
+            return (int) $solicitacao->departamento_solicitante_id === (int) $user->departamento_id;
         }
 
         if (in_array($user->perfil, ['superadmin', 'administrador', 'gerente'], true)) {
@@ -52,6 +55,10 @@ class SolicitacaoProdutoPolicy
     public function delete(Usuario $user, SolicitacaoProduto $solicitacao): bool
     {
         if (! $user->status) {
+            return false;
+        }
+
+        if ($user->perfil === 'gerente' && ! $user->canViewAllSolicitacoes()) {
             return false;
         }
 

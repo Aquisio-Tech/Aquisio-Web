@@ -145,6 +145,17 @@ export const authService = {
     return data
   },
 
+  async alterarSenha(senhaAtual: string, novaSenha: string, novaSenhaConfirmacao: string): Promise<{ message: string }> {
+    return await apiRequest<{ message: string }>('/auth/alterar-senha', {
+      method: 'POST',
+      body: JSON.stringify({
+        senha_atual: senhaAtual,
+        nova_senha: novaSenha,
+        nova_senha_confirmacao: novaSenhaConfirmacao,
+      }),
+    })
+  },
+
   async fetchMe(): Promise<UsuarioAutenticado | null> {
     try {
       const res = await apiRequest<{ usuario: UsuarioAutenticado }>('/auth/me')

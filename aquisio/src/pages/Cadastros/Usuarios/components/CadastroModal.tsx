@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import toast from 'react-hot-toast'
 import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
+import AccordionSection from '../../../../components/AccordionSection'
+import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { DepartamentosService } from '../../../../services/apiServices'
 
 interface DepartamentoOptionItem {
@@ -20,6 +21,15 @@ interface CadastroModalProps {
   onOpenLookup?: (entity: string, cb: (id: string, display: string) => void) => void
 }
 
+function generateRandomPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+  let res = 'Aq#'
+  for (let i = 0; i < 7; i++) {
+    res += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return res
+}
+
 export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, departamentos, onOpenLookup }: CadastroModalProps) {
   const [form, setForm] = useState({
     matricula: '',
@@ -35,6 +45,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [departamentosList, setDepartamentosList] = useState<DepartamentoOptionItem[]>(departamentos || [])
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   useEffect(() => {
     if (departamentos && departamentos.length > 0) {
@@ -58,10 +69,11 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
         departamentoNome: '',
         perfil: 'usuario',
         status: 'Ativo',
-        senha: '',
+        senha: generateRandomPassword(),
       })
       setError('')
       setFieldErrors({})
+      setFeedbackOpen(false)
     }
   }, [isOpen])
 
@@ -94,10 +106,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
         departamento_id: depId,
         perfil: form.perfil,
         status: form.status,
-        senha: 'aquisio123',
+        senha: form.senha || generateRandomPassword(),
       })
-      toast.success('Cadastro efetuado com sucesso!')
-      onClose()
+      setFeedbackOpen(true)
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar')
     } finally {
@@ -105,89 +116,111 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
     }
   }
 
-  const departamentoOptions = [
-    { value: '', label: 'Selecione um departamento...' },
-    ...departamentosList.map((d) => ({
-      value: String(d.id),
-      label: `${d.codigo} - ${d.nome}`,
-    })),
-  ]
+  const handleClose = () => {
+    setForm({
+      matricula: '',
+      nome: '',
+      email: '',
+      departamentoId: '',
+      departamentoNome: '',
+      perfil: 'usuario',
+      status: 'Ativo',
+      senha: generateRandomPassword(),
+    })
+    setError('')
+    setFieldErrors({})
+    setFeedbackOpen(false)
+    onClose()
+  }
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      icon={IconeUsuario}
-      title="Cadastro de Usuário"
-      onPrimary={handleSubmit}
-      primaryLabel="Salvar"
-      secondaryLabel="Fechar"
-      onSecondary={onClose}
-      isLoading={loading}
-    >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-        <FormField
-          label="Matrícula"
-          value={form.matricula}
-          onChange={(v) => setForm({ ...form, matricula: v })}
-          placeholder="Gerada automaticamente"
-        />
-        <FormField label="Status" value="Ativo" disabled />
-        <FormField
-          label="Nome"
-          required
-          error={fieldErrors.nome}
-          value={form.nome}
-          onChange={(v) => setForm({ ...form, nome: v })}
-          placeholder="Ex: João da Silva"
-        />
-        <FormField
-          label="E-mail"
-          required
-          error={fieldErrors.email || (error.includes('E-mail') ? error : undefined)}
-          value={form.email}
-          onChange={(v) => setForm({ ...form, email: v })}
-          placeholder="joao@empresa.com"
-        />
-        <FormField
-          label="Departamento"
-          required
-          error={fieldErrors.departamentoId}
-          type="lookup"
-          value={form.departamentoNome}
-          onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
-          placeholder="Buscar departamento..."
-          lookupEntity="departamentos"
-          onLookup={() => {
-            onOpenLookup?.('departamentos', (id, display) => {
-              setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
-            })
-          }}
-          onLookupMatch={(id, display) => {
-            setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display || prev.departamentoNome }))
-          }}
-        />
-        <FormField
-          label="Perfil"
-          required
-          error={fieldErrors.perfil}
-          type="select"
-          value={form.perfil}
-          onChange={(v) => setForm({ ...form, perfil: v })}
-          options={perfilOptions}
-        />
-        <FormField
-          label="Senha Inicial"
-          value="aquisio123"
-          onChange={() => {}}
-          disabled
-          type="text"
-          autoComplete="off"
-        />
-      </div>
-      {error && !error.includes('E-mail') && (
-        <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>
-      )}
-    </Modal>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={handleClose}
+        icon={IconeUsuario}
+        title="Cadastro de Usuário"
+        onPrimary={handleSubmit}
+        primaryLabel="Salvar"
+        secondaryLabel="Fechar"
+        onSecondary={handleClose}
+        isLoading={loading}
+        width="680px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Dados de Identificação" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', paddingTop: '6px' }}>
+              <FormField
+                label="Matrícula"
+                value={form.matricula}
+                onChange={(v) => setForm({ ...form, matricula: v })}
+                placeholder="Gerada automaticamente"
+              />
+              <FormField label="Status" value="Ativo" disabled />
+              <FormField
+                label="Nome"
+                required
+                error={fieldErrors.nome}
+                value={form.nome}
+                onChange={(v) => setForm({ ...form, nome: v })}
+                placeholder="Ex: João da Silva"
+              />
+              <FormField
+                label="E-mail"
+                required
+                error={fieldErrors.email || (error.includes('E-mail') ? error : undefined)}
+                value={form.email}
+                onChange={(v) => setForm({ ...form, email: v })}
+                placeholder="joao@empresa.com"
+              />
+            </div>
+          </AccordionSection>
+
+          <AccordionSection title="2. Lotação e Perfil de Acesso" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', paddingTop: '6px' }}>
+              <FormField
+                label="Departamento"
+                required
+                error={fieldErrors.departamentoId}
+                type="lookup"
+                value={form.departamentoNome}
+                onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+                placeholder="Buscar departamento..."
+                lookupEntity="departamentos"
+                onLookup={() => {
+                  onOpenLookup?.('departamentos', (id, display) => {
+                    setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
+                  })
+                }}
+                onLookupMatch={(id) => {
+                  setForm((prev) => ({ ...prev, departamentoId: id }))
+                }}
+              />
+              <FormField
+                label="Perfil"
+                required
+                error={fieldErrors.perfil}
+                type="select"
+                value={form.perfil}
+                onChange={(v) => setForm({ ...form, perfil: v })}
+                options={perfilOptions}
+              />
+            </div>
+          </AccordionSection>
+        </div>
+
+        {error && !error.includes('E-mail') && (
+          <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>
+        )}
+      </Modal>
+
+      <SuccessFeedbackModal
+        isOpen={feedbackOpen}
+        onClose={handleClose}
+        title="Usuário Cadastrado com Sucesso!"
+        message={`O usuário "${form.nome}" foi cadastrado com sucesso. As instruções de acesso foram enviadas para o e-mail corporativo.`}
+        durationSeconds={4}
+      />
+    </>
   )
 }

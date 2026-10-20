@@ -20,6 +20,7 @@ final class EmpresaContext
         $empresaId = $empresaId !== null ? (int) $empresaId : $usuario->empresa_id;
         if ($empresaId === null && $usuario->isRoot()) {
             $empresaId = Empresa::query()->ativaParaContexto()
+                ->orderBy('id', 'asc')
                 ->value('id');
         }
 

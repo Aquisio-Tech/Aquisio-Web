@@ -68,6 +68,7 @@ export default function HistoryModal({
       onClose={onClose}
       title={title}
       width="600px"
+      className="ui-backdrop--history"
     >
       <div className="hm-container">
         {isLoading ? (
@@ -96,18 +97,24 @@ export default function HistoryModal({
                     <div className="hm-event-desc">{ev.description}</div>
                   )}
 
-                  {ev.changes && ev.changes.length > 0 && (
-                    <div className="hm-changes">
-                      {ev.changes.map((change, idx) => (
-                        <div key={idx} className="hm-change-item">
-                          <span className="hm-change-field">{change.field}:</span>
-                          <span className="hm-change-old">{change.oldValue}</span>
-                          <span className="hm-change-arrow">→</span>
-                          <span className="hm-change-new">{change.newValue}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const safeChanges = (ev.changes || []).filter(
+                      (c) => !c.field.toLowerCase().includes('senha') && !c.field.toLowerCase().includes('password')
+                    )
+                    if (safeChanges.length === 0) return null
+                    return (
+                      <div className="hm-changes">
+                        {safeChanges.map((change, idx) => (
+                          <div key={idx} className="hm-change-item">
+                            <span className="hm-change-field">{change.field}:</span>
+                            <span className="hm-change-old">{change.oldValue}</span>
+                            <span className="hm-change-arrow">→</span>
+                            <span className="hm-change-new">{change.newValue}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </div>
               </li>
             ))}

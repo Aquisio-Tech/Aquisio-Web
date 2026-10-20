@@ -15,10 +15,10 @@ return new class extends Migration
     {
         Schema::create('endereco', function (Blueprint $table): void {
             $table->id();
-            // Polimorfismo: endereçavel_type = FQCN do model, endereçavel_id = PK
-            $table->string('endereçavel_type', 100);
-            $table->unsignedBigInteger('endereçavel_id');
-            $table->index(['endereçavel_type', 'endereçavel_id'], 'idx_endereco_morph');
+            // Polymorphic relation: enderecavel_type = model FQCN, enderecavel_id = PK
+            $table->string('enderecavel_type', 100);
+            $table->unsignedBigInteger('enderecavel_id');
+            $table->index(['enderecavel_type', 'enderecavel_id'], 'idx_endereco_morph');
             $table->string('pais', 50)->default('Brasil');
             // Para fornecedores estrangeiros, estado e cidade são texto livre
             $table->string('estado', 100)->nullable();

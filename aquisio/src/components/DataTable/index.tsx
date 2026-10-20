@@ -37,6 +37,9 @@ import './style.css'
 export type DataTableCell =
   | string
   | number
+  | null
+  | undefined
+  | ReactNode
   | { type: 'status'; label: string; variant: StatusPillType }
   | { type: 'link'; label: string; onClick: () => void }
 
@@ -61,19 +64,33 @@ export type DataTableProps = {
   renderExpanded?: (id: string) => ReactNode
 }
 
+function isStatusCell(cell: unknown): cell is { type: 'status'; label: string; variant: StatusPillType } {
+  return typeof cell === 'object' && cell !== null && (cell as any).type === 'status' && 'label' in (cell as any) && 'variant' in (cell as any)
+}
+
+function isLinkCell(cell: unknown): cell is { type: 'link'; label: string; onClick: () => void } {
+  return typeof cell === 'object' && cell !== null && (cell as any).type === 'link' && 'label' in (cell as any) && typeof (cell as any).onClick === 'function'
+}
+
 function renderCellData(cell: DataTableCell, isFirst: boolean) {
+  if (cell === null || cell === undefined) {
+    return '—'
+  }
   if (typeof cell === 'string' || typeof cell === 'number') {
     return <span className={isFirst ? 'dt__td--first' : ''}>{cell}</span>
   }
-  if (cell.type === 'status') {
+  if (isStatusCell(cell)) {
     return <StatusPill label={cell.label} type={cell.variant} />
   }
-  if (cell.type === 'link') {
+  if (isLinkCell(cell)) {
     return (
       <button type="button" className="dt__link-cell" onClick={cell.onClick}>
         {cell.label}
       </button>
     )
+  }
+  if (typeof cell === 'object') {
+    return cell as ReactNode
   }
   return '—'
 }
@@ -186,7 +203,7 @@ function DataTable({
   const [page, setPage] = useState<number | ''>(1)
   const [pageSize, setPageSize] = useState(10)
   const [containerWidth, setContainerWidth] = useState(0)
-  const [isMeasured, setIsMeasured] = useState(false)
+  const [isMeasured, setIsMeasured] = useState(true)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
@@ -321,10 +338,13 @@ function DataTable({
         id: `col-${i}`,
         accessorFn: (row) => {
           const cell = row.cells[i]
-          if (typeof cell === 'object' && cell !== null && 'label' in cell) {
+          if (isStatusCell(cell) || isLinkCell(cell)) {
             return cell.label
           }
-          return cell
+          if (typeof cell === 'string' || typeof cell === 'number') {
+            return cell
+          }
+          return ''
         },
         header: h,
         cell: ({ row }) => renderCellData(row.original.cells[i], i === 0 && !hasCheckbox && !expandable),

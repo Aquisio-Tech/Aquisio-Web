@@ -238,7 +238,7 @@ function Usuarios() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedUsuario.matricula}`}
+          title={`Histórico de Usuário - ${selectedUsuario.matricula}`}
           entity="Usuarios"
           entityId={selectedUsuario.id}
         />

@@ -7,6 +7,7 @@ import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry'
 import HistoryModal from '../../../components/HistoryModal'
+import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
@@ -65,13 +66,23 @@ function SolicitacoesAutorizacoes() {
     setAuthOpen(true)
   }
 
+  const [feedback, setFeedback] = useState<{ open: boolean; title: string; message: string }>({
+    open: false,
+    title: '',
+    message: '',
+  })
+
   const handleAprovar = async (id: string, _obs: string) => {
     try {
       await SolicitacoesService.update(id, {
         status: 'autorizado',
         data_autorizacao: new Date().toISOString().split('T')[0],
       })
-      toast.success('Solicitação autorizada com sucesso!')
+      setFeedback({
+        open: true,
+        title: 'Solicitação Autorizada!',
+        message: 'A solicitação foi autorizada com sucesso e está liberada para cotação.',
+      })
       loadData()
     } catch (err: any) {
       toast.error(err?.message || 'Erro ao autorizar solicitação')
@@ -81,7 +92,11 @@ function SolicitacoesAutorizacoes() {
   const handleRejeitar = async (id: string, _obs: string) => {
     try {
       await SolicitacoesService.update(id, { status: 'cancelado' })
-      toast.success('Solicitação rejeitada com sucesso!')
+      setFeedback({
+        open: true,
+        title: 'Solicitação Rejeitada',
+        message: 'A solicitação foi rejeitada e seu status alterado para cancelado.',
+      })
       loadData()
     } catch (err: any) {
       toast.error(err?.message || 'Erro ao rejeitar solicitação')
@@ -164,6 +179,13 @@ function SolicitacoesAutorizacoes() {
         solicitacao={selectedSol}
         onAprovar={handleAprovar}
         onRejeitar={handleRejeitar}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedback.open}
+        onClose={() => setFeedback(prev => ({ ...prev, open: false }))}
+        title={feedback.title}
+        message={feedback.message}
       />
     </div>
   )

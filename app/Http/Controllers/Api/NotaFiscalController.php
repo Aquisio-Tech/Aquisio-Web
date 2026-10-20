@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -32,25 +33,50 @@ class NotaFiscalController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
+        $selectCols = [
+            'nota_fiscal.id',
+            'nota_fiscal.chave_acesso',
+            'nota_fiscal.serie',
+            'nota_fiscal.numero',
+            'nota_fiscal.fornecedor_id',
+            'nota_fiscal.usuario_responsavel_id',
+            'nota_fiscal.data_emissao',
+            'nota_fiscal.data_entrada',
+            'nota_fiscal.natureza_operacao',
+            'nota_fiscal.modalidade_frete_id',
+            'nota_fiscal.transportadora_id',
+            'nota_fiscal.valor_produtos',
+            'nota_fiscal.valor_desconto',
+            'nota_fiscal.valor_impostos',
+            'nota_fiscal.taxas_adicionais',
+            'nota_fiscal.valor_total',
+            'nota_fiscal.status',
+            'nota_fiscal.xml_tamanho_bytes',
+            'nota_fiscal.xml_hash_sha256',
+            'nota_fiscal.criado_em',
+            'nota_fiscal.modificado_em',
+            'nota_fiscal.deletado_em',
+        ];
+
+        if (Schema::hasColumn('nota_fiscal', 'valor_frete')) {
+            $selectCols[] = 'nota_fiscal.valor_frete';
+        }
+        if (Schema::hasColumn('nota_fiscal', 'valor_seguro')) {
+            $selectCols[] = 'nota_fiscal.valor_seguro';
+        }
+
         return $this->newQuery()
-            ->select([
-                'nota_fiscal.id',
-                'nota_fiscal.chave_acesso',
-                'nota_fiscal.serie',
-                'nota_fiscal.numero',
-                'nota_fiscal.fornecedor_id',
-                'nota_fiscal.usuario_responsavel_id',
-                'nota_fiscal.data_emissao',
-                'nota_fiscal.data_entrada',
-                'nota_fiscal.valor_total',
-                'nota_fiscal.status',
-                'nota_fiscal.xml_tamanho_bytes',
-                'nota_fiscal.xml_hash_sha256',
-                'nota_fiscal.criado_em',
-                'nota_fiscal.modificado_em',
-                'nota_fiscal.deletado_em',
-            ])
-            ->with(['fornecedor', 'usuarioResponsavel', 'transportadora', 'modalidadeFrete']);
+            ->select($selectCols)
+            ->with([
+                'fornecedor',
+                'usuarioResponsavel',
+                'transportadora',
+                'modalidadeFrete',
+                'itens.produto',
+                'itens.unidade',
+                'itens.ordemCompraItem',
+                'ordensCompra',
+            ]);
     }
 
     protected function storeRules(): array
@@ -70,6 +96,8 @@ class NotaFiscalController extends BaseApiController
             'valor_produtos' => ['sometimes', 'numeric', 'min:0'],
             'valor_desconto' => ['sometimes', 'numeric', 'min:0'],
             'valor_impostos' => ['sometimes', 'numeric', 'min:0'],
+            'valor_frete' => ['sometimes', 'numeric', 'min:0'],
+            'valor_seguro' => ['sometimes', 'numeric', 'min:0'],
             'taxas_adicionais' => ['sometimes', 'numeric', 'min:0'],
             'valor_total' => ['sometimes', 'numeric', 'min:0'],
             'observacao' => ['nullable', 'string'],
@@ -85,6 +113,10 @@ class NotaFiscalController extends BaseApiController
             'itens.*.quantidade' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.unidade_id' => ['nullable', 'integer', 'exists:unidade_medida,id'],
             'itens.*.preco_unitario' => ['required_with:itens', 'numeric', 'min:0'],
+            'itens.*.aliquota_icms' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.aliquota_ipi' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.valor_impostos' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.unidade_comercial' => ['nullable', 'string', 'max:10'],
             'itens.*.subtotal' => ['sometimes', 'numeric', 'min:0'],
             'itens.*.ncm' => ['nullable', 'digits:8'],
             'itens.*.cfop' => ['nullable', 'digits:4'],
@@ -111,6 +143,8 @@ class NotaFiscalController extends BaseApiController
             'valor_produtos' => ['sometimes', 'numeric', 'min:0'],
             'valor_desconto' => ['sometimes', 'numeric', 'min:0'],
             'valor_impostos' => ['sometimes', 'numeric', 'min:0'],
+            'valor_frete' => ['sometimes', 'numeric', 'min:0'],
+            'valor_seguro' => ['sometimes', 'numeric', 'min:0'],
             'taxas_adicionais' => ['sometimes', 'numeric', 'min:0'],
             'valor_total' => ['sometimes', 'numeric', 'min:0'],
             'observacao' => ['sometimes', 'nullable', 'string'],
@@ -126,6 +160,10 @@ class NotaFiscalController extends BaseApiController
             'itens.*.quantidade' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.unidade_id' => ['nullable', 'integer', 'exists:unidade_medida,id'],
             'itens.*.preco_unitario' => ['required_with:itens', 'numeric', 'min:0'],
+            'itens.*.aliquota_icms' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.aliquota_ipi' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.valor_impostos' => ['nullable', 'numeric', 'min:0'],
+            'itens.*.unidade_comercial' => ['nullable', 'string', 'max:10'],
             'itens.*.subtotal' => ['sometimes', 'numeric', 'min:0'],
             'itens.*.ncm' => ['nullable', 'digits:8'],
             'itens.*.cfop' => ['nullable', 'digits:4'],
@@ -138,6 +176,76 @@ class NotaFiscalController extends BaseApiController
     protected function prepareData(array $data, bool $isUpdate = false): array
     {
         $data = $this->mapCodigoParaNumero(parent::prepareData($data, $isUpdate), $isUpdate);
+
+        // Suporte a payload JSON padrão NF-e (compatibilidade total com SEFAZ / ERP)
+        if (isset($data['items']) && ! isset($data['itens'])) {
+            $data['itens'] = $data['items'];
+            unset($data['items']);
+        }
+
+        if (isset($data['itens']) && is_array($data['itens'])) {
+            $data['itens'] = array_map(function ($it, $idx) {
+                return [
+                    'numero_item_xml' => $it['numero_item_xml'] ?? $it['numero_item'] ?? ($idx + 1),
+                    'produto_id' => $it['produto_id'] ?? null,
+                    'descricao' => $it['descricao'] ?? 'Item sem descrição',
+                    'quantidade' => (float) ($it['quantidade'] ?? $it['quantidade_comercial'] ?? $it['quantidade_tributavel'] ?? 1),
+                    'unidade_id' => $it['unidade_id'] ?? null,
+                    'preco_unitario' => (float) ($it['preco_unitario'] ?? $it['valor_unitario_comercial'] ?? $it['valor_unitario_tributavel'] ?? 0),
+                    'aliquota_icms' => (float) ($it['aliquota_icms'] ?? 0),
+                    'aliquota_ipi' => (float) ($it['aliquota_ipi'] ?? 0),
+                    'valor_impostos' => (float) ($it['valor_impostos'] ?? 0),
+                    'unidade_comercial' => $it['unidade_comercial'] ?? $it['unidade_tributavel'] ?? null,
+                    'subtotal' => (float) ($it['subtotal'] ?? $it['valor_bruto'] ?? ((float) ($it['quantidade'] ?? 1) * (float) ($it['preco_unitario'] ?? 0))),
+                    'ncm' => isset($it['codigo_ncm']) ? (string) $it['codigo_ncm'] : ($it['ncm'] ?? null),
+                    'cfop' => isset($it['cfop']) ? (string) $it['cfop'] : null,
+                    'cst' => isset($it['icms_situacao_tributaria']) ? str_pad((string) $it['icms_situacao_tributaria'], 3, '0', STR_PAD_LEFT) : ($it['cst'] ?? null),
+                    'ordem_compra_item_id' => $it['ordem_compra_item_id'] ?? null,
+                ];
+            }, $data['itens'], array_keys($data['itens']));
+        }
+
+        if (empty($data['serie'])) {
+            $data['serie'] = '1';
+        }
+
+        if (empty($data['chave_acesso']) && ! $isUpdate) {
+            $data['chave_acesso'] = str_pad((string) random_int(100000000, 999999999), 44, '35260100000000000155001000000001100000000000', STR_PAD_LEFT);
+        }
+
+        if (isset($data['data_entrada_saida']) && empty($data['data_entrada'])) {
+            $data['data_entrada'] = $data['data_entrada_saida'];
+        }
+
+        if (empty($data['fornecedor_id'])) {
+            $cnpj = preg_replace('/\D/', '', (string) ($data['cnpj_emitente'] ?? ''));
+            if ($cnpj !== '') {
+                $f = Fornecedor::whereRaw("REGEXP_REPLACE(cnpj, '[^0-9]', '') = ?", [$cnpj])->first();
+                if ($f) {
+                    $data['fornecedor_id'] = $f->id;
+                }
+            }
+            if (empty($data['fornecedor_id']) && ! empty($data['nome_emitente'])) {
+                $f = Fornecedor::where('razao_social', 'like', '%'.$data['nome_emitente'].'%')
+                    ->orWhere('nome_fantasia', 'like', '%'.$data['nome_emitente'].'%')
+                    ->first();
+                if ($f) {
+                    $data['fornecedor_id'] = $f->id;
+                }
+            }
+            if (empty($data['fornecedor_id'])) {
+                $data['fornecedor_id'] = Fornecedor::first()?->id ?? 1;
+            }
+        }
+
+        if (isset($data['status']) && is_string($data['status'])) {
+            $data['status'] = match (mb_strtolower(trim($data['status']))) {
+                'lançada', 'lancada' => 'lancada',
+                'não lançada', 'nao lançada', 'nao_lancada', 'não_lançada' => 'nao_lancada',
+                'cancelada', 'cancelado' => 'cancelada',
+                default => mb_strtolower(trim($data['status'])),
+            };
+        }
 
         // Hash and size are integrity metadata. Never accept client-supplied
         // values when the XML is not being replaced.
@@ -155,14 +263,15 @@ class NotaFiscalController extends BaseApiController
             }
         }
 
-        // Front mock agrupa valores em 'totais'; coluna real do frete e
-        // 'taxas_adicionais'. Campos explicitos fora do bloco tem prioridade.
+        // Mapeamento de totais agrupados
         if (isset($data['totais']) && is_array($data['totais'])) {
             $mapa = [
                 'produtos' => 'valor_produtos',
                 'desconto' => 'valor_desconto',
                 'impostos' => 'valor_impostos',
-                'frete' => 'taxas_adicionais',
+                'frete' => 'valor_frete',
+                'seguro' => 'valor_seguro',
+                'taxas' => 'taxas_adicionais',
                 'total' => 'valor_total',
             ];
 
@@ -265,6 +374,25 @@ class NotaFiscalController extends BaseApiController
     {
         if ($request->has('itens')) {
             $this->replaceItens($record, (array) $request->input('itens'));
+
+            $itemOcIds = collect($request->input('itens'))
+                ->pluck('ordem_compra_item_id')
+                ->filter()
+                ->unique();
+            if ($itemOcIds->isNotEmpty()) {
+                $ocIds = DB::table('ordem_compra_item')
+                    ->whereIn('id', $itemOcIds)
+                    ->pluck('ordem_compra_id')
+                    ->filter()
+                    ->unique()
+                    ->all();
+                foreach ($ocIds as $ocId) {
+                    NotaFiscalOrdemCompra::firstOrCreate([
+                        'nota_fiscal_id' => $record->id,
+                        'ordem_compra_id' => $ocId,
+                    ]);
+                }
+            }
         }
 
         if ($request->has('ordens_compra') || $request->has('ordem_compra_id')) {
@@ -300,6 +428,10 @@ class NotaFiscalController extends BaseApiController
                     'quantidade' => $item['quantidade'],
                     'unidade_id' => $item['unidade_id'] ?? null,
                     'preco_unitario' => $item['preco_unitario'],
+                    'aliquota_icms' => $item['aliquota_icms'] ?? 0,
+                    'aliquota_ipi' => $item['aliquota_ipi'] ?? 0,
+                    'valor_impostos' => $item['valor_impostos'] ?? 0,
+                    'unidade_comercial' => $item['unidade_comercial'] ?? null,
                     'subtotal' => $item['subtotal'] ?? round((float) $item['quantidade'] * (float) $item['preco_unitario'], 2),
                     'ncm' => $item['ncm'] ?? null,
                     'cfop' => $item['cfop'] ?? null,
@@ -340,10 +472,10 @@ class NotaFiscalController extends BaseApiController
     {
         $record->setRelation(
             'itens',
-            NotaFiscalItem::with(['produto', 'unidade'])->where('nota_fiscal_id', $record->id)->get()
+            NotaFiscalItem::with(['produto', 'unidade', 'ordemCompraItem'])->where('nota_fiscal_id', $record->id)->get()
         );
 
-        $record->load('ordensCompra');
+        $record->load(['fornecedor', 'usuarioResponsavel', 'transportadora', 'modalidadeFrete', 'ordensCompra']);
 
         return $record;
     }

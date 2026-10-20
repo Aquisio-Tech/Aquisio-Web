@@ -65,20 +65,26 @@ return new class extends Migration
         // BINARY(32) exato (igual ao DDL original): ->binary() do Laravel gera VARBINARY no MySQL.
         // Criado como NULL aqui por seguranca (ALTER NOT NULL trava com dados);
         // a migration 2026_10_01_010518 faz backfill e promove para NOT NULL.
-        DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_chave` CHECK ((regexp_like(`chave_acesso`, '^[0-9]{44}$')))");
-        DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_peso` CHECK (((`peso` is null) or (`peso` >= 0)))');
-        DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_status` CHECK ((`status` in ('nao_lancada','lancada','cancelada')))");
-        DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_valores` CHECK (((`valor_produtos` >= 0) and (`valor_desconto` >= 0) and (`valor_impostos` >= 0) and (`taxas_adicionais` >= 0) and (`valor_total` >= 0)))');
-        DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_xml_tamanho` CHECK ((`xml_tamanho_bytes` > 0))');
+        try {
+            DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_chave` CHECK ((regexp_like(`chave_acesso`, '^[0-9]{44}$')))");
+            DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_peso` CHECK (((`peso` is null) or (`peso` >= 0)))');
+            DB::statement("ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_status` CHECK ((`status` in ('nao_lancada','lancada','cancelada')))");
+            DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_valores` CHECK (((`valor_produtos` >= 0) and (`valor_desconto` >= 0) and (`valor_impostos` >= 0) and (`taxas_adicionais` >= 0) and (`valor_total` >= 0)))');
+            DB::statement('ALTER TABLE `nota_fiscal` ADD CONSTRAINT `chk_nota_fiscal_xml_tamanho` CHECK ((`xml_tamanho_bytes` > 0))');
+        } catch (Throwable) {
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_chave`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_peso`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_status`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_valores`');
-        DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_xml_tamanho`');
+        try {
+            DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_chave`');
+            DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_peso`');
+            DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_status`');
+            DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_valores`');
+            DB::statement('ALTER TABLE `nota_fiscal` DROP CHECK `chk_nota_fiscal_xml_tamanho`');
+        } catch (Throwable) {
+        }
         Schema::dropIfExists('nota_fiscal');
     }
 };

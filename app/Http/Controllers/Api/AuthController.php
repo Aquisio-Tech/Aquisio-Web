@@ -133,6 +133,42 @@ class AuthController extends Controller
     }
 
     /**
+     * Altera a senha do usuário autenticado após validar a senha atual.
+     */
+    public function alterarSenha(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+
+        if (! $usuario) {
+            return response()->json(['message' => 'Não autenticado.'], 401);
+        }
+
+        $validated = $request->validate([
+            'senha_atual' => ['required', 'string'],
+            'nova_senha' => ['required', 'string', 'min:8'],
+            'nova_senha_confirmacao' => ['required', 'same:nova_senha'],
+        ], [
+            'senha_atual.required' => 'Informe a senha atual.',
+            'nova_senha.required' => 'Informe a nova senha.',
+            'nova_senha.min' => 'A nova senha deve possuir pelo menos 8 caracteres.',
+            'nova_senha_confirmacao.same' => 'A confirmação da nova senha não confere.',
+        ]);
+
+        if (! Hash::check($validated['senha_atual'], $usuario->senha)) {
+            return response()->json([
+                'errors' => ['senha_atual' => ['A senha atual informada está incorreta.']],
+            ], 422);
+        }
+
+        $usuario->senha = Hash::make($validated['nova_senha']);
+        $usuario->save();
+
+        return response()->json([
+            'message' => 'Senha alterada com sucesso.',
+        ]);
+    }
+
+    /**
      * Solicita o envio de link de recuperação de senha por e-mail via Google SMTP.
      */
     public function solicitarRecuperacao(Request $request): JsonResponse

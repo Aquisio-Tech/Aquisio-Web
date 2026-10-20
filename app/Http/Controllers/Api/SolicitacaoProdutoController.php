@@ -42,11 +42,8 @@ class SolicitacaoProdutoController extends BaseApiController
             );
 
         $user = auth()->user();
-        if ($user && $user->perfil === 'usuario') {
-            $query->where(function ($q) use ($user) {
-                $q->where('solicitacao_produto.usuario_solicitante_id', $user->id)
-                    ->orWhere('solicitacao_produto.departamento_solicitante_id', $user->departamento_id);
-            });
+        if ($user && ! $user->canViewAllSolicitacoes()) {
+            $query->where('solicitacao_produto.departamento_solicitante_id', $user->departamento_id);
         }
 
         return $query;

@@ -156,11 +156,7 @@ class UsuarioApiTest extends TestCase
             'nome' => 'Superadmin de Teste', 'email' => 'superadmin.'.uniqid().'@aquisio.com',
             'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true, 'empresa_id' => $this->empresa->id,
         ]);
-        $root = Usuario::forceCreate([
-            'matricula' => 'ROOT-CANONICO-'.uniqid(), 'departamento_id' => $this->departamento->id,
-            'nome' => 'Root', 'email' => 'root@aquisio.com',
-            'senha' => Hash::make('SenhaForte@123'), 'perfil' => 'superadmin', 'status' => true, 'empresa_id' => $this->empresa->id,
-        ]);
+        $root = $this->createCanonicalRoot();
         Sanctum::actingAs($superadmin);
 
         $this->putJson(route('usuarios.update', $root->id), ['email' => 'outro.'.uniqid().'@aquisio.com'])

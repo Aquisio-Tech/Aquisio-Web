@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import IconeCalendario from '../../assets/iconeCalendario.svg'
 import IconeLupa from '../../assets/iconeLupa.svg'
-import { ENTITY_REGISTRY, findLookupMatch } from '../LookupModal/entityRegistry'
+import { ENTITY_REGISTRY } from '../LookupModal/entityRegistry'
 import type { LookupRow } from '../LookupModal/types'
 import CustomSelect from '../CustomSelect'
 import './style.css'
@@ -131,65 +131,31 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
               </div>
             )}
 
-            {f.type === 'lookup' && (() => {
-              let inputValue = values[f.key] ?? ''
-              let lookupDisplay = ''
-
-              // Se o valor estiver no formato "CODIGO - NOME/DESCRICAO", desmembra imediatamente
-              // garantindo que o input NUNCA mostre o texto concatenado.
-              if (inputValue.includes(' - ')) {
-                const parts = inputValue.split(' - ')
-                inputValue = parts[0].trim()
-                lookupDisplay = parts.slice(1).join(' - ').trim()
-              }
-
-              if (f.lookupEntity) {
-                const config = ENTITY_REGISTRY[f.lookupEntity]
-                if (config && config.rows.length > 0 && inputValue.trim()) {
-                  const match = findLookupMatch(config.rows, inputValue)
-                  
-                  if (match) {
-                    inputValue = match.data?.codigo || (match.display.includes(' - ') ? match.display.split(' - ')[0] : match.id)
-                    lookupDisplay = match.display.includes(' - ') ? match.display.split(' - ').slice(1).join(' - ') : match.display
-                  } else if (!lookupDisplay) {
-                    lookupDisplay = 'Não encontrado'
+            {f.type === 'lookup' && (
+              <div className="filter-panel__lookup-wrap">
+                <input
+                  id={`filter-${f.key}`}
+                  type="text"
+                  className="filter-panel__input filter-panel__input--lookup"
+                  placeholder={f.placeholder && f.placeholder.trim() !== '' ? f.placeholder : `Buscar ${f.label.toLowerCase()}...`}
+                  value={values[f.key] ?? ''}
+                  onChange={(e) => handleChange(f.key, e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="filter-panel__lookup-btn"
+                  title="Busca avançada"
+                  onClick={() =>
+                    f.onLookup(values[f.key] ?? '', (val: string, display: string, row?: LookupRow) => {
+                      const code = row?.data?.codigo || (display && display.includes(' - ') ? display.split(' - ')[0].trim() : val)
+                      handleChange(f.key, code || val)
+                    })
                   }
-                }
-              }
-
-              return (
-                <div className="filter-panel__lookup-container" style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-                  <div className="filter-panel__lookup-wrap">
-                    <input
-                      id={`filter-${f.key}`}
-                      type="text"
-                      className="filter-panel__input filter-panel__input--lookup"
-                      placeholder={f.placeholder && f.placeholder.trim() !== '' ? f.placeholder : `Buscar ${f.label.toLowerCase()}...`}
-                      value={inputValue}
-                      onChange={(e) => handleChange(f.key, e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="filter-panel__lookup-btn"
-                      title="Busca avançada"
-                      onClick={() =>
-                        f.onLookup(values[f.key] ?? '', (val: string, display: string, row?: LookupRow) => {
-                          const code = row?.data?.codigo || (display && display.includes(' - ') ? display.split(' - ')[0].trim() : val)
-                          handleChange(f.key, code || val)
-                        })
-                      }
-                    >
-                      <img src={IconeLupa} alt="Buscar" style={{ width: '20px', height: '20px', opacity: 0.75 }} />
-                    </button>
-                  </div>
-                  {inputValue && lookupDisplay && (
-                    <div style={{ fontSize: '12px', fontWeight: 500, color: lookupDisplay === 'Não encontrado' ? '#ef4444' : '#64748b', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-                      {lookupDisplay}
-                    </div>
-                  )}
-                </div>
-              )
-            })()}
+                >
+                  <img src={IconeLupa} alt="Buscar" style={{ width: '20px', height: '20px', opacity: 0.75 }} />
+                </button>
+              </div>
+            )}
             </div>
           </Fragment>
         ))}

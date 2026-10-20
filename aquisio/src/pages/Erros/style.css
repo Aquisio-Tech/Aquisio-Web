@@ -1,125 +1,155 @@
-.error-page-wrapper {
+/* ==========================================================================
+   AQUISIO - Páginas de Erro Padronizadas (403, 404, 500, 503, ErrorBoundary)
+   Conformidade estrita com DESIGN.md:
+   - Centralização absoluta e responsiva (horizontal e vertical)
+   - Bordas estruturais neutras (1px solid #e2e8f0)
+   - Sem bordas coloridas/vermelhas artificiais
+   - Cores semânticas contidas estritamente aos ícones
+   ========================================================================== */
+
+.error-standalone-page {
   display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  width: 100%;
+  font-family: var(--font-body, 'Inter', sans-serif);
+  background-color: var(--color-background, #f8fafc);
+  background-image:
+    linear-gradient(rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+.error-page-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+.error-dashboard-container {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: calc(100vh - 120px);
   padding: 32px 16px;
-  background-color: var(--color-background, #f8fafc);
-  font-family: var(--font-body, system-ui, sans-serif);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .error-page-card {
-  width: 100%;
-  max-width: 580px;
+  box-sizing: border-box;
+  width: min(100%, 480px);
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e2e8f0);
   border-radius: var(--radius-panel, 8px);
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
-  padding: 40px 32px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  padding: 36px 32px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin: 0 auto;
 }
 
 .error-page-icon-box {
-  width: 80px;
-  height: 80px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
+  background: var(--color-muted-surface, #f8fafc);
+  border: 1px solid var(--color-border, #e2e8f0);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
-  position: relative;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-.error-page-icon-box--403 {
-  background-color: #fef2f2;
-  border: 2px solid #fecaca;
-  color: #dc2626;
+.error-page-icon-box--error {
+  background: #fef2f2;
+  border-color: #fee2e2;
 }
 
-.error-page-icon-box--404 {
-  background-color: #eff6ff;
-  border: 2px solid #bfdbfe;
-  color: #1e40af;
+.error-page-icon-box--warning {
+  background: #fffbeb;
+  border-color: #fef3c7;
 }
 
-.error-page-icon-box--500 {
-  background-color: #fff7ed;
-  border: 2px solid #fed7aa;
-  color: #ea580c;
+.error-page-icon-box--info {
+  background: #eff6ff;
+  border-color: #dbeafe;
 }
 
-.error-page-icon-box--503 {
-  background-color: #f8fafc;
-  border: 2px solid #cbd5e1;
-  color: #475569;
+.error-page-system-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 
-.error-page-icon {
-  width: 40px;
-  height: 40px;
+.error-page-system-icon--error {
+  filter: brightness(0) saturate(100%) invert(24%) sepia(85%) saturate(3100%) hue-rotate(345deg) brightness(90%) contrast(95%);
 }
 
+.error-page-system-icon--info {
+  filter: var(--filter-primary);
+}
+
+.error-page-system-icon--warning {
+  filter: brightness(0) saturate(100%) invert(35%) sepia(80%) saturate(1600%) hue-rotate(25deg) brightness(95%) contrast(95%);
+}
+
+/* Badge estrutural neutro padrão AQUISIO (sem borda vermelha) */
 .error-page-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-body, 'Inter', sans-serif);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
   padding: 4px 12px;
-  border-radius: 9999px;
-  margin-bottom: 12px;
-}
-
-.error-page-badge--403 {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-.error-page-badge--404 {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.error-page-badge--500 {
-  background: #ffedd5;
-  color: #c2410c;
-}
-
-.error-page-badge--503 {
-  background: #e2e8f0;
-  color: #334155;
+  border-radius: var(--radius-control, 4px);
+  background: var(--color-muted-surface, #f1f5f9);
+  border: 1px solid var(--color-border, #e2e8f0);
+  color: var(--color-text-muted, #475569);
+  margin-bottom: 16px;
+  letter-spacing: 0.02em;
 }
 
 .error-page-title {
-  margin: 0 0 12px;
-  font-size: 24px;
+  margin: 0 0 10px;
+  font-family: var(--font-heading, 'Montserrat', sans-serif);
+  font-size: 20px;
   font-weight: 700;
   color: var(--color-text, #0f172a);
   line-height: 1.3;
 }
 
 .error-page-description {
-  margin: 0 0 28px;
+  margin: 0 0 24px;
+  font-family: var(--font-body, 'Inter', sans-serif);
   font-size: 14px;
   color: var(--color-text-muted, #64748b);
-  line-height: 1.6;
-  max-width: 460px;
+  line-height: 1.55;
+  max-width: 420px;
 }
 
 .error-page-context {
   width: 100%;
-  background: var(--color-muted-surface, #f1f5f9);
-  border: 1px dashed var(--color-border-strong, #cbd5e1);
-  border-radius: 6px;
-  padding: 12px 16px;
+  background: var(--color-muted-surface, #f8fafc);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-control, 4px);
+  padding: 10px 14px;
   font-size: 12px;
   color: var(--color-text-muted, #475569);
-  margin-bottom: 28px;
+  margin-bottom: 22px;
   word-break: break-all;
   text-align: left;
+  font-family: monospace;
 }
 
 .error-page-actions {
@@ -134,20 +164,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
+  gap: 8px;
+  height: 38px;
   padding: 0 20px;
+  font-family: var(--font-body, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 600;
   border-radius: var(--radius-control, 4px);
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.15s ease-in-out;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   border: 1px solid transparent;
+  box-sizing: border-box;
 }
 
 .error-page-btn--primary {
   background-color: var(--color-primary, #1e40af);
-  color: #ffffff;
+  color: #ffffff !important;
 }
 
 .error-page-btn--primary:hover {
@@ -156,13 +189,22 @@
 
 .error-page-btn--secondary {
   background-color: #ffffff;
-  color: var(--color-text, #0f172a);
-  border-color: var(--color-border, #e2e8f0);
+  color: var(--color-text, #0f172a) !important;
+  border-color: var(--color-border-strong, #cbd5e1);
 }
 
 .error-page-btn--secondary:hover {
-  background-color: var(--color-muted-surface, #f1f5f9);
+  background-color: var(--color-muted-surface, #f8fafc);
   border-color: var(--color-border-strong, #cbd5e1);
+}
+
+.error-page-footer {
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted, #64748b);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 @media (max-width: 480px) {

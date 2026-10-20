@@ -77,7 +77,7 @@ O cadastro de usuário deve conter, no mínimo, nome, e-mail, departamento, matr
 
 O status do usuário deve ser definido como ativo por padrão e só pode ser alterado por inativação ou reativação confirmadas.
 
-Ao cadastrar o usuário, o sistema deve atribuir uma senha padrão de primeiro acesso. Essa senha é provisória e deve ser alterada no primeiro login ou por meio da recuperação de credenciais, respeitando regras mínimas de complexidade.
+Ao cadastrar o usuário, o sistema deve gerar automaticamente uma senha aleatória, segura e provisória de primeiro acesso (não havendo nenhuma senha padrão estática no sistema). Essa senha aleatória temporária é fornecida para o primeiro acesso e deve ser obrigatoriamente alterada no primeiro login ou por meio da recuperação de credenciais, respeitando as regras mínimas de complexidade.
 
 O perfil de acesso deve determinar quais módulos, funcionalidades e operações estarão disponíveis para o usuário.
 

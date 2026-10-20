@@ -163,7 +163,7 @@ function Categorias() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedCat.codigo}`}
+          title={`Histórico de Categoria - ${selectedCat.codigo}`}
           entity="Categorias"
           entityId={selectedCat.id}
         />

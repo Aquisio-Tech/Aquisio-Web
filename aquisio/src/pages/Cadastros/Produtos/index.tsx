@@ -185,7 +185,7 @@ function Produtos() {
         <HistoryModal
           isOpen={historyOpen}
           onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedProd.codigo}`}
+          title={`Histórico de Produto - ${selectedProd.codigo}`}
           entity="Produtos"
           entityId={selectedProd.id}
         />

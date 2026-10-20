@@ -85,7 +85,7 @@ function ComprasAutorizacoes() {
       if (filters.status && !status.toLowerCase().includes(filters.status.toLowerCase())) return false
       return true
     })
-  }, [filters])
+  }, [filters, dbRows])
 
   return (
     <div className="page-container">

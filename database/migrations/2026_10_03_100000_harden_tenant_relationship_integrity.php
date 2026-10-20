@@ -10,7 +10,7 @@ return new class extends Migration
         $this->assertNoInvalidExistingRelationships();
 
         if (! $this->hasIndex('endereco', 'uk_endereco_morph')) {
-            DB::statement('ALTER TABLE `endereco` ADD UNIQUE KEY `uk_endereco_morph` (`endereçavel_type`, `endereçavel_id`)');
+            DB::statement('ALTER TABLE `endereco` ADD UNIQUE KEY `uk_endereco_morph` (`enderecavel_type`, `enderecavel_id`)');
         }
 
         // The old non-unique index is redundant after the one-to-one constraint.
@@ -41,7 +41,7 @@ return new class extends Migration
         }
 
         if (! $this->hasIndex('endereco', 'idx_endereco_morph')) {
-            DB::statement('ALTER TABLE `endereco` ADD INDEX `idx_endereco_morph` (`endereçavel_type`, `endereçavel_id`)');
+            DB::statement('ALTER TABLE `endereco` ADD INDEX `idx_endereco_morph` (`enderecavel_type`, `enderecavel_id`)');
         }
     }
 
@@ -175,8 +175,8 @@ return new class extends Migration
     private function assertNoInvalidExistingRelationships(): void
     {
         $duplicateAddress = DB::table('endereco')
-            ->select('endereçavel_type', 'endereçavel_id')
-            ->groupBy('endereçavel_type', 'endereçavel_id')
+            ->select('enderecavel_type', 'enderecavel_id')
+            ->groupBy('enderecavel_type', 'enderecavel_id')
             ->havingRaw('COUNT(*) > 1')
             ->first();
 

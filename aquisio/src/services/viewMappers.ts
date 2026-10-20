@@ -29,6 +29,7 @@ export type UsuarioView = {
   departamentoId: string
   departamentoNome?: string
   perfil: string
+  rawPerfil?: string
   telefone?: string
   cep?: string
   status: 'Ativo' | 'Inativo'
@@ -146,6 +147,7 @@ export function mapUsuarioToView(u: Usuario): UsuarioView {
     departamentoId: String(u.departamento_id),
     departamentoNome: u.departamento?.nome,
     perfil: perfilLabel(u.perfil),
+    rawPerfil: u.perfil ? String(u.perfil).toLowerCase() : undefined,
     telefone: u.contato ?? undefined,
     status: statusLabel(u.status),
     dataCadastro: dataBR(u.criado_em),
@@ -367,9 +369,12 @@ export type CotacaoView = {
   convidados: string
   respostas: string
   vencedor: string
+  vencedorId?: number | null
   status: 'Aberta' | 'Fechada' | 'Concluída' | 'Cancelada'
   itens?: Array<Record<string, unknown>>
   fornecedores?: Array<Record<string, unknown>>
+  propostas?: Array<Record<string, unknown>>
+  rawCotacao?: any
 }
 
 export type OrdemCompraView = {
@@ -500,6 +505,21 @@ export function mapSolicitacaoFormToPayload(data: Record<string, unknown>): Reco
 }
 
 export function mapCotacaoToView(c: Cotacao): CotacaoView {
+  const propostas = ((c as any).propostas ?? []) as Array<Record<string, any>>
+  const fornecedores = ((c as any).fornecedores ?? []) as Array<Record<string, any>>
+
+  let vencedorNome = (c as any).vencedor_nome || ''
+  let vencedorId: number | null = (c as any).vencedor_id ? Number((c as any).vencedor_id) : null
+
+  if (!vencedorNome && propostas.length > 0) {
+    const propWin = propostas.find((p) => p.vencedora === 1 || p.vencedora === true)
+    if (propWin) {
+      vencedorId = Number(propWin.fornecedor_id)
+      const forn = fornecedores.find((f) => String(f.fornecedor_id ?? f.id) === String(propWin.fornecedor_id))
+      vencedorNome = forn ? String(forn.razao_social ?? forn.nome_fantasia ?? '') : ''
+    }
+  }
+
   return {
     id: String(c.id),
     codigo: `COT-${new Date().getFullYear()}-${numeroBR(c.numero, 3)}`,
@@ -509,10 +529,13 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
       .join(' – '),
     convidados: String(c.total_convidados ?? 0),
     respostas: String(c.total_respostas ?? 0),
-    vencedor: '—',
+    vencedor: vencedorNome || '—',
+    vencedorId,
     status: STATUS_COT[c.status] ?? 'Aberta',
     itens: c.itens,
     fornecedores: c.fornecedores,
+    propostas,
+    rawCotacao: c,
   }
 }
 
@@ -530,19 +553,81 @@ export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
 }
 
 export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
+  const ocs = (n.ordens_compra || (n as any).ordensCompra || []) as any[]
+  const rawItens = (n.itens ?? []) as any[]
+
+  const mappedItens = rawItens.map((item, index) => {
+    const q = parseFloat(String(item.quantidade ?? item.quantidadeXml ?? 0)) || 0
+    const p = parseFloat(String(item.preco_unitario ?? item.precoUnitario ?? item.valorUnitarioXml ?? item.valor_unitario ?? 0)) || 0
+    const sub = item.subtotal ? parseFloat(String(item.subtotal)) : (q * p)
+    const imp = parseFloat(String(item.valor_impostos ?? item.valorImpostos ?? 0)) || 0
+    const desc = item.descricao || item.produto?.nome || item.produto_nome || item.produtoXml || '—'
+    const ocItem = item.ordem_compra_item || item.ordemCompraItem
+    const ocItemNome = ocItem ? `Item #${ocItem.id}` : (item.ordem_compra_item_id ? `OC Item #${item.ordem_compra_item_id}` : (item.itemOcVinculado || '—'))
+    const ocNome = ocs.length > 0 ? (ocs[0].numero ? `OC-${numeroBR(ocs[0].numero, 3)}` : `#${ocs[0].id}`) : (item.ocVinculada || '—')
+    const isLancado = Boolean(item.ordem_compra_item_id || item.itemOcVinculadoId || item.status === 'Lançado' || item.status === 'Conciliado')
+
+    return {
+      id: String(item.id ?? index),
+      notaFiscalId: String(item.nota_fiscal_id ?? n.id),
+      numeroItemXml: item.numero_item_xml ?? item.numeroItemXml ?? (index + 1),
+      produtoId: item.produto_id ? String(item.produto_id) : (item.produtoId ? String(item.produtoId) : ''),
+      produtoXml: desc,
+      descricao: desc,
+      quantidade: q,
+      quantidadeXml: q,
+      precoUnitario: p,
+      valorUnitarioXml: p,
+      subtotal: sub,
+      valorImpostos: imp,
+      aliquotaIcms: parseFloat(String(item.aliquota_icms ?? item.icms ?? 0)) || 0,
+      aliquotaIpi: parseFloat(String(item.aliquota_ipi ?? item.ipi ?? 0)) || 0,
+      cfop: item.cfop || '',
+      ncm: item.ncm || '',
+      cst: item.cst || '',
+      ordemCompraItemId: item.ordem_compra_item_id ? String(item.ordem_compra_item_id) : '',
+      itemOcVinculado: ocItemNome,
+      itemOcVinculadoId: item.ordem_compra_item_id ? String(item.ordem_compra_item_id) : '',
+      ocVinculada: ocNome,
+      status: isLancado ? 'Lançado' : 'Não Lançado',
+      ...item,
+    }
+  })
+
+  const totalProdutos = n.valor_produtos != null
+    ? Number(n.valor_produtos)
+    : mappedItens.reduce((acc, i) => acc + (i.quantidade * i.precoUnitario), 0)
+  const totalImpostos = n.valor_impostos != null
+    ? Number(n.valor_impostos)
+    : mappedItens.reduce((acc, i) => acc + i.valorImpostos, 0)
+  const totalFrete = Number(n.valor_frete ?? 0)
+  const totalGeral = n.valor_total != null ? Number(n.valor_total) : (totalProdutos + totalImpostos + totalFrete)
+
   return {
     id: String(n.id),
     nfe: numeroBR(n.numero),
     numero: numeroBR(n.numero),
     serie: n.serie,
-    ordemCompra: '—',
+    ordemCompra: (() => {
+      if (ocs.length === 0) return '—'
+      return ocs.map((oc: any) => oc.numero ? `OC-${numeroBR(oc.numero, 3)}` : `#${oc.id}`).join(', ')
+    })(),
     fornecedor: n.fornecedor?.razao_social ?? '',
     cnpjFornecedor: n.fornecedor?.cnpj,
     chaveAcesso: n.chave_acesso,
     dataEmissao: dataBR(n.data_emissao),
-    dataEntrada: dataBR(n.criado_em),
-    valor: moedaBR(n.valor_total),
+    dataEntrada: dataBR(n.data_entrada ?? n.criado_em),
+    naturezaOperacao: n.natureza_operacao || (n as any).naturezaOperacao || '—',
+    modalidadeFrete: (n as any).modalidade_frete?.descricao || (n as any).modalidadeFrete || '—',
+    transportadora: (n as any).transportadora?.razao_social || (n as any).transportadora || '—',
+    totais: {
+      produtos: totalProdutos.toFixed(2).replace('.', ','),
+      frete: totalFrete.toFixed(2).replace('.', ','),
+      impostos: totalImpostos.toFixed(2).replace('.', ','),
+      total: totalGeral.toFixed(2).replace('.', ','),
+    },
+    valor: moedaBR(totalGeral),
     status: STATUS_NFE[n.status] ?? 'Não Lançada',
-    itens: n.itens,
+    itens: mappedItens,
   }
 }
