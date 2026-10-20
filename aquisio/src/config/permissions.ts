@@ -58,6 +58,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'condicoes.view',
     'unidades.view',
     'solicitacoes.view', 'solicitacoes.create', 'solicitacoes.authorize',
+    'cotacoes.view', 'ordens.view', 'ordens.authorize',
   ],
   contabilidade: [
     'dashboard.view',

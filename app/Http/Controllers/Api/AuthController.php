@@ -73,7 +73,7 @@ class AuthController extends Controller
         $response = [
             'message' => 'Login realizado com sucesso.',
             'usuario' => $usuario->makeHidden('senha'),
-            'permissions' => $usuario->permissoes,
+            'permissions' => $usuario->permissoes_efetivas,
         ];
 
         // Legacy bearer issuance is disabled by default. Enable only during a
@@ -122,7 +122,7 @@ class AuthController extends Controller
 
         $response = [
             'usuario' => $usuario->load('departamento')->makeHidden('senha'),
-            'permissions' => $usuario->permissoes,
+            'permissions' => $usuario->permissoes_efetivas,
         ];
         if ($usuario->empresa_id === null && ! $usuario->isRoot()) {
             $response['onboarding_required'] = true;

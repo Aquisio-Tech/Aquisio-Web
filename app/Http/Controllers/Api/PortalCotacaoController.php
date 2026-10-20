@@ -42,6 +42,12 @@ class PortalCotacaoController extends Controller
             return null;
         }
 
+        if ($convite->deletado_em || in_array($convite->status_convite, ['revogado', 'cancelado', 'expirado'], true)
+            || in_array($convite->cotacao->status, ['fechado', 'concluido', 'cancelado'], true)
+            || ($convite->cotacao->data_encerramento && $convite->cotacao->data_encerramento->isPast())) {
+            return null;
+        }
+
         if (! hash_equals($convite->token_acesso_hash, $hash)) {
             return null;
         }
@@ -82,7 +88,18 @@ class PortalCotacaoController extends Controller
 
         $propostas = CotacaoProposta::where('cotacao_fornecedor_id', $convite->id)
             ->get()
-            ->keyBy('cotacao_item_id');
+            ->mapWithKeys(fn (CotacaoProposta $proposta): array => [
+                $proposta->cotacao_item_id => [
+                    'cotacao_item_id' => $proposta->cotacao_item_id,
+                    'modelo_ofertado' => $proposta->modelo_ofertado,
+                    'quantidade_disponivel' => $proposta->quantidade_disponivel,
+                    'disponivel' => $proposta->disponivel,
+                    'preco_unitario' => $proposta->preco_unitario,
+                    'prazo_entrega' => $proposta->prazo_entrega,
+                    'garantia' => $proposta->garantia,
+                    'observacao' => $proposta->observacao,
+                ],
+            ]);
 
         $condicoes = DB::table('condicao_pagamento')
             ->where('empresa_id', $convite->cotacao->empresa_id)
@@ -102,7 +119,8 @@ class PortalCotacaoController extends Controller
                 'propostas' => $propostas,
                 'condicoes_pagamento' => $condicoes,
             ],
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+            ->header('Pragma', 'no-cache');
     }
 
     /**
@@ -118,7 +136,7 @@ class PortalCotacaoController extends Controller
             ], 404);
         }
 
-        if ($convite->cotacao->status !== 'aberto') {
+        if ($convite->cotacao->status !== 'aberto' || ($convite->cotacao->data_encerramento && $convite->cotacao->data_encerramento->isPast())) {
             return response()->json([
                 'message' => 'Esta cotação não está mais aberta para propostas.',
             ], 409);
@@ -161,7 +179,14 @@ class PortalCotacaoController extends Controller
             }
         }
 
-        DB::transaction(function () use ($convite, $validated) {
+        $numeroEnvio = DB::transaction(function () use ($convite, $validated): int {
+            $convite = CotacaoFornecedor::query()->with('cotacao')->lockForUpdate()->find($convite->id);
+            if (! $convite || $convite->deletado_em || $convite->status_convite === 'revogado'
+                || $convite->cotacao->status !== 'aberto'
+                || ($convite->token_expira_em && $convite->token_expira_em->isPast())
+                || ($convite->cotacao->data_encerramento && $convite->cotacao->data_encerramento->isPast())) {
+                abort(409, 'Esta cotação não está mais aberta para propostas.');
+            }
             $numeroEnvio = ((int) $convite->numero_envios) + 1;
 
             foreach ($validated['itens'] as $item) {
@@ -205,11 +230,14 @@ class PortalCotacaoController extends Controller
                 'validade_proposta' => $validated['validade_proposta'] ?? $convite->validade_proposta,
                 'transportadora_id' => $validated['transportadora_id'] ?? $convite->transportadora_id,
             ]);
+
+            return $numeroEnvio;
         });
 
         return response()->json([
             'message' => 'Proposta enviada com sucesso.',
-            'versao' => (int) $convite->fresh()->numero_envios,
-        ], 201);
+            'versao' => $numeroEnvio,
+        ], 201)->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+            ->header('Pragma', 'no-cache');
     }
 }

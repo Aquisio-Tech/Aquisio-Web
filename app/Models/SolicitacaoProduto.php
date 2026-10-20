@@ -63,6 +63,16 @@ class SolicitacaoProduto extends Model
         return $this->hasMany(Cotacao::class, 'solicitacao_produto_id', 'id');
     }
 
+    public function cotacoesSelecionadas()
+    {
+        return $this->belongsToMany(
+            Cotacao::class,
+            'cotacao_solicitacao_produto',
+            'solicitacao_produto_id',
+            'cotacao_id'
+        );
+    }
+
     public function ordensCompra()
     {
         return $this->hasMany(OrdemCompra::class, 'solicitacao_produto_id', 'id');

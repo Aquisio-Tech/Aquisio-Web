@@ -27,6 +27,8 @@ export type Permission =
   | 'notas.manage'
   | 'notas.import'
 
+export type Capability = 'buyer' | 'manager'
+
 export type UserRole =
   | 'superadmin'
   | 'administrador'
@@ -35,3 +37,9 @@ export type UserRole =
   | 'gerente'
   | 'contabilidade'
   | 'usuario'
+
+export function hasCapability(role: UserRole | null | undefined, capability: Capability): boolean {
+  if (!role) return false
+  if (capability === 'buyer') return ['superadmin', 'administrador', 'comprador', 'gerente'].includes(role)
+  return ['superadmin', 'administrador', 'gerente'].includes(role)
+}

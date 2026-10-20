@@ -7,6 +7,7 @@ use App\Models\Departamento;
 use App\Models\Empresa;
 use App\Models\Estabelecimento;
 use App\Models\Usuario;
+use App\Policies\CotacaoPolicy;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -320,6 +321,20 @@ class RootAdminTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['id' => $this->empresa->id])
             ->assertJsonFragment(['id' => $this->estabelecimento->id]);
+    }
+
+    public function test_root_e_administrador_podem_operar_cotacoes_sem_perder_o_escopo(): void
+    {
+        $root = $this->createRoot();
+        $administrador = Usuario::factory()->administrador()->create(['empresa_id' => $this->empresa->id]);
+        $policy = new CotacaoPolicy;
+
+        $this->assertTrue($policy->viewAny($root));
+        $this->assertTrue($policy->create($root));
+        $this->assertTrue($policy->viewAny($administrador));
+        $this->assertTrue($policy->create($administrador));
+        $this->assertContains('cotacoes.manage', $root->permissoes_efetivas);
+        $this->assertContains('cotacoes.manage', $administrador->permissoes_efetivas);
     }
 
     public function test_contexto_rejeita_empresa_com_cliente_saas_inativo_e_estabelecimento_inativo(): void

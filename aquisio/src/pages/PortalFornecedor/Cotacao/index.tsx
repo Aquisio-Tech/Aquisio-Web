@@ -19,6 +19,7 @@ export default function PortalCotacao() {
   const [cotacaoInfo, setCotacaoInfo] = useState<{
     cotacaoNumero: string | number
     fornecedorNome: string
+    empresaNome?: string
     statusConvite: string
     dataEncerramento?: string
     observacao?: string
@@ -63,6 +64,7 @@ export default function PortalCotacao() {
       setCotacaoInfo({
         cotacaoNumero: data.cotacao_numero,
         fornecedorNome: data.fornecedor,
+        empresaNome: data.empresa ?? data.empresa_nome ?? data.cotacao_empresa,
         statusConvite: data.status_convite,
         dataEncerramento: data.data_encerramento,
         observacao: data.observacao,
@@ -82,7 +84,11 @@ export default function PortalCotacao() {
         const prop = propostasSalvas[i.id] || {}
         return {
           id: i.id,
-          produtoNome: i.produto_nome,
+          codigo: i.produto_codigo,
+          produtoNome: [i.produto_codigo, i.produto_nome].filter(Boolean).join(' - '),
+          unidade: i.unidade_sigla || i.unidade,
+          origem: i.origem || i.solicitacao_numero,
+          status: i.status,
           quantidadeSolicitada: Number(i.quantidade_solicitada) || 1,
           prazoSugerido: i.prazo_entrega_sugerido,
           disponivel: prop.disponivel !== undefined ? Boolean(prop.disponivel) : true,
@@ -230,6 +236,7 @@ export default function PortalCotacao() {
             <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>
               Fornecedor Convidado: <strong>{cotacaoInfo.fornecedorNome}</strong>
             </p>
+            {cotacaoInfo.empresaNome && <p style={{ color: '#64748b', fontSize: '13px', margin: '4px 0 0' }}>Empresa: <strong>{cotacaoInfo.empresaNome}</strong></p>}
           </div>
 
           <div style={{ textAlign: 'right' }}>
@@ -331,7 +338,9 @@ export default function PortalCotacao() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
               <tr>
-                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569' }}>Produto</th>
+                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569' }}>Código / Produto</th>
+                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569', width: '90px' }}>Unidade</th>
+                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569', width: '150px' }}>Origem</th>
                 <th style={{ padding: '12px', textAlign: 'center', fontWeight: 600, color: '#475569', width: '100px' }}>Qtd Solicitada</th>
                 <th style={{ padding: '12px', textAlign: 'center', fontWeight: 600, color: '#475569', width: '120px' }}>Disponibilidade</th>
                 <th style={{ padding: '12px', textAlign: 'right', fontWeight: 600, color: '#475569', width: '130px' }}>Preço Unit. (R$)</th>
@@ -353,6 +362,8 @@ export default function PortalCotacao() {
                         <div style={{ fontSize: '11px', color: '#64748b' }}>Marca: {item.modeloOfertado}</div>
                       )}
                     </td>
+                    <td style={{ padding: '12px', color: '#475569' }}>{item.unidade || '—'}</td>
+                    <td style={{ padding: '12px', color: '#475569' }}>{item.origem || '—'}</td>
                     <td style={{ padding: '12px', textAlign: 'center', color: '#334155', fontWeight: 600 }}>
                       {item.quantidadeSolicitada}
                     </td>

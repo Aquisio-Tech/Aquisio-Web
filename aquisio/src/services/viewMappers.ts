@@ -362,6 +362,7 @@ export type CotacaoView = {
   id: string
   codigo: string
   comprador?: string
+  empresa?: string
   periodo: string
   convidados: string
   respostas: string
@@ -503,6 +504,7 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
     id: String(c.id),
     codigo: `COT-${new Date().getFullYear()}-${numeroBR(c.numero, 3)}`,
     comprador: c.comprador_nome,
+    empresa: c.empresa?.nome_fantasia || c.empresa?.razao_social || c.empresa_nome,
     periodo: [c.data_abertura ? dataBR(c.data_abertura) : '', c.data_encerramento ? dataBR(c.data_encerramento) : '']
       .filter(Boolean)
       .join(' – '),
@@ -510,7 +512,12 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
     respostas: String(c.total_respostas ?? 0),
     vencedor: '—',
     status: STATUS_COT[c.status] ?? 'Aberta',
-    itens: c.itens,
+    itens: (c.itens ?? []).map((item) => ({
+      ...item,
+      codigo: item.produto_codigo ?? item.codigo,
+      unidade: item.unidade_sigla ?? item.unidade,
+      origem: item.origem ?? item.solicitacao_numero,
+    })),
     fornecedores: c.fornecedores,
   }
 }

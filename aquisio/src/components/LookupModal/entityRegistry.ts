@@ -167,6 +167,11 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     filters: [{ key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL-2024-0101' }, { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' }, { key: 'solicitante', label: 'Solicitante', type: 'lookup', placeholder: 'Selecione o solicitante...', nestedEntity: 'usuarios', nestedTitle: 'Buscar Solicitante' }, { key: 'status', label: 'Status', type: 'select', options: activeStatusOptions }],
   }, async () => (await SolicitacoesService.list()).map((item): LookupRow => ({ id: String(item.id), display: `SOL-${item.numero} - ${item.departamento_nome ?? '—'}`, cells: [`SOL-${item.numero}`, item.departamento_nome ?? '—', item.solicitante_nome ?? '—', item.criado_em ?? '—', item.status], data: { numero: `SOL-${item.numero}`, departamento: item.departamento_nome ?? '', solicitante: item.solicitante_nome ?? '', status: item.status } }))),
 
+  solicitacoes_aprovadas: configWithRows({
+    entityKey: 'solicitacoes_aprovadas', title: 'Buscar Solicitações Aprovadas', headers: ['Número', 'Departamento', 'Solicitante', 'Data', 'Status'], searchPlaceholder: 'Buscar solicitação aprovada...',
+    filters: [{ key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL-2026-0101' }, { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' }],
+  }, async () => (await SolicitacoesService.list()).filter((item) => ['autorizado', 'aprovada'].includes(item.status.toLowerCase())).map((item): LookupRow => ({ id: String(item.id), display: `SOL-${item.numero} - ${item.departamento_nome ?? '—'}`, cells: [`SOL-${item.numero}`, item.departamento_nome ?? '—', item.solicitante_nome ?? '—', item.criado_em ?? '—', item.status], data: { numero: `SOL-${item.numero}`, departamento: item.departamento_nome ?? '', solicitante: item.solicitante_nome ?? '', status: item.status } }))),
+
   // Não há endpoint de transportadoras nem de itens de OC separado na API atual.
   transportadoras: emptyConfig('transportadoras', 'Buscar Transportadora'),
   ordensItens: emptyConfig('ordensItens', 'Buscar Item na OC'),

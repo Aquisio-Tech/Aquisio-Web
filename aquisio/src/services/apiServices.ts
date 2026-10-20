@@ -143,6 +143,9 @@ export type Cotacao = {
   status: string
   observacao?: string | null
   comprador_nome?: string
+  empresa_nome?: string
+  empresa?: { razao_social?: string; nome_fantasia?: string | null }
+  origens?: Array<Record<string, unknown>>
   solicitacao_numero?: number
   total_convidados?: number
   total_respostas?: number

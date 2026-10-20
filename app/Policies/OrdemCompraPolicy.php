@@ -9,17 +9,17 @@ class OrdemCompraPolicy
 {
     public function viewAny(Usuario $user): bool
     {
-        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'comprador', 'gerente', 'contabilidade'], true);
+        return $user->status && ($user->podeOperarCompras() || $user->hasPerfil('contabilidade'));
     }
 
     public function view(Usuario $user, OrdemCompra $ordem): bool
     {
-        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'comprador', 'gerente', 'contabilidade'], true);
+        return $user->status && ($user->podeOperarCompras() || $user->hasPerfil('contabilidade'));
     }
 
     public function create(Usuario $user): bool
     {
-        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'comprador', 'gerente'], true);
+        return $user->podeOperarCompras();
     }
 
     public function update(Usuario $user, OrdemCompra $ordem): bool
@@ -28,7 +28,7 @@ class OrdemCompraPolicy
             return false;
         }
 
-        if (in_array($user->perfil, ['superadmin', 'administrador', 'gerente'], true)) {
+        if ($user->podeGerenciarCompras()) {
             return true;
         }
 
@@ -41,6 +41,6 @@ class OrdemCompraPolicy
 
     public function delete(Usuario $user, OrdemCompra $ordem): bool
     {
-        return $user->status && in_array($user->perfil, ['superadmin', 'administrador', 'gerente'], true);
+        return $user->podeGerenciarCompras();
     }
 }

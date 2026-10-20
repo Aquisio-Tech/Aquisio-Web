@@ -15,6 +15,10 @@ export interface PropostaItem {
   prazoEntrega: string
   garantia: string
   observacao: string
+  codigo?: string
+  unidade?: string
+  origem?: string
+  status?: string
 }
 
 interface PreenchimentoItemModalProps {

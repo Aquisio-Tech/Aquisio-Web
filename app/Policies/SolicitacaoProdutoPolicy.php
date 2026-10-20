@@ -28,7 +28,7 @@ class SolicitacaoProdutoPolicy
 
     public function create(Usuario $user): bool
     {
-        return (bool) $user->status && in_array('solicitacoes.create', $user->permissoes, true);
+        return (bool) $user->status && in_array('solicitacoes.create', $user->permissoes_efetivas, true);
     }
 
     public function update(Usuario $user, SolicitacaoProduto $solicitacao): bool

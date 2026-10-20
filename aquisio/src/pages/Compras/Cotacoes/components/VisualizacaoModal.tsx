@@ -19,8 +19,10 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
   const itens = (cotacao.itens ?? []).map((item, index) => ({
     id: String(item.id ?? index),
     produtoNome: String(item.produto_nome ?? item.nome ?? '—'),
+    codigo: String(item.produto_codigo ?? item.codigo ?? '—'),
+    unidade: String(item.unidade_sigla ?? item.unidade ?? '—'),
     quantidade: String(item.quantidade ?? 0),
-    solicitacaoOrigem: String(item.solicitacao_numero ?? '—'),
+    solicitacaoOrigem: String(item.solicitacao_numero ?? item.origem ?? '—'),
     status: String(item.status ?? '—'),
   }))
   const fornecedores = (cotacao.fornecedores ?? []).map((item, index) => ({
@@ -48,6 +50,7 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
           <FormField label="Período" value={cotacao.periodo} disabled />
           
           <FormField label="Comprador Responsável" value={cotacao.comprador || '—'} disabled />
+          <FormField label="Empresa" value={cotacao.empresa || '—'} disabled />
           <FormField label="Transportadora Recomendada" value="—" disabled />
           <FormField label="Status" value={cotacao.status} disabled />
         </div>
@@ -68,8 +71,10 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
               <thead style={{ background: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
                 <tr>
                   <th style={{ padding: "12px", fontWeight: 600, color: "#334155", width: "80px" }}>Nº Item</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '110px' }}>Código</th>
                     <th style={{ padding: '12px', fontWeight: 600, color: '#334155' }}>Produto</th>
                   <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '90px' }}>Qtd</th>
+                  <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '90px' }}>Unidade</th>
                   <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '150px' }}>Sol. Origem</th>
                   <th style={{ padding: '12px', fontWeight: 600, color: '#334155', width: '90px' }}>Status</th>
                 </tr>
@@ -78,8 +83,10 @@ export default function VisualizacaoModal({ isOpen, onClose, cotacao, onShowHist
                 {itens.map((item, idx) => (
                   <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                     <td style={{ padding: "12px" }}>{idx + 1}</td>
+                    <td style={{ padding: '12px', fontVariantNumeric: 'tabular-nums' }}>{item.codigo}</td>
                       <td style={{ padding: '12px' }}>{item.produtoNome}</td>
                     <td style={{ padding: '12px' }}>{item.quantidade}</td>
+                    <td style={{ padding: '12px' }}>{item.unidade}</td>
                     <td style={{ padding: '12px' }}>{item.solicitacaoOrigem || '-'}</td>
                     <td style={{ padding: '12px' }}>
                       <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '12px', background: item.status === 'Ativo' ? '#dcfce3' : '#fee2e2', color: item.status === 'Ativo' ? '#166534' : '#991b1b' }}>

@@ -44,6 +44,26 @@ class Cotacao extends Model
         return $this->belongsTo(SolicitacaoProduto::class, 'solicitacao_produto_id', 'id');
     }
 
+    public function solicitacoesProduto()
+    {
+        return $this->belongsToMany(
+            SolicitacaoProduto::class,
+            'cotacao_solicitacao_produto',
+            'cotacao_id',
+            'solicitacao_produto_id'
+        );
+    }
+
+    public function solicitacoesProdutoAprovadas()
+    {
+        return $this->solicitacoesProduto()->where('solicitacao_produto.status', 'autorizado');
+    }
+
+    public function solicitacoesProdutoVinculos()
+    {
+        return $this->hasMany(CotacaoSolicitacaoProduto::class, 'cotacao_id', 'id');
+    }
+
     public function compradorResponsavel()
     {
         return $this->belongsTo(Usuario::class, 'comprador_responsavel_id', 'id');

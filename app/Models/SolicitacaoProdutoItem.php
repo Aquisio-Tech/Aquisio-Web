@@ -42,4 +42,9 @@ class SolicitacaoProdutoItem extends Model
     {
         return $this->belongsTo(Produto::class, 'produto_id', 'id');
     }
+
+    public function origensCotacao()
+    {
+        return $this->hasMany(CotacaoItemOrigem::class, 'solicitacao_produto_item_id', 'id');
+    }
 }

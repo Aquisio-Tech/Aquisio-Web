@@ -23,7 +23,8 @@ type PrivateRouteProps = {
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const { isAuthenticated, isLoading, user } = useSession()
   const location = useLocation()
-  const { empresas, initialized, loading, error } = useTenant()
+  const { empresas, empresa, estabelecimento, initialized, loading, error } = useTenant()
+  const requiresOperationalContext = ['/solicitacoes', '/cotacoes', '/ordens-compra', '/notas-fiscais'].some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))
 
   if (isLoading) {
     return <GlobalLoader />
@@ -37,6 +38,11 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
     if (!initialized || loading) return <GlobalLoader />
     if (error) return <div role="alert" style={{ padding: 24 }}>Não foi possível determinar o contexto da empresa: {error}</div>
     if (!empresas.some((empresa) => Array.isArray(empresa.estabelecimentos) && empresa.estabelecimentos.length > 0)) return <Navigate to="/onboarding/empresa" replace state={{ from: location.pathname }} />
+  }
+
+  if (requiresOperationalContext && (!empresa || !estabelecimento)) {
+    if (!initialized || loading) return <GlobalLoader />
+    return <div role="alert" style={{ padding: 24 }}>Selecione uma empresa e um estabelecimento para operar.</div>
   }
 
   return children ?? <Outlet />

@@ -84,6 +84,36 @@ class Usuario extends Authenticatable
     }
 
     /**
+     * Permissões efetivas preservando a identidade global do root.
+     * O contexto de empresa continua sendo aplicado pelas policies e queries.
+     *
+     * @return array<int, string>
+     */
+    public function getPermissoesEfetivasAttribute(): array
+    {
+        $permissions = $this->permissoes;
+
+        if ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin'])) {
+            $permissions = array_values(array_unique(array_merge($permissions, [
+                'solicitacoes.create', 'cotacoes.view', 'cotacoes.manage',
+                'ordens.view', 'ordens.manage', 'ordens.authorize',
+            ])));
+        }
+
+        return $permissions;
+    }
+
+    public function podeOperarCompras(): bool
+    {
+        return $this->status && ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin', 'comprador', 'gerente']));
+    }
+
+    public function podeGerenciarCompras(): bool
+    {
+        return $this->status && ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin', 'gerente']));
+    }
+
+    /**
      * Verifica se o usuário possui algum dos perfis informados.
      */
     public function hasPerfil(string|array $perfis): bool

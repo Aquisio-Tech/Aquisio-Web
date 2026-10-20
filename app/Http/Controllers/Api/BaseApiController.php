@@ -289,6 +289,8 @@ abstract class BaseApiController extends Controller
             'comprador_responsavel_id' => 'usuario',
             'aprovador_id' => 'usuario',
             'departamento_id' => 'departamento',
+            'departamento_solicitante_id' => 'departamento',
+            'usuario_solicitante_id' => 'usuario',
             'categoria_id' => 'categoria',
             'unidade_medida_id' => 'unidade_medida',
             'produto_id' => 'produto',
@@ -391,11 +393,12 @@ abstract class BaseApiController extends Controller
 
     protected function nextNumero(string $table): int
     {
-        $user = Auth::user();
         $context = app(EmpresaContext::class);
-        $empresaId = $context->empresaId() ?? $user?->empresa_id;
-        if ($user === null || $empresaId === null) {
-            throw new \LogicException('Não foi possível determinar o tenant para gerar a numeração.');
+        $empresaId = $context->empresaId();
+        if ($empresaId === null) {
+            throw ValidationException::withMessages([
+                'empresa_id' => ['O contexto da empresa é obrigatório para gerar a numeração.'],
+            ]);
         }
 
         $estabelecimentoId = $context->estabelecimentoId();

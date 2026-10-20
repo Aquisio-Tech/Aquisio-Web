@@ -13,6 +13,7 @@ import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 import ComparacaoModal from './components/ComparacaoModal'
 import IconeBarras from '../../../assets/iconeBarras.svg'
+import { usePermissions } from '../../../hooks/usePermissions'
 
 const STATUS_OPTIONS = [
   { value: 'aberta', label: 'Aberta' },
@@ -22,6 +23,8 @@ const STATUS_OPTIONS = [
 ]
 
 function Cotacoes() {
+  const { canCapability } = usePermissions()
+  const buyerSelectorEnabled = canCapability('buyer')
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<Cotacao[]>([])
   const [loading, setLoading] = useState(true)
@@ -118,21 +121,22 @@ function Cotacoes() {
         cells: [
           { type: 'link', label: c.codigo, onClick: () => handleView(c) },
           c.comprador || '—',
-          c.periodo,
+           c.empresa || '—',
+           c.periodo || '—',
           c.convidados,
           c.respostas,
           c.vencedor,
           c.vencedor && c.vencedor !== '—' ? 'F-001' : '—',
-          { type: 'status', label: c.status, variant }
+           { type: 'status', label: c.status, variant }
         ]
       }
     })
 
     return allRowsAsDataTableRow.filter((row) => {
       const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
-      const comprador = String(row.cells[1])
-      const venc = String(row.cells[5])
-      const status = typeof row.cells[7] === 'object' && 'label' in row.cells[7] ? row.cells[7].label : String(row.cells[7])
+       const comprador = String(row.cells[1])
+       const venc = String(row.cells[6])
+       const status = typeof row.cells[8] === 'object' && 'label' in row.cells[8] ? row.cells[8].label : String(row.cells[8])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.comprador) {
@@ -163,8 +167,8 @@ function Cotacoes() {
         </div>
       )}
 
-      <DataTable 
-        headers={['Nº Cotação', 'Comprador Responsável', 'Abertura / Encerramento', 'Enviadas', 'Respostas', 'Fornecedor Vencedor', 'Cód. Fornecedor', 'Status']} 
+       <DataTable
+         headers={['Nº Cotação', 'Comprador Responsável', 'Empresa', 'Abertura / Encerramento', 'Enviadas', 'Respostas', 'Fornecedor Vencedor', 'Cód. Fornecedor', 'Status']}
         rows={filtered} 
         onEdit={handleEdit}
         actions={[{ icon: IconeBarras, title: 'Comparar Propostas', onClick: (id) => {
@@ -201,6 +205,7 @@ function Cotacoes() {
         onClose={() => setCadastroOpen(false)}
         onOpenLookup={handleOpenLookup}
         onOpenLookupMulti={handleOpenLookupMulti}
+        buyerSelectorEnabled={buyerSelectorEnabled}
         onSave={async (data) => {
           await CotacoesService.create(data)
           loadData()
