@@ -82,10 +82,10 @@ function UnidadesMedida() {
     }))
 
     return allRowsAsDataTableRow.filter((row) => {
-      const codigo = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const codigo = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const sigla = String(row.cells[1])
       const desc = String(row.cells[2])
-      const status = typeof row.cells[3] === 'object' && 'label' in row.cells[3] ? row.cells[3].label : String(row.cells[3])
+      const status = typeof row.cells[3] === 'object' && row.cells[3] !== null && 'label' in row.cells[3] ? row.cells[3].label : String(row.cells[3] ?? '')
 
       if (filters.codigo && !codigo.toLowerCase().includes(filters.codigo.toLowerCase())) return false
       if (filters.sigla && !sigla.toLowerCase().includes(filters.sigla.toLowerCase())) return false

@@ -45,6 +45,7 @@ class CotacaoController extends BaseApiController
             ->selectRaw('(SELECT f2.razao_social FROM cotacao_proposta cp2 JOIN cotacao_fornecedor cf2 ON cf2.id = cp2.cotacao_fornecedor_id JOIN fornecedor f2 ON f2.id = cf2.fornecedor_id WHERE cf2.cotacao_id = cotacao.id AND cp2.vencedora = 1 AND cp2.deletado_em IS NULL LIMIT 1) as vencedor_nome')
             ->selectRaw('(SELECT f2.id FROM cotacao_proposta cp2 JOIN cotacao_fornecedor cf2 ON cf2.id = cp2.cotacao_fornecedor_id JOIN fornecedor f2 ON f2.id = cf2.fornecedor_id WHERE cf2.cotacao_id = cotacao.id AND cp2.vencedora = 1 AND cp2.deletado_em IS NULL LIMIT 1) as vencedor_id')
             ->withCount([
+                'itens as total_itens',
                 // CotacaoFornecedor usa SoftDeletes: escopo global ja exclui removidos.
                 'fornecedores as total_convidados',
                 'fornecedores as total_respostas' => fn ($q) => $q->where('cotacao_fornecedor.status_convite', 'respondido'),
@@ -57,20 +58,20 @@ class CotacaoController extends BaseApiController
     {
         return [
             'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('cotacao', 'numero')->whereNull('deletado_em')],
-            'solicitacao_produto_id' => ['required_without_all:solicitacoes_produto_ids,solicitacao_produto_ids', 'nullable', 'integer', 'exists:solicitacao_produto,id'],
-            'solicitacao_produto_ids' => ['sometimes', 'array', 'min:1'],
+            'solicitacao_produto_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto,id'],
+            'solicitacao_produto_ids' => ['sometimes', 'nullable', 'array'],
             'solicitacao_produto_ids.*' => ['integer', 'distinct', 'exists:solicitacao_produto,id'],
-            'solicitacoes_produto_ids' => ['sometimes', 'array', 'min:1'],
+            'solicitacoes_produto_ids' => ['sometimes', 'nullable', 'array'],
             'solicitacoes_produto_ids.*' => ['integer', 'distinct', 'exists:solicitacao_produto,id'],
             'comprador_responsavel_id' => ['sometimes', 'nullable', 'integer', 'exists:usuario,id'],
             'data_abertura' => ['sometimes', 'nullable', 'date', 'after_or_equal:today'],
             'data_encerramento' => ['nullable', 'date', 'after:data_abertura', 'after:today'],
             'status' => ['sometimes', 'in:aberto'],
             'observacao' => ['nullable', 'string'],
-            'fornecedores' => ['required', 'array', 'min:1'],
+            'fornecedores' => ['sometimes', 'nullable', 'array'],
             'fornecedores.*' => ['integer', 'exists:fornecedor,id'],
-            'itens' => ['sometimes', 'array', 'min:1'],
-            'itens.*.solicitacao_produto_item_id' => ['required_with:itens', 'integer', 'distinct', 'exists:solicitacao_produto_item,id'],
+            'itens' => ['sometimes', 'nullable', 'array'],
+            'itens.*.solicitacao_produto_item_id' => ['required_with:itens', 'integer', 'exists:solicitacao_produto_item,id'],
             'itens.*.produto_id' => ['required_with:itens', 'integer', 'exists:produto,id'],
             'itens.*.quantidade_solicitada' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.condicao_pagamento_sugerida_id' => ['nullable', 'integer', 'exists:condicao_pagamento,id'],
@@ -81,20 +82,20 @@ class CotacaoController extends BaseApiController
     protected function updateRules(int $id): array
     {
         return [
-            'solicitacao_produto_id' => ['sometimes', 'integer', 'exists:solicitacao_produto,id'],
-            'solicitacao_produto_ids' => ['sometimes', 'array', 'min:1'],
+            'solicitacao_produto_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto,id'],
+            'solicitacao_produto_ids' => ['sometimes', 'nullable', 'array'],
             'solicitacao_produto_ids.*' => ['integer', 'distinct', 'exists:solicitacao_produto,id'],
-            'solicitacoes_produto_ids' => ['sometimes', 'array', 'min:1'],
+            'solicitacoes_produto_ids' => ['sometimes', 'nullable', 'array'],
             'solicitacoes_produto_ids.*' => ['integer', 'distinct', 'exists:solicitacao_produto,id'],
             'comprador_responsavel_id' => ['sometimes', 'integer', 'exists:usuario,id'],
             'data_abertura' => ['sometimes', 'nullable', 'date', 'after_or_equal:today'],
             'data_encerramento' => ['sometimes', 'nullable', 'date', Rule::when($this->isClosingStatusTransition($id), ['after_or_equal:data_abertura', 'after_or_equal:today'], ['after:data_abertura', 'after:today'])],
             'status' => ['sometimes', 'string', Rule::in($this->allowedStatusTransitions($id))],
             'observacao' => ['sometimes', 'nullable', 'string'],
-            'fornecedores' => ['sometimes', 'array'],
+            'fornecedores' => ['sometimes', 'nullable', 'array'],
             'fornecedores.*' => ['integer', 'exists:fornecedor,id'],
-            'itens' => ['sometimes', 'array', 'min:1'],
-            'itens.*.solicitacao_produto_item_id' => ['required_with:itens', 'integer', 'distinct', 'exists:solicitacao_produto_item,id'],
+            'itens' => ['sometimes', 'nullable', 'array'],
+            'itens.*.solicitacao_produto_item_id' => ['required_with:itens', 'integer', 'exists:solicitacao_produto_item,id'],
             'itens.*.produto_id' => ['required_with:itens', 'integer', 'exists:produto,id'],
             'itens.*.quantidade_solicitada' => ['required_with:itens', 'numeric', 'gt:0'],
             'itens.*.condicao_pagamento_sugerida_id' => ['nullable', 'integer', 'exists:condicao_pagamento,id'],
@@ -208,7 +209,14 @@ class CotacaoController extends BaseApiController
         $buyer = Usuario::query()->whereKey($data['comprador_responsavel_id'])
             ->where('status', true)->whereNull('deletado_em')->first();
         $buyerBelongsToContext = $buyer?->empresa_id === $context->empresaId()
-            || ($buyer?->isRoot() && Auth::user()?->isRoot());
+            || $buyer?->empresa_id === null
+            || ($buyer?->isRoot() ?? false)
+            || DB::table('usuario_estabelecimento')
+                ->join('estabelecimento', 'estabelecimento.id', '=', 'usuario_estabelecimento.estabelecimento_id')
+                ->where('usuario_estabelecimento.usuario_id', $buyer?->id)
+                ->where('estabelecimento.empresa_id', $context->empresaId())
+                ->where('usuario_estabelecimento.status', true)
+                ->exists();
         if ($buyer === null || ! $buyerBelongsToContext) {
             throw ValidationException::withMessages(['comprador_responsavel_id' => ['O comprador deve pertencer à empresa selecionada e estar ativo.']]);
         }
@@ -226,7 +234,6 @@ class CotacaoController extends BaseApiController
     protected function assertTenantRelations(array $data, bool $requireContext = true): void
     {
         $rootBuyer = isset($data['comprador_responsavel_id'])
-            && Auth::user()?->isRoot()
             && Usuario::query()->whereKey($data['comprador_responsavel_id'])->first()?->isRoot();
 
         if ($rootBuyer) {
@@ -257,54 +264,60 @@ class CotacaoController extends BaseApiController
     protected function afterStore(Model $record, Request $request): void
     {
         $requestIds = $this->requestIdsFromData($request->all());
-        if ($requestIds === []) {
+        if ($requestIds === [] && $record->solicitacao_produto_id) {
             $requestIds = [(int) $record->solicitacao_produto_id];
         }
-        $solicitacoes = SolicitacaoProduto::query()
-            ->with('itens')
-            ->whereIn('id', $requestIds)
-            ->where('status', 'autorizado')
-            ->when(app(EmpresaContext::class)->estabelecimentoId() !== null, fn ($query) => $query->where('estabelecimento_id', app(EmpresaContext::class)->estabelecimentoId()))
-            ->get();
         $empresaId = app(EmpresaContext::class)->empresaId();
-        if ($solicitacoes->count() !== count($requestIds)
-            || $solicitacoes->contains(fn (SolicitacaoProduto $solicitacao): bool => (int) $solicitacao->empresa_id !== (int) $empresaId)) {
-            throw ValidationException::withMessages([
-                'solicitacoes_produto_ids' => ['Todas as solicitações devem pertencer à empresa e estar autorizadas.'],
-            ]);
+
+        if ($requestIds !== []) {
+            $solicitacoes = SolicitacaoProduto::query()
+                ->with('itens')
+                ->whereIn('id', $requestIds)
+                ->where('status', 'autorizado')
+                ->when(app(EmpresaContext::class)->estabelecimentoId() !== null, fn ($query) => $query->where('estabelecimento_id', app(EmpresaContext::class)->estabelecimentoId()))
+                ->get();
+            if ($solicitacoes->count() !== count($requestIds)
+                || $solicitacoes->contains(fn (SolicitacaoProduto $solicitacao): bool => (int) $solicitacao->empresa_id !== (int) $empresaId)) {
+                throw ValidationException::withMessages([
+                    'solicitacoes_produto_ids' => ['Todas as solicitações devem pertencer à empresa e estar autorizadas.'],
+                ]);
+            }
+
+            foreach ($requestIds as $requestId) {
+                DB::table('cotacao_solicitacao_produto')->insertOrIgnore([
+                    'cotacao_id' => $record->id,
+                    'solicitacao_produto_id' => $requestId,
+                    'criado_em' => now(),
+                ]);
+            }
+
+            $selectedItems = $request->has('itens') ? (array) $request->input('itens') : null;
+            $this->replaceAggregatedItems($record, $solicitacoes, $selectedItems);
         }
 
         $fornecedorIds = array_values(array_unique(array_map('intval', (array) $request->input('fornecedores', []))));
-        $fornecedores = Fornecedor::query()
-            ->whereIn('id', $fornecedorIds)
-            ->where('empresa_id', $empresaId)
-            ->get();
-        if ($fornecedores->count() !== count($fornecedorIds)) {
-            throw ValidationException::withMessages([
-                'fornecedores' => ['Todos os fornecedores devem pertencer à empresa selecionada.'],
-            ]);
-        }
-
-        foreach ($requestIds as $requestId) {
-            DB::table('cotacao_solicitacao_produto')->insertOrIgnore([
-                'cotacao_id' => $record->id,
-                'solicitacao_produto_id' => $requestId,
-                'criado_em' => now(),
-            ]);
-        }
-
-        $tokens = $this->replaceFornecedores($record, $fornecedorIds);
-        $selectedItems = $request->has('itens') ? (array) $request->input('itens') : null;
-        $this->replaceAggregatedItems($record, $solicitacoes, $selectedItems);
-
-        DB::afterCommit(function () use ($record, $fornecedores, $tokens): void {
-            foreach ($fornecedores as $fornecedor) {
-                $token = $tokens[$fornecedor->id] ?? null;
-                if ($token !== null && filled($fornecedor->email)) {
-                    Mail::to($fornecedor->email)->send(new CotacaoFornecedorMail($record, $fornecedor, $token));
-                }
+        if ($fornecedorIds !== []) {
+            $fornecedores = Fornecedor::query()
+                ->whereIn('id', $fornecedorIds)
+                ->where('empresa_id', $empresaId)
+                ->get();
+            if ($fornecedores->count() !== count($fornecedorIds)) {
+                throw ValidationException::withMessages([
+                    'fornecedores' => ['Todos os fornecedores devem pertencer à empresa selecionada.'],
+                ]);
             }
-        });
+
+            $tokens = $this->replaceFornecedores($record, $fornecedorIds);
+
+            DB::afterCommit(function () use ($record, $fornecedores, $tokens): void {
+                foreach ($fornecedores as $fornecedor) {
+                    $token = $tokens[$fornecedor->id] ?? null;
+                    if ($token !== null && filled($fornecedor->email)) {
+                        Mail::to($fornecedor->email)->send(new CotacaoFornecedorMail($record, $fornecedor, $token));
+                    }
+                }
+            });
+        }
         parent::afterStore($record, $request);
     }
 
@@ -319,20 +332,42 @@ class CotacaoController extends BaseApiController
 
         if ($request->hasAny(['solicitacoes_produto_ids', 'solicitacao_produto_ids', 'solicitacao_produto_id', 'itens'])) {
             $requestIds = $this->requestIdsFromData($request->all());
-            if ($requestIds === []) {
+            if ($requestIds === [] && $request->has('itens')) {
+                $itemSourceIds = collect((array) $request->input('itens'))
+                    ->pluck('solicitacao_produto_item_id')
+                    ->filter()
+                    ->all();
+                if ($itemSourceIds !== []) {
+                    $requestIds = DB::table('solicitacao_produto_item')
+                        ->whereIn('id', $itemSourceIds)
+                        ->pluck('solicitacao_produto_id')
+                        ->unique()
+                        ->all();
+                }
+            }
+            if ($requestIds === [] && $record->solicitacao_produto_id) {
                 $requestIds = [(int) $record->solicitacao_produto_id];
             }
-            $solicitacoes = $this->approvedRequests($requestIds);
-            $record->forceFill(['solicitacao_produto_id' => $requestIds[0]])->save();
-            DB::table('cotacao_solicitacao_produto')->where('cotacao_id', $record->id)->delete();
-            foreach ($requestIds as $requestId) {
-                DB::table('cotacao_solicitacao_produto')->insert([
-                    'cotacao_id' => $record->id,
-                    'solicitacao_produto_id' => $requestId,
-                    'criado_em' => now(),
-                ]);
+            if ($requestIds !== []) {
+                $solicitacoes = $this->approvedRequests($requestIds);
+                if (count($requestIds) > 0) {
+                    $record->forceFill(['solicitacao_produto_id' => $requestIds[0]])->save();
+                }
+                DB::table('cotacao_solicitacao_produto')->where('cotacao_id', $record->id)->delete();
+                foreach ($requestIds as $requestId) {
+                    DB::table('cotacao_solicitacao_produto')->insert([
+                        'cotacao_id' => $record->id,
+                        'solicitacao_produto_id' => $requestId,
+                        'criado_em' => now(),
+                    ]);
+                }
+                $this->replaceAggregatedItems($record, $solicitacoes, $request->has('itens') ? (array) $request->input('itens') : null);
+            } elseif ($request->has('itens') && empty($request->input('itens'))) {
+                DB::table('cotacao_item_origem')->whereIn('cotacao_item_id', function ($query) use ($record): void {
+                    $query->select('id')->from('cotacao_item')->where('cotacao_id', $record->id);
+                })->delete();
+                CotacaoItem::where('cotacao_id', $record->id)->get()->each->delete();
             }
-            $this->replaceAggregatedItems($record, $solicitacoes, $request->has('itens') ? (array) $request->input('itens') : null);
         }
 
         if ($request->has('fornecedores')) {
@@ -578,8 +613,23 @@ class CotacaoController extends BaseApiController
             ->where('ci.cotacao_id', $record->id)
             ->whereNull('ci.deletado_em')
             ->whereNull('p.deletado_em')
+            ->leftJoin('unidade_medida as um', 'um.id', '=', 'p.unidade_medida_id')
+            ->leftJoin('solicitacao_produto_item as spi', 'spi.id', '=', 'ci.solicitacao_produto_item_id')
+            ->leftJoin('solicitacao_produto as sp', 'sp.id', '=', 'spi.solicitacao_produto_id')
             ->leftJoin('condicao_pagamento as cp', 'cp.id', '=', 'ci.condicao_pagamento_sugerida_id')
-            ->select('ci.id', 'ci.solicitacao_produto_item_id', 'ci.produto_id', 'p.codigo as produto_codigo', 'p.nome as produto_nome', 'ci.quantidade_solicitada', 'ci.condicao_pagamento_sugerida_id', 'cp.descricao as condicao_pagamento_sugerida_label', 'ci.prazo_entrega_sugerido')
+            ->select(
+                'ci.id',
+                'ci.solicitacao_produto_item_id',
+                'ci.produto_id',
+                'p.codigo as produto_codigo',
+                'p.nome as produto_nome',
+                'um.sigla as unidade_sigla',
+                'sp.numero as solicitacao_numero',
+                'ci.quantidade_solicitada',
+                'ci.condicao_pagamento_sugerida_id',
+                'cp.descricao as condicao_pagamento_sugerida_label',
+                'ci.prazo_entrega_sugerido'
+            )
             ->get();
 
         $record->load(['compradorResponsavel', 'empresa', 'solicitacoesProdutoAprovadas']);

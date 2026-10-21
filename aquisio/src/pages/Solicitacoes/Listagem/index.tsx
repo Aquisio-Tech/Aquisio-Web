@@ -140,10 +140,10 @@ function SolicitacoesListagem() {
     })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const depto = String(row.cells[1])
       const solic = String(row.cells[2])
-      const status = typeof row.cells[5] === 'object' && 'label' in row.cells[5] ? row.cells[5].label : String(row.cells[5])
+      const status = typeof row.cells[5] === 'object' && row.cells[5] !== null && 'label' in row.cells[5] ? row.cells[5].label : String(row.cells[5] ?? '')
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.departamento) {

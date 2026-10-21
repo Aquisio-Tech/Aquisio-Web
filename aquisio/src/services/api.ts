@@ -18,6 +18,10 @@ export class ApiError extends Error {
   }
 }
 
+export type ApiRequestOptions = RequestInit & {
+  includeTenantContext?: boolean
+}
+
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
 }
@@ -85,30 +89,33 @@ export function getCsrfHeaders(): Record<string, string> {
   return token ? { 'X-XSRF-TOKEN': token } : {}
 }
 
-export async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
-  const headers = new Headers(options?.headers)
-  if (options?.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+export async function apiRequest<T>(path: string, options?: ApiRequestOptions): Promise<T> {
+  const { includeTenantContext = true, ...requestOptions } = options ?? {}
+  const headers = new Headers(requestOptions.headers)
+  if (requestOptions.body && !(requestOptions.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
-  const method = (options?.method ?? 'GET').toUpperCase()
+  const method = (requestOptions.method ?? 'GET').toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     await ensureCsrfCookie()
     const token = csrfToken()
     if (token && !headers.has('X-XSRF-TOKEN')) headers.set('X-XSRF-TOKEN', token)
   }
-  for (const [key, value] of Object.entries(getTenantHeaders())) {
-    if (!headers.has(key)) headers.set(key, value)
+  if (includeTenantContext) {
+    for (const [key, value] of Object.entries(getTenantHeaders())) {
+      if (!headers.has(key)) headers.set(key, value)
+    }
   }
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
-  const callerSignal = options?.signal
+  const callerSignal = requestOptions.signal
   const abortCaller = () => controller.abort()
   callerSignal?.addEventListener('abort', abortCaller, { once: true })
 
   let response: Response
   try {
-    response = await fetch(`${API_URL}${path}`, { credentials: 'include', ...options, headers, signal: controller.signal })
+    response = await fetch(`${API_URL}${path}`, { credentials: 'include', ...requestOptions, headers, signal: controller.signal })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ApiError(`Tempo limite excedido ao acessar ${path}.`, undefined, 'network')

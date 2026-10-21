@@ -99,10 +99,19 @@ function Routes() {
             <Route element={<DashboardLayout />}>
               <Route path="/403" element={<Erro403 />} />
               <Route path="/404" element={<Erro404 />} />
+              <Route path="/ordens" element={<Navigate to="/ordens-compra" replace />} />
+              <Route path="/compras/ordens" element={<Navigate to="/ordens-compra" replace />} />
               <Route path="/compras/ordens-compra" element={<Navigate to="/ordens-compra" replace />} />
               <Route path="/compras/ordens-compra/autorizacoes" element={<Navigate to="/ordens-compra/autorizacoes" replace />} />
               <Route path="/compras/cotacoes" element={<Navigate to="/cotacoes" replace />} />
+              <Route path="/cotacao" element={<Navigate to="/cotacoes" replace />} />
+              <Route path="/solicitacao" element={<Navigate to="/solicitacoes" replace />} />
               <Route path="/compras/autorizacoes" element={<Navigate to="/ordens-compra/autorizacoes" replace />} />
+              <Route path="/usuarios" element={<Navigate to="/cadastros/usuarios" replace />} />
+              <Route path="/fornecedores" element={<Navigate to="/cadastros/fornecedores" replace />} />
+              <Route path="/produtos" element={<Navigate to="/cadastros/produtos" replace />} />
+              <Route path="/departamentos" element={<Navigate to="/cadastros/departamentos" replace />} />
+              <Route path="/categorias" element={<Navigate to="/cadastros/categorias" replace />} />
 
               {PROTECTED_ROUTES.map(({ path, component: Component, permission, requiredRole }) => (
                 <Route

@@ -6,7 +6,6 @@ import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import AutorizacaoModal from './components/AutorizacaoModal'
 
-import IconeAutorizarOC from '../../../assets/iconeAutorizarOC.svg'
 import { OrdensCompraService } from '../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../services/viewMappers'
 
@@ -162,9 +161,9 @@ function ComprasAutorizacoes() {
       })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const forn = String(row.cells[1])
-      const status = typeof row.cells[4] === 'object' && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4])
+      const status = typeof row.cells[4] === 'object' && row.cells[4] !== null && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4] ?? '')
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.fornecedor && !forn.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
@@ -180,7 +179,7 @@ function ComprasAutorizacoes() {
       <ActionBar
         onReload={loadData}
         primaryLabel="Autorizar Selecionadas"
-        primaryIcon={IconeAutorizarOC}
+        primaryIcon={false}
         onPrimary={handleAutorizarSelecionadas}
         secondaryLabel="Exportar"
         onSecondary={handleExportar}

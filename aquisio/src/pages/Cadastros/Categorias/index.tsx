@@ -87,9 +87,9 @@ function Categorias() {
     }))
 
     return allRowsAsDataTableRow.filter((row) => {
-      const cod = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const cod = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const nome = String(row.cells[1])
-      const status = typeof row.cells[4] === 'object' && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4])
+      const status = typeof row.cells[4] === 'object' && row.cells[4] !== null && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4] ?? '')
 
       if (filters.codigo && !cod.toLowerCase().includes(filters.codigo.toLowerCase())) return false
       if (filters.nome && !nome.toLowerCase().includes(filters.nome.toLowerCase())) return false

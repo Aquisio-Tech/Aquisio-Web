@@ -39,7 +39,7 @@ class UsuarioController extends BaseApiController
                 $userQuery->where('usuario.empresa_id', $empresaId)
                     ->orWhere(function (Builder $rootQuery): void {
                         $rootQuery->where('usuario.perfil', PerfilUsuario::Superadmin->value)
-                            ->whereRaw("LOWER(TRIM(usuario.email)) = 'root@scopi.com'");
+                            ->whereRaw("LOWER(TRIM(usuario.email)) IN ('root@scopi.com', 'root@aquisio.com')");
                     });
             }) : $this->newQuery();
         $query->where(function (Builder $userQuery) use ($empresaId, $actor): void {
@@ -49,7 +49,7 @@ class UsuarioController extends BaseApiController
             if ($actor?->isRoot()) {
                 $userQuery->orWhere(function (Builder $rootQuery): void {
                     $rootQuery->where('usuario.perfil', PerfilUsuario::Superadmin->value)
-                        ->whereRaw("LOWER(TRIM(usuario.email)) = 'root@scopi.com'");
+                        ->whereRaw("LOWER(TRIM(usuario.email)) IN ('root@scopi.com', 'root@aquisio.com')");
                 });
             }
         })
@@ -142,7 +142,7 @@ class UsuarioController extends BaseApiController
 
         if (array_key_exists('email', $data)) {
             $requestedEmail = mb_strtolower(trim((string) $data['email']));
-            $changesToRootEmail = $requestedEmail === 'root@scopi.com';
+            $changesToRootEmail = in_array($requestedEmail, ['root@scopi.com', 'root@aquisio.com'], true);
             $changesRootEmail = $target?->isRoot() && $requestedEmail !== mb_strtolower(trim((string) $target->email));
 
             if ((! $actor?->isRoot() && $changesToRootEmail) || (! $actor?->isRoot() && $changesRootEmail)) {

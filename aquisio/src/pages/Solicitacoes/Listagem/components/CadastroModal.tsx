@@ -196,18 +196,10 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                 error={fieldErrors.solicitanteNome}
                 type="lookup"
                 value={form.solicitanteNome}
-                onChange={(v) => setForm(prev => ({ ...prev, solicitanteNome: v, solicitanteId: '' }))}
+                onChange={() => {}}
                 placeholder="Buscar solicitante..."
                 lookupEntity="usuarios"
-                onLookup={() => {
-                  onOpenLookup('usuarios', (id, display) => {
-                    setForm(prev => ({ ...prev, solicitanteId: id, solicitanteNome: display }))
-                  })
-                }}
-                 onLookupMatch={(id) => {
-                   setForm(prev => ({ ...prev, solicitanteId: id }))
-                 }}
-                 disabled={!canDelegateCreate}
+                disabled
               />
             </div>
             <div style={{ marginTop: '16px' }}>

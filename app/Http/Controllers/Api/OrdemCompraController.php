@@ -120,25 +120,30 @@ class OrdemCompraController extends BaseApiController
             $data['numero'] = $this->nextNumero('ordem_compra');
         }
 
+        $empresaId = app(EmpresaContext::class)->empresaId();
+
         if (! $isUpdate && empty($data['solicitacao_produto_id'])) {
-            $data['solicitacao_produto_id'] = SolicitacaoProduto::first()?->id ?? 1;
+            $data['solicitacao_produto_id'] = SolicitacaoProduto::where('empresa_id', $empresaId)->first()?->id ?? 1;
         }
 
         if (! $isUpdate && empty($data['comprador_responsavel_id'])) {
-            $data['comprador_responsavel_id'] = auth()->id() ?? Usuario::first()?->id ?? 1;
+            $data['comprador_responsavel_id'] = auth()->id() ?? Usuario::where('empresa_id', $empresaId)->first()?->id ?? 1;
         }
 
         if (empty($data['fornecedor_id']) && ! empty($data['fornecedor'])) {
-            $forn = Fornecedor::where('razao_social', $data['fornecedor'])
-                ->orWhere('nome_fantasia', $data['fornecedor'])
+            $forn = Fornecedor::where('empresa_id', $empresaId)
+                ->where(function ($q) use ($data) {
+                    $q->where('razao_social', $data['fornecedor'])
+                        ->orWhere('nome_fantasia', $data['fornecedor']);
+                })
                 ->first();
             if ($forn) {
                 $data['fornecedor_id'] = $forn->id;
             } else {
-                $data['fornecedor_id'] = Fornecedor::first()?->id ?? 1;
+                $data['fornecedor_id'] = Fornecedor::where('empresa_id', $empresaId)->first()?->id ?? 1;
             }
         } elseif (! $isUpdate && empty($data['fornecedor_id'])) {
-            $data['fornecedor_id'] = Fornecedor::first()?->id ?? 1;
+            $data['fornecedor_id'] = Fornecedor::where('empresa_id', $empresaId)->first()?->id ?? 1;
         }
 
         // Herança automática da Cotação Vencedora quando cotacao_id for informado

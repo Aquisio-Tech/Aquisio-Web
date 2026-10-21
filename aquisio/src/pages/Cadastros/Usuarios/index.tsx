@@ -125,11 +125,11 @@ function Usuarios() {
 
     return allRowsAsDataTableRow.filter((row) => {
       const cells = row.cells
-      const mat = typeof cells[0] === 'object' && 'label' in cells[0] ? cells[0].label : String(cells[0])
+      const mat = typeof cells[0] === 'object' && cells[0] !== null && 'label' in cells[0] ? cells[0].label : String(cells[0] ?? '')
       const nome = String(cells[1])
       const dept = String(cells[3])
       const perfil = String(cells[4])
-      const status = typeof cells[5] === 'object' && 'label' in cells[5] ? cells[5].label : String(cells[5])
+      const status = typeof cells[5] === 'object' && cells[5] !== null && 'label' in cells[5] ? cells[5].label : String(cells[5] ?? '')
 
       if (filters.matricula && !mat.toLowerCase().includes(filters.matricula.toLowerCase())) return false
       if (filters.nome && !nome.toLowerCase().includes(filters.nome.toLowerCase())) return false

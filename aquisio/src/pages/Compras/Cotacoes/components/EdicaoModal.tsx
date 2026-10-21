@@ -8,6 +8,14 @@ import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import '../../../Solicitacoes/Listagem/components/style.css'
 
+type CotacaoUpdatePayload = Partial<Omit<Cotacao, 'fornecedores'>> & {
+  fornecedores?: number[]
+  data_abertura?: string
+  data_encerramento?: string
+  convidados?: string
+  observacao?: string
+}
+
 interface FornecedorConvidado {
   id: string
   nome: string
@@ -23,7 +31,7 @@ interface EdicaoModalProps {
   isOpen: boolean
   onClose: () => void
   cotacao: Cotacao | null
-  onSave: (id: string, data: Partial<Cotacao>) => Promise<void>
+  onSave: (id: string, data: CotacaoUpdatePayload) => Promise<void>
   onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
   onOpenLookupMulti?: (entity: string, selectedItems: { id: string; display: string }[], multiCb: (items: any[]) => void) => void
   onHistory?: () => void

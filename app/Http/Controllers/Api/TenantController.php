@@ -81,8 +81,37 @@ final class TenantController extends BaseApiController
         try {
             $context->resolve($request, $usuario);
         } catch (\Throwable) {
+            if ($usuario->isRoot()) {
+                $primeiraEmpresa = $empresas->first(fn (Empresa $e) => (bool) $e->getAttribute('selectable')) ?? $empresas->first();
+                if ($primeiraEmpresa) {
+                    $matriz = $primeiraEmpresa->estabelecimentos->firstWhere('matriz', true) ?? $primeiraEmpresa->estabelecimentos->first();
+                    $response = [
+                        'data' => $empresas,
+                        'contexto' => [
+                            'empresa' => $primeiraEmpresa,
+                            'estabelecimento' => $matriz,
+                            'empresa_id' => $primeiraEmpresa->id,
+                            'estabelecimento_id' => $matriz?->id,
+                        ],
+                    ];
+                    if ($usuario->empresa_id === null && ! $usuario->isRoot()) {
+                        $response['onboarding_required'] = true;
+                        $response['onboarding_reason'] = 'empresa_nao_configurada';
+                    }
+
+                    return response()->json($response);
+                }
+            }
         }
-        $response = ['data' => $empresas, 'contexto' => ['empresa' => $context->empresa(), 'estabelecimento' => $context->estabelecimento()]];
+        $response = [
+            'data' => $empresas,
+            'contexto' => [
+                'empresa' => $context->empresa(),
+                'estabelecimento' => $context->estabelecimento(),
+                'empresa_id' => $context->empresaId(),
+                'estabelecimento_id' => $context->estabelecimentoId(),
+            ],
+        ];
         if ($usuario->empresa_id === null && ! $usuario->isRoot()) {
             $response['onboarding_required'] = true;
             $response['onboarding_reason'] = 'empresa_nao_configurada';

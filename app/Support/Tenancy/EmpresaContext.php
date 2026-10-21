@@ -30,6 +30,9 @@ final class EmpresaContext
             throw new AccessDeniedHttpException('O estabelecimento informado não corresponde ao contexto da sessão.');
         }
         $empresaId = $headerEmpresaId !== null ? (int) $headerEmpresaId : ($sessionEmpresaId !== null ? (int) $sessionEmpresaId : $usuario->empresa_id);
+        if ($empresaId === null && $usuario->isRoot()) {
+            $empresaId = Empresa::query()->ativaParaContexto()->value('id');
+        }
         if ($empresaId === null) {
             throw ValidationException::withMessages([
                 'empresa_id' => ['Selecione uma empresa antes de acessar este recurso.'],
@@ -62,7 +65,7 @@ final class EmpresaContext
 
         if ($estabelecimentoId !== null) {
             $estabelecimento = $estabelecimentos->whereKey((int) $estabelecimentoId)->first();
-        } elseif (! $usuario->isRoot()) {
+        } else {
             $estabelecimento = $usuarioAdministraEmpresa
                 ? $estabelecimentos->orderByDesc('estabelecimento.matriz')->first()
                 : $estabelecimentos->where('usuario_estabelecimento.principal', true)->first();

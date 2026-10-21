@@ -170,18 +170,35 @@ class SolicitacaoProdutoController extends BaseApiController
 
         $departamento = DB::table('departamento')->where('id', $departamentoId)->where('empresa_id', $empresaId)
             ->where('status', true)->whereNull('deletado_em')->first();
-        $usuario = DB::table('usuario')->where('id', $usuarioId)->where('empresa_id', $empresaId)
+        $usuario = DB::table('usuario')->where('id', $usuarioId)
+            ->where(function ($query) use ($empresaId): void {
+                $query->where('empresa_id', $empresaId)
+                    ->orWhereNull('empresa_id')
+                    ->orWhereExists(function ($sub) use ($empresaId): void {
+                        $sub->select(DB::raw(1))
+                            ->from('usuario_estabelecimento')
+                            ->join('estabelecimento', 'estabelecimento.id', '=', 'usuario_estabelecimento.estabelecimento_id')
+                            ->whereColumn('usuario_estabelecimento.usuario_id', 'usuario.id')
+                            ->where('estabelecimento.empresa_id', $empresaId)
+                            ->where('usuario_estabelecimento.status', true);
+                    });
+            })
             ->where('status', true)->whereNull('deletado_em')->first();
 
         if ($departamento === null) {
             throw ValidationException::withMessages(['departamento_solicitante_id' => ['O departamento deve pertencer à empresa selecionada e estar ativo.']]);
         }
-        if ($usuario === null || (int) $usuario->departamento_id !== $departamentoId) {
+        $isGlobalOrRoot = $usuario !== null && ($usuario->empresa_id === null || in_array(mb_strtolower(trim((string) $usuario->email)), ['root@scopi.com', 'root@aquisio.com'], true));
+        if ($usuario === null || (! $isGlobalOrRoot && $usuario->departamento_id !== null && (int) $usuario->departamento_id !== $departamentoId)) {
             throw ValidationException::withMessages(['usuario_solicitante_id' => ['O usuário deve pertencer à empresa, estar ativo e estar vinculado ao departamento informado.']]);
         }
 
         $gerenteId = $data['gerente_responsavel_id'] ?? null;
-        if ($gerenteId !== null && ! DB::table('usuario')->where('id', $gerenteId)->where('empresa_id', $empresaId)
+        if ($gerenteId !== null && ! DB::table('usuario')->where('id', $gerenteId)
+            ->where(function ($query) use ($empresaId): void {
+                $query->where('empresa_id', $empresaId)
+                    ->orWhereNull('empresa_id');
+            })
             ->where('status', true)->whereNull('deletado_em')->exists()) {
             throw ValidationException::withMessages(['gerente_responsavel_id' => ['O responsável deve pertencer à empresa selecionada e estar ativo.']]);
         }
@@ -199,7 +216,18 @@ class SolicitacaoProdutoController extends BaseApiController
             ->where('spi.solicitacao_produto_id', $record->id)
             ->whereNull('spi.deletado_em')
             ->whereNull('p.deletado_em')
-            ->select('spi.id', 'spi.produto_id', 'p.codigo as produto_codigo', 'p.nome as produto_nome', 'spi.quantidade', 'spi.observacao')
+            ->leftJoin('unidade_medida as um', 'um.id', '=', 'p.unidade_medida_id')
+            ->leftJoin('categoria as cat', 'cat.id', '=', 'p.categoria_id')
+            ->select(
+                'spi.id',
+                'spi.produto_id',
+                'p.codigo as produto_codigo',
+                'p.nome as produto_nome',
+                'um.sigla as unidade_sigla',
+                'cat.nome as categoria_nome',
+                'spi.quantidade',
+                'spi.observacao'
+            )
             ->get();
 
         $record->setRelation('itens', $itens);

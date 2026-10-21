@@ -105,7 +105,7 @@ function OrdensCompraAutorizacoes() {
     })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const forn = String(row.cells[1])
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false

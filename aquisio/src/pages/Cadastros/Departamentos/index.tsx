@@ -100,10 +100,10 @@ function Departamentos() {
     }))
 
     return allRowsAsDataTableRow.filter((row) => {
-      const cod = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const cod = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const nome = String(row.cells[1])
       const gerente = String(row.cells[2])
-      const status = typeof row.cells[3] === 'object' && 'label' in row.cells[3] ? row.cells[3].label : String(row.cells[3])
+      const status = typeof row.cells[3] === 'object' && row.cells[3] !== null && 'label' in row.cells[3] ? row.cells[3].label : String(row.cells[3] ?? '')
 
       if (filters.codigo && !cod.toLowerCase().includes(filters.codigo.toLowerCase())) return false
       if (filters.nome && !nome.toLowerCase().includes(filters.nome.toLowerCase())) return false

@@ -408,11 +408,28 @@ abstract class BaseApiController extends Controller
 
     private function belongsToEmpresa(string $table, mixed $id, int $empresaId): bool
     {
+        if ($table === 'transportadora') {
+            return DB::table('transportadora')->where('id', $id)->where('status', true)->whereNull('deletado_em')->exists();
+        }
+
         $query = DB::table($table)->where('id', $id);
 
-        if (in_array($table, ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
+        if (in_array($table, ['categoria', 'condicao_pagamento', 'unidade_medida', 'modalidade_frete'], true)) {
             $query->where(function ($relationQuery) use ($empresaId): void {
                 $relationQuery->whereNull('empresa_id')->orWhere('empresa_id', $empresaId);
+            });
+        } elseif ($table === 'usuario') {
+            $query->where(function ($userQuery) use ($empresaId): void {
+                $userQuery->where('empresa_id', $empresaId)
+                    ->orWhereNull('empresa_id')
+                    ->orWhereExists(function ($sub) use ($empresaId): void {
+                        $sub->select(DB::raw(1))
+                            ->from('usuario_estabelecimento')
+                            ->join('estabelecimento', 'estabelecimento.id', '=', 'usuario_estabelecimento.estabelecimento_id')
+                            ->whereColumn('usuario_estabelecimento.usuario_id', 'usuario.id')
+                            ->where('estabelecimento.empresa_id', $empresaId)
+                            ->where('usuario_estabelecimento.status', true);
+                    });
             });
         } else {
             $query->where('empresa_id', $empresaId);

@@ -71,6 +71,7 @@ export const tenantService = {
   async select(empresaId: number, estabelecimentoId?: number): Promise<EffectiveTenantContext> {
     const response = await apiRequest<{ data: EffectiveTenantContext }>('/auth/contexto', {
       method: 'POST',
+      includeTenantContext: false,
       body: JSON.stringify({ empresa_id: empresaId, estabelecimento_id: estabelecimentoId }),
     })
     return response.data

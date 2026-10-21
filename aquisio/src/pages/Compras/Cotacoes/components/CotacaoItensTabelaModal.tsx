@@ -5,6 +5,7 @@ import DataTable, { DataTableRow } from '../../../../components/DataTable'
 import HistoryModal from '../../../../components/HistoryModal'
 import CotacaoItemModal from './CotacaoItemModal'
 import CotacaoItemFormModal, { CotacaoItemData } from './CotacaoItemFormModal'
+import ImportarItensSolicitacaoModal from './ImportarItensSolicitacaoModal'
 import IconeCotacoes from '../../../../assets/iconeCotacoes.svg'
 import IconeDownload from '../../../../assets/iconeDownload.svg'
 import IconeInserir from '../../../../assets/iconeInserir.svg'
@@ -12,13 +13,23 @@ import IconeInserir from '../../../../assets/iconeInserir.svg'
 interface Props {
   isOpen: boolean
   onClose: () => void
+  cotacao?: any
   itens: any[]
-  onSaveItem: (items: any[]) => void
+  onSaveItem: (items: any[]) => Promise<void> | void
   onOpenLookup: (entity: string, onSelect: (id: string, display: string) => void) => void
   onHistory?: () => void
 }
 
-export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSaveItem, onOpenLookup, onHistory }: Props) {
+export default function CotacaoItensTabelaModal({
+  isOpen,
+  onClose,
+  cotacao,
+  itens,
+  onSaveItem,
+  onOpenLookup,
+  onHistory,
+}: Props) {
+  const [importModalOpen, setImportModalOpen] = useState(false)
   const [bulkModalOpen, setBulkModalOpen] = useState(false)
   const [singleModalOpen, setSingleModalOpen] = useState(false)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
@@ -64,31 +75,42 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
     setBulkModalOpen(false)
   }
 
+  const handleImportItems = async (importedItems: any[]) => {
+    const updated = [...itens, ...importedItems]
+    await onSaveItem(updated)
+  }
+
   // Calculate totals
   const totalQuantidade = itens.reduce((acc, item) => {
-    return acc + (parseFloat(String(item.quantidade || 0)) || 0)
+    return acc + (parseFloat(String(item.quantidade_solicitada || item.quantidade || 0)) || 0)
   }, 0)
 
   const tableHeaders = [
     'Nº Item',
+    'Código',
     'Produto',
     'Solicitação Origem',
     'Qtd em Cotação',
+    'Condição Sugerida',
+    'Prazo Sugerido',
     'Status',
-    'Ações'
+    'Ações',
   ]
 
   const tableRows: DataTableRow[] = itens.map((item, idx) => ({
     id: item.id || String(idx),
     cells: [
       String(idx + 1),
-      item.produtoNome || '—',
-      item.solicitacaoOrigem || 'Manual',
-      `${item.quantidade || 1} ${item.unidade || 'UN'}`,
+      item.produto_codigo || item.codigo || '—',
+      item.produtoNome || item.produto_nome || item.nome || '—',
+      item.solicitacaoOrigem || item.origem || (item.solicitacao_numero ? `SOL-${item.solicitacao_numero}` : 'Manual'),
+      `${item.quantidade_solicitada || item.quantidade || 1} ${item.unidade_sigla || item.unidade || 'UN'}`,
+      item.condicao_pagamento_sugerida_label || item.condicaoPagamentoLabel || '—',
+      item.prazo_entrega_sugerido ? `${item.prazo_entrega_sugerido} dias` : '—',
       {
         type: 'status',
         label: item.status || 'Ativo',
-        variant: item.status === 'Cancelado' ? 'danger' : 'success'
+        variant: item.status === 'Cancelado' ? 'danger' : 'success',
       },
       (
         <div key={`actions-${idx}`} style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -112,7 +134,7 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
               e.stopPropagation()
               setSelectedItemHistory({
                 id: String(item.id || idx + 1),
-                nome: item.produtoNome || `Item #${idx + 1}`,
+                nome: item.produtoNome || item.produto_nome || `Item #${idx + 1}`,
               })
               setItemHistoryOpen(true)
             }}
@@ -131,7 +153,7 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
               color: 'var(--color-error, #dc2626)',
               border: '1px solid var(--color-error-border, #fca5a5)',
               borderRadius: 'var(--radius-control, 4px)',
-              cursor: 'pointer'
+              cursor: 'pointer',
             }}
             onClick={(e) => {
               e.stopPropagation()
@@ -143,19 +165,21 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
             Excluir
           </button>
         </div>
-      )
-    ]
+      ),
+    ],
   }))
+
+  const modalTitle = cotacao?.codigo ? `Itens da Cotação - ${cotacao.codigo}` : 'Itens da Cotação'
 
   return (
     <>
       <Modal
-        isOpen={isOpen && !singleModalOpen && !bulkModalOpen}
+        isOpen={isOpen && !singleModalOpen && !bulkModalOpen && !importModalOpen}
         onClose={onClose}
-        title="Itens da Cotação"
+        title={modalTitle}
         icon={IconeCotacoes}
         onHistory={onHistory}
-        width="980px"
+        width="1060px"
         footer={
           <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
             <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={onClose}>Fechar</button>
@@ -171,7 +195,7 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
           border: '1px solid #e2e8f0',
           borderRadius: '10px',
           padding: '12px 16px',
-          marginBottom: '16px'
+          marginBottom: '16px',
         }}>
           <div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Total de Linhas</div>
@@ -184,22 +208,37 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
           <div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Situação do Lote</div>
             <div style={{ fontSize: '16px', fontWeight: 700, color: itens.length > 0 ? '#16a34a' : '#94a3b8' }}>
-              {itens.length > 0 ? 'Disponível para Propostas' : 'Aguardando Itens'}
+              {itens.length > 0 ? 'Disponível para Propostas' : 'Aguardando Importação de Itens'}
             </div>
           </div>
         </div>
 
         {/* Action Header */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn-primary"
-              onClick={handleOpenNewItem}
-              style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}
+              onClick={() => setImportModalOpen(true)}
+              style={{
+                padding: '8px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontWeight: 600,
+                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+              }}
             >
               <img src={IconeInserir} alt="" style={{ width: '16px', filter: 'brightness(0) invert(1)' }} />
-              + Inserir Item
+              + Importar Itens de Solicitações
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleOpenNewItem}
+              style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
+            >
+              + Inserir Item Avulso
             </button>
             <button
               type="button"
@@ -221,8 +260,8 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
         </div>
 
         {itens.length === 0 ? (
-          <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '8px', fontSize: '13px' }}>
-            Nenhum item em cotação. Clique em <strong>+ Inserir Item</strong> acima para incluir produtos.
+          <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '8px', fontSize: '13px' }}>
+            Nenhum item em cotação. Clique em <strong>+ Importar Itens de Solicitações</strong> acima para trazer os itens autorizados.
           </div>
         ) : (
           <DataTable
@@ -231,6 +270,13 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
           />
         )}
       </Modal>
+
+      {/* Import Modal */}
+      <ImportarItensSolicitacaoModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImport={handleImportItems}
+      />
 
       <CotacaoItemFormModal
         isOpen={singleModalOpen}
@@ -298,20 +344,20 @@ export default function CotacaoItensTabelaModal({ isOpen, onClose, itens, onSave
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
-            textAlign: 'left'
+            textAlign: 'left',
           }}>
             <div>
               <span style={{ color: '#64748b', fontWeight: 600 }}>Produto: </span>
-              <strong style={{ color: '#0f172a' }}>{itemToDelete.item.produtoNome || '—'}</strong>
+              <strong style={{ color: '#0f172a' }}>{itemToDelete.item.produtoNome || itemToDelete.item.produto_nome || '—'}</strong>
             </div>
             <div>
               <span style={{ color: '#64748b', fontWeight: 600 }}>Quantidade: </span>
-              <span style={{ color: '#0f172a' }}>{itemToDelete.item.quantidade || 1} {itemToDelete.item.unidade || 'UN'}</span>
+              <span style={{ color: '#0f172a' }}>{itemToDelete.item.quantidade_solicitada || itemToDelete.item.quantidade || 1} {itemToDelete.item.unidade_sigla || itemToDelete.item.unidade || 'UN'}</span>
             </div>
-            {itemToDelete.item.solicitacaoOrigem && (
+            {(itemToDelete.item.solicitacaoOrigem || itemToDelete.item.origem) && (
               <div>
                 <span style={{ color: '#64748b', fontWeight: 600 }}>Origem: </span>
-                <span style={{ color: '#334155' }}>{itemToDelete.item.solicitacaoOrigem}</span>
+                <span style={{ color: '#334155' }}>{itemToDelete.item.solicitacaoOrigem || itemToDelete.item.origem}</span>
               </div>
             )}
           </div>

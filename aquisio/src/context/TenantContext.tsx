@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { authService } from '../services/authService'
 import { ApiError, clearTenantContext, readTenantContext } from '../services/api'
 import { normalizeEmpresa, tenantService, type Empresa, type Estabelecimento } from '../services/tenantService'
@@ -29,6 +29,9 @@ function persistTenantContext(value: { empresaId: number; estabelecimentoId?: nu
 export function TenantProvider({ children }: { children: ReactNode }) {
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [selected, setSelected] = useState<{ empresaId: number; estabelecimentoId?: number } | null>(() => readTenantContext())
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
+
   const [loading, setLoading] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,47 +40,59 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (!authService.isAuthenticated()) {
       setLoading(false)
       setInitialized(true)
-       setEmpresas([])
-       setSelected(null)
-       clearTenantContext()
+      setEmpresas([])
+      setSelected(null)
+      clearTenantContext()
       return
     }
     setLoading(true)
     setError(null)
     try {
-         const result = await tenantService.list()
-         const data = result.empresas
-         setEmpresas(data)
-         const serverContext = result.contexto
-         const serverSelected = serverContext?.empresa_id && serverContext?.estabelecimento_id
-           ? { empresaId: serverContext.empresa_id, estabelecimentoId: serverContext.estabelecimento_id }
-           : null
-         const effectiveSelected = serverSelected ?? selected
-         const current = effectiveSelected && data.find((item) => item.id === effectiveSelected.empresaId && item.selectable !== false)
-         const empresa = current ?? data.find((item) => item.selectable !== false)
-        if (empresa) {
-          const estabelecimentos = Array.isArray(empresa.estabelecimentos) ? empresa.estabelecimentos : []
-           const estabelecimentoSelecionado = effectiveSelected && current
-             ? estabelecimentos.find((item) => item.id === effectiveSelected.estabelecimentoId)
-            : undefined
-          const estabelecimento = estabelecimentoSelecionado ?? estabelecimentos.find((item) => item.matriz) ?? estabelecimentos[0]
-          const next = { empresaId: empresa.id, estabelecimentoId: estabelecimento?.id }
-           if (!selected || selected.empresaId !== next.empresaId || selected.estabelecimentoId !== next.estabelecimentoId) {
-            setSelected(next)
-            persistTenantContext(next)
+      const result = await tenantService.list()
+      const data = result.empresas
+      setEmpresas(data)
+
+      const serverContext = result.contexto as any
+      const serverEmpresaId = serverContext?.empresa_id ?? serverContext?.empresa?.id
+      const serverEstabelecimentoId = serverContext?.estabelecimento_id ?? serverContext?.estabelecimento?.id
+      const serverSelected = serverEmpresaId && serverEstabelecimentoId
+        ? { empresaId: Number(serverEmpresaId), estabelecimentoId: Number(serverEstabelecimentoId) }
+        : null
+
+      const currentStored = selectedRef.current ?? readTenantContext()
+      const effectiveSelected = serverSelected ?? currentStored
+      const current = effectiveSelected && data.find((item) => item.id === effectiveSelected.empresaId && item.selectable !== false)
+      const empresa = current ?? data.find((item) => item.selectable !== false)
+
+      if (empresa) {
+        const estabelecimentos = Array.isArray(empresa.estabelecimentos) ? empresa.estabelecimentos : []
+        const estabelecimentoSelecionado = effectiveSelected && current
+          ? estabelecimentos.find((item) => item.id === effectiveSelected.estabelecimentoId)
+          : undefined
+        const estabelecimento = estabelecimentoSelecionado ?? estabelecimentos.find((item) => item.matriz) ?? estabelecimentos[0]
+        const next = { empresaId: empresa.id, estabelecimentoId: estabelecimento?.id }
+
+        if (!currentStored || currentStored.empresaId !== next.empresaId || currentStored.estabelecimentoId !== next.estabelecimentoId) {
+          setSelected(next)
+          persistTenantContext(next)
         } else {
-          setSelected(null)
-          clearTenantContext()
+          persistTenantContext(next)
         }
-       }
+      } else {
+        setSelected(null)
+        clearTenantContext()
+      }
     } catch (cause) {
       const message = cause instanceof ApiError
         ? cause.message
         : cause instanceof Error ? cause.message : 'Erro desconhecido ao carregar os contextos.'
       console.error('Falha ao carregar contexto de tenant.', cause)
       setError(message)
-    } finally { setLoading(false); setInitialized(true) }
-  }, [selected])
+    } finally {
+      setLoading(false)
+      setInitialized(true)
+    }
+  }, [])
 
   const applyOnboardingContext = useCallback((empresa: Empresa, estabelecimento: Estabelecimento) => {
     const normalizedEmpresa = normalizeEmpresa(empresa)

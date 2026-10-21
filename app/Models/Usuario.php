@@ -95,7 +95,7 @@ class Usuario extends Authenticatable
 
         if ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin'])) {
             $permissions = array_values(array_unique(array_merge($permissions, [
-                'solicitacoes.create', 'cotacoes.view', 'cotacoes.manage',
+                'solicitacoes.create', 'solicitacoes.create.delegated', 'cotacoes.view', 'cotacoes.manage',
                 'ordens.view', 'ordens.manage', 'ordens.authorize',
             ])));
         }
@@ -129,7 +129,7 @@ class Usuario extends Authenticatable
     public function isRoot(): bool
     {
         return $this->perfil === PerfilUsuario::Superadmin->value
-            && mb_strtolower(trim((string) $this->email)) === 'root@scopi.com';
+            && in_array(mb_strtolower(trim((string) $this->email)), ['root@scopi.com', 'root@aquisio.com'], true);
     }
 
     public function canViewAllSolicitacoes(): bool

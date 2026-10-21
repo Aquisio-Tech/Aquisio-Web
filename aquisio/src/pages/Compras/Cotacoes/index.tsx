@@ -13,6 +13,7 @@ import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 import ComparacaoModal from './components/ComparacaoModal'
 import CotacaoItensTabelaModal from './components/CotacaoItensTabelaModal'
+import IconeCotacoes from '../../../assets/iconeCotacoes.svg'
 import IconeBarras from '../../../assets/iconeBarras.svg'
 import IconeOrdensCompra from '../../../assets/iconeOrdensCompra.svg'
 import toast from 'react-hot-toast'
@@ -161,7 +162,7 @@ function Cotacoes() {
         cells: [
           { type: 'link', label: c.codigo, onClick: () => handleView(c) },
           c.comprador || '—',
-           { type: 'link', label: `${(c.itens ?? []).length} item(ns)`, onClick: () => handleOpenItens(c.id) },
+          { type: 'link', label: `${c.totalItens ?? (c.itens ?? []).length} item(ns)`, onClick: () => handleOpenItens(c.id) },
            c.periodo || '—',
           c.convidados,
           c.respostas,
@@ -173,10 +174,10 @@ function Cotacoes() {
     })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
        const comprador = String(row.cells[1])
        const venc = String(row.cells[6])
-       const status = typeof row.cells[8] === 'object' && 'label' in row.cells[8] ? row.cells[8].label : String(row.cells[8])
+       const status = typeof row.cells[8] === 'object' && row.cells[8] !== null && 'label' in row.cells[8] ? row.cells[8].label : String(row.cells[8] ?? '')
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.comprador) {
@@ -212,6 +213,11 @@ function Cotacoes() {
         rows={filtered} 
         onEdit={handleEdit}
         actions={[
+          {
+            icon: IconeCotacoes,
+            title: 'Gerenciar Itens da Cotação',
+            onClick: (id) => void handleOpenItens(id),
+          },
           { icon: IconeBarras, title: 'Comparar Propostas', onClick: (id) => {
             const c = dbRows.find((row) => row.id === id)
             if (c) { setSelectedCot(c); setComparacaoOpen(true) }
@@ -250,8 +256,18 @@ function Cotacoes() {
         onOpenLookupMulti={handleOpenLookupMulti}
         buyerSelectorEnabled={buyerSelectorEnabled}
         onSave={async (data) => {
-          await CotacoesService.create(data)
-          loadData()
+          const created = await CotacoesService.create(data)
+          await loadData()
+          if (created?.id) {
+            try {
+              const full = await CotacoesService.getById(created.id)
+              setSelectedCotForItens(mapCotacaoToView(full))
+            } catch {
+              setSelectedCotForItens(mapCotacaoToView(created))
+            }
+            setItensModalOpen(true)
+            toast.success('Capa criada com sucesso! Agora importe os itens das solicitações autorizadas.')
+          }
         }}
       />
 
@@ -280,9 +296,18 @@ function Cotacoes() {
         <CotacaoItensTabelaModal
           isOpen={itensModalOpen}
           onClose={() => { setItensModalOpen(false); setSelectedCotForItens(null) }}
+          cotacao={selectedCotForItens}
           itens={selectedCotForItens.itens ?? []}
           onSaveItem={async (items) => {
-            await CotacoesService.update(selectedCotForItens.id, { itens: items })
+            const payloadItens = items.map((item) => ({
+              solicitacao_produto_item_id: Number(item.solicitacao_produto_item_id || item.solicitacaoItemId || item.id),
+              produto_id: Number(item.produto_id || item.produtoId),
+              quantidade_solicitada: Number(item.quantidade_solicitada || item.quantidade || 1),
+              condicao_pagamento_sugerida_id: item.condicao_pagamento_sugerida_id ? Number(item.condicao_pagamento_sugerida_id) : undefined,
+              prazo_entrega_sugerido: item.prazo_entrega_sugerido ? Number(item.prazo_entrega_sugerido) : undefined,
+            }))
+            const updated = await CotacoesService.update(selectedCotForItens.id, { itens: payloadItens })
+            setSelectedCotForItens(mapCotacaoToView(updated))
             await loadData()
           }}
           onOpenLookup={handleOpenLookup}

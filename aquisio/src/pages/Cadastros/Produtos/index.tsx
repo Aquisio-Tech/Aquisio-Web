@@ -102,11 +102,11 @@ function Produtos() {
     }))
 
     return allRowsAsDataTableRow.filter((row) => {
-      const cod = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const cod = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const desc = String(row.cells[1])
       const cat = String(row.cells[2])
       const ncm = String(row.cells[4])
-      const status = typeof row.cells[5] === 'object' && 'label' in row.cells[5] ? row.cells[5].label : String(row.cells[5])
+      const status = typeof row.cells[5] === 'object' && row.cells[5] !== null && 'label' in row.cells[5] ? row.cells[5].label : String(row.cells[5] ?? '')
 
       if (filters.codigo && !cod.toLowerCase().includes(filters.codigo.toLowerCase())) return false
       if (filters.descricao && !desc.toLowerCase().includes(filters.descricao.toLowerCase())) return false

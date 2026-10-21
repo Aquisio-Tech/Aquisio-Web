@@ -372,6 +372,7 @@ export type CotacaoView = {
   vencedor: string
   vencedorId?: number | null
   status: 'Aberta' | 'Fechada' | 'Concluída' | 'Cancelada'
+  totalItens?: number
   itens?: Array<Record<string, unknown>>
   fornecedores?: Array<Record<string, unknown>>
   propostas?: Array<Record<string, unknown>>
@@ -389,7 +390,10 @@ export type OrdemCompraView = {
   status: 'Aberto' | 'Autorizado' | 'Enviado' | 'Parcialmente Atendido' | 'Concluído' | 'Cancelado'
   aceiteFornecedor?: 'Pendente' | 'Aceita' | 'Recusada'
   motivoRecusa?: string
+  condicaoPagamento?: string
+  observacao?: string | null
   itens?: Array<Record<string, unknown>>
+  rawOrdem?: OrdemCompra
 }
 
 export type NotaEntradaView = {
@@ -534,13 +538,14 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
     vencedor: vencedorNome || '—',
     vencedorId,
     status: STATUS_COT[c.status] ?? 'Aberta',
+    totalItens: Number((c as any).total_itens ?? (c.itens ?? []).length),
     itens: (c.itens ?? []).map((item) => ({
       ...item,
       codigo: item.produto_codigo ?? item.codigo,
       unidade: item.unidade_sigla ?? item.unidade,
       origem: item.origem ?? item.solicitacao_numero,
     })),
-    fornecedores: c.fornecedores,
+    fornecedores: (c.fornecedores ?? []).filter((fornecedor): fornecedor is Record<string, unknown> => typeof fornecedor === 'object' && fornecedor !== null),
     propostas,
     rawCotacao: c,
   }
@@ -555,6 +560,8 @@ export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
     data: dataBR(o.criado_em),
     valor: moedaBR(o.valor_total),
     status: STATUS_OC[o.status] ?? 'Aberto',
+    observacao: o.observacao,
+    rawOrdem: o,
     itens: o.itens,
   }
 }

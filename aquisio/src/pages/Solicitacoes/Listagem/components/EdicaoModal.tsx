@@ -197,17 +197,10 @@ export default function EdicaoModal({ isOpen, onClose, solicitacao, onSave, onOp
                 error={fieldErrors.solicitanteNome}
                 type="lookup"
                 value={form.solicitanteNome}
-                onChange={(v) => setForm(prev => ({ ...prev, solicitanteNome: v, solicitanteId: '' }))}
+                onChange={() => {}}
                 placeholder="Buscar usuário..."
                 lookupEntity="usuarios"
-                onLookup={() => {
-                  onOpenLookup('usuarios', (id, display) => {
-                    setForm(prev => ({ ...prev, solicitanteId: id, solicitanteNome: display }))
-                  })
-                }}
-                onLookupMatch={(id) => {
-                  setForm(prev => ({ ...prev, solicitanteId: id }))
-                }}
+                disabled
               />
               <FormField
                 label="Status"

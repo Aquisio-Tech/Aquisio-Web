@@ -114,13 +114,13 @@ function Fornecedores() {
     }))
 
     return allRowsAsDataTableRow.filter((row) => {
-      const codigo = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const codigo = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const cnpj = String(row.cells[1])
       const razao = String(row.cells[2])
       const fantasia = String(row.cells[3])
       const cidade = String(row.cells[4])
       const cat = String(row.cells[5])
-      const status = typeof row.cells[6] === 'object' && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6])
+      const status = typeof row.cells[6] === 'object' && row.cells[6] !== null && 'label' in row.cells[6] ? row.cells[6].label : String(row.cells[6] ?? '')
 
       if (filters.codigo && !codigo.toLowerCase().includes(filters.codigo.toLowerCase())) return false
        if (filters.cnpj && !onlyDigits(cnpj).includes(onlyDigits(filters.cnpj))) return false

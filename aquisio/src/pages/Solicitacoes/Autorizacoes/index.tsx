@@ -41,6 +41,7 @@ function SolicitacoesAutorizacoes() {
   const [authOpen, setAuthOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedSol, setSelectedSol] = useState<Solicitacao | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL-2026-001' },
@@ -53,7 +54,16 @@ function SolicitacoesAutorizacoes() {
         setLookupState({ open: true, entity: 'departamentos', cb })
       },
     },
-    { type: 'text', key: 'solicitante', label: 'Solicitante', placeholder: 'Nome do solicitante...' },
+    {
+      type: 'lookup',
+      key: 'solicitante',
+      label: 'Solicitante',
+      placeholder: 'Buscar solicitante...',
+      lookupEntity: 'usuarios',
+      onLookup: (_value, cb) => {
+        setLookupState({ open: true, entity: 'usuarios', cb })
+      },
+    },
   ]
 
   const handleEdit = async (id: string) => {
@@ -104,6 +114,39 @@ function SolicitacoesAutorizacoes() {
     }
   }
 
+  const handleAutorizarSelecionadas = async () => {
+    if (selectedIds.length === 0) {
+      toast.error('Selecione pelo menos uma solicitação para autorizar.')
+      return
+    }
+
+    const solicitacoesParaAutorizar = dbRows.filter(
+      (solicitacao) => selectedIds.includes(solicitacao.id) && solicitacao.status.toLowerCase() === 'aberto',
+    )
+
+    if (solicitacoesParaAutorizar.length === 0) {
+      toast.error('Nenhuma das solicitações selecionadas está com status Aberto para autorização.')
+      return
+    }
+
+    try {
+      setLoading(true)
+      for (const solicitacao of solicitacoesParaAutorizar) {
+        await SolicitacoesService.update(solicitacao.id, {
+          status: 'autorizado',
+          data_autorizacao: new Date().toISOString().split('T')[0],
+        })
+      }
+      setSelectedIds([])
+      toast.success(`${solicitacoesParaAutorizar.length} solicitação(ões) autorizada(s) com sucesso!`)
+      await loadData()
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao autorizar solicitações selecionadas.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const filtered = useMemo(() => {
     // Apenas status aberto e autorizado para mostrar na fila
     const allRowsAsDataTableRow: DataTableRow[] = dbRows
@@ -126,7 +169,7 @@ function SolicitacoesAutorizacoes() {
     })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const depto = String(row.cells[1])
       const solic = String(row.cells[2])
 
@@ -149,13 +192,9 @@ function SolicitacoesAutorizacoes() {
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar
         onReload={loadData}
-        primaryLabel="Analisar Solicitação"
-        primaryIcon={IconeAutorizarSol}
-        onPrimary={() => {
-          const pending = dbRows.find(r => r.status === 'Aberto')
-          if (pending) handleEdit(pending.id)
-          else toast('Nenhuma solicitação pendente para autorizar no momento.')
-        }}
+        primaryLabel="Autorizar Selecionadas"
+        primaryIcon={false}
+        onPrimary={handleAutorizarSelecionadas}
         secondaryLabel="Exportar"
         onSecondary={() => {
           if (filtered.length === 0) return
@@ -192,6 +231,9 @@ function SolicitacoesAutorizacoes() {
       <DataTable
         headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']}
         rows={filtered}
+        hasCheckbox
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
         actions={[
           {
             icon: IconeAutorizarSol,

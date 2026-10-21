@@ -156,10 +156,10 @@ function OrdensCompraListagem() {
     })
 
     return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0])
+      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const comprador = String(row.cells[1])
       const forn = String(row.cells[2])
-      const status = typeof row.cells[7] === 'object' && 'label' in row.cells[7] ? row.cells[7].label : String(row.cells[7])
+      const status = typeof row.cells[7] === 'object' && row.cells[7] !== null && 'label' in row.cells[7] ? row.cells[7].label : String(row.cells[7] ?? '')
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.comprador) {
@@ -282,4 +282,3 @@ function OrdensCompraListagem() {
 }
 
 export default OrdensCompraListagem
-

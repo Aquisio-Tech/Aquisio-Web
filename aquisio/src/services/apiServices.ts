@@ -142,6 +142,8 @@ export type Cotacao = {
   comprador_responsavel_id: number
   data_abertura?: string | null
   data_encerramento?: string | null
+  fornecedores?: Array<Record<string, unknown>> | number[]
+  convidados?: string
   status: string
   observacao?: string | null
   comprador_nome?: string
@@ -151,7 +153,6 @@ export type Cotacao = {
   solicitacao_numero?: number
   total_convidados?: number
   total_respostas?: number
-  fornecedores?: Array<Record<string, unknown>>
   itens?: Array<Record<string, unknown>>
   criado_em?: string
 }

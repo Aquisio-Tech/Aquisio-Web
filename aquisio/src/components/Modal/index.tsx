@@ -70,10 +70,8 @@ export default function Modal({
     }
 
     if (isOpen) {
-      restoreFocusRef.current = document.activeElement as HTMLElement
       activeModals.push(modalId)
       document.addEventListener('keydown', onKeyDown)
-      requestAnimationFrame(() => modalRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')?.focus())
     }
 
     return () => {
@@ -83,10 +81,25 @@ export default function Modal({
           activeModals.splice(index, 1)
         }
         document.removeEventListener('keydown', onKeyDown)
-        restoreFocusRef.current?.focus()
       }
     }
   }, [isOpen, titleId])
+
+  useEffect(() => {
+    if (!isOpen) {
+      return
+    }
+
+    restoreFocusRef.current = document.activeElement as HTMLElement
+    const focusFrame = requestAnimationFrame(() => {
+      modalRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')?.focus()
+    })
+
+    return () => {
+      cancelAnimationFrame(focusFrame)
+      restoreFocusRef.current?.focus()
+    }
+  }, [isOpen])
 
   if (!isOpen) return null
 

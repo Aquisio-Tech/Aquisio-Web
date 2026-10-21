@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect, Fragment, type ReactNode, type CSSProperties } from 'react'
 import IconeEditar from '../../assets/iconeEditar.svg'
 import IconeAtualizar from '../../assets/iconeAtualizar.svg'
+import IconeApagar from '../../assets/iconeApagar.svg'
 import StatusPill, { StatusPillType } from '../StatusPill'
 import {
   useReactTable,
@@ -372,7 +373,7 @@ function DataTable({
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end', paddingRight: '4px' }}>
            <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar visualização da tabela" aria-label="Restaurar visualização da tabela">
-            <img src={IconeAtualizar} alt="Restaurar" className="dt__reset-icon" />
+            <img src={IconeApagar} alt="Apagar personalizações" className="dt__reset-icon" />
           </button>
         </div>
       ),
@@ -398,7 +399,7 @@ function DataTable({
       header: () => (
         <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
              <button type="button" className="dt__reset-btn" onClick={resetTableConfig} title="Restaurar visualização da tabela" aria-label="Restaurar visualização da tabela">
-            <img src={IconeAtualizar} alt="Restaurar" className="dt__reset-icon" />
+            <img src={IconeApagar} alt="Apagar personalizações" className="dt__reset-icon" />
           </button>
         </div>
       ),
