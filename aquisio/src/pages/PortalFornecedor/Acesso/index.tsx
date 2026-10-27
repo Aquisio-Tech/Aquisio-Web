@@ -5,6 +5,7 @@ import TopHeader from '../../../components/TopHeader'
 import Alerta from '../../../assets/iconeAlerta.svg'
 import IconeSenha from '../../../assets/iconeSenha.svg'
 import Usuario from '../../../assets/iconeUser.svg'
+import { API_URL } from '../../../services/api'
 import './style.css'
 
 type FieldErrors = {
@@ -22,16 +23,17 @@ export default function AcessoFornecedor() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [loadingFornecedor, setLoadingFornecedor] = useState(true)
+  const [loadingFornecedor, setLoadingFornecedor] = useState(Boolean(tokenFromUrl))
   const [tipoDocumento, setTipoDocumento] = useState<'cpf' | 'cnpj'>('cnpj')
 
   useEffect(() => {
-    if (!tokenFromUrl || tokenFromUrl === 'SEU_TOKEN') {
+    if (!tokenFromUrl) {
       setLoadingFornecedor(false)
       return
     }
 
-    fetch(`/api/portal/cotacao/${tokenFromUrl}`, { headers: { Accept: 'application/json' } })
+    setLoadingFornecedor(true)
+    fetch(`${API_URL}/portal/cotacao/${encodeURIComponent(tokenFromUrl)}`, { headers: { Accept: 'application/json' } })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}))
         if (!response.ok) {
@@ -39,11 +41,13 @@ export default function AcessoFornecedor() {
         }
 
         const fornecedor = data.data
-        setTipoDocumento(fornecedor.fornecedor_tipo_documento === 'cpf' ? 'cpf' : 'cnpj')
-        setDocumento(fornecedor.fornecedor_documento || '')
-        setRazaoSocial(fornecedor.fornecedor || '')
+        if (fornecedor) {
+          setTipoDocumento(fornecedor.fornecedor_tipo_documento === 'cpf' ? 'cpf' : 'cnpj')
+          setDocumento(fornecedor.fornecedor_documento || '')
+          setRazaoSocial(fornecedor.fornecedor || '')
+        }
       })
-      .catch((error) => {
+      .catch((error: unknown) => {
         setErrorMessage(error instanceof Error ? error.message : 'Não foi possível localizar o convite.')
       })
       .finally(() => setLoadingFornecedor(false))
@@ -66,7 +70,7 @@ export default function AcessoFornecedor() {
     try {
       setLoading(true)
       setErrorMessage(null)
-      const response = await fetch(`/api/portal/cotacao/${token}/acesso`, {
+      const response = await fetch(`${API_URL}/portal/cotacao/${encodeURIComponent(token)}/acesso`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -78,9 +82,9 @@ export default function AcessoFornecedor() {
         throw new Error(data.message || 'Não foi possível validar o acesso.')
       }
 
-      navigate(`/portal/cotacao/${token}/preencher`, { replace: true })
+      navigate(`/portal/cotacao/${encodeURIComponent(token)}/preencher`, { replace: true })
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Não foi possível validar o acesso.')
+      setErrorMessage(error instanceof Error ? error.message : 'Não foi possível validar o acesso. Tente novamente.')
     } finally {
       setLoading(false)
     }

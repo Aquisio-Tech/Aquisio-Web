@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { authService, type UsuarioAutenticado } from '../services/authService'
+import { DIRECT_ACCESS_ENABLED } from '../config/directAccess'
 import type { UserRole } from '../types/permissions'
 import type { SessionUser } from '../types/session'
 
@@ -12,6 +13,16 @@ const VALID_ROLES: UserRole[] = [
   'contabilidade',
   'usuario',
 ]
+
+const DIRECT_ACCESS_USER: SessionUser = {
+  id: 0,
+  nome: 'Usuário de validação',
+  email: 'validacao@aquisio.local',
+  perfil: 'administrador',
+  departamentoId: 0,
+  departamentoCodigo: 'COM',
+  eGerenteDoDepartamento: true,
+}
 
 function toSessionUser(usuario: UsuarioAutenticado | null): SessionUser | null {
   if (!usuario) {
@@ -36,11 +47,17 @@ function toSessionUser(usuario: UsuarioAutenticado | null): SessionUser | null {
 
 export function useSession() {
   const [user, setUser] = useState<SessionUser | null>(() =>
-    authService.isAuthenticated() ? toSessionUser(authService.getUsuario()) : null,
+    DIRECT_ACCESS_ENABLED
+      ? DIRECT_ACCESS_USER
+      : authService.isAuthenticated() ? toSessionUser(authService.getUsuario()) : null,
   )
-  const [isLoading, setIsLoading] = useState(() => !authService.isAuthenticated())
+  const [isLoading, setIsLoading] = useState(() => !DIRECT_ACCESS_ENABLED && !authService.isAuthenticated())
 
   useEffect(() => {
+    if (DIRECT_ACCESS_ENABLED) {
+      return
+    }
+
     const sync = () => {
       setUser(authService.isAuthenticated() ? toSessionUser(authService.getUsuario()) : null)
       setIsLoading(false)
@@ -65,7 +82,7 @@ export function useSession() {
 
   return {
     user,
-    isAuthenticated: user !== null && authService.isAuthenticated(),
+    isAuthenticated: DIRECT_ACCESS_ENABLED || (user !== null && authService.isAuthenticated()),
     isLoading,
   }
 }

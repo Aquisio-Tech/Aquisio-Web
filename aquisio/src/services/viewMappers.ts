@@ -421,6 +421,13 @@ function moedaBR(valor: number | string | null | undefined): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number.isNaN(n) ? 0 : n)
 }
 
+/** Ano do próprio documento (antes usava o ano corrente: em 2027 a COT-2026-001 viraria COT-2027-001). */
+function anoDocumento(...datas: Array<string | null | undefined>): number {
+  const data = datas.find(Boolean)
+  const ano = data ? Number(String(data).slice(0, 4)) : NaN
+  return Number.isInteger(ano) && ano > 1900 ? ano : new Date().getFullYear()
+}
+
 function numeroBR(valor: number | string | null | undefined, digitos = 6): string {
   const n = typeof valor === 'string' ? Number(valor) : Number(valor ?? 0)
   return String(Number.isNaN(n) ? 0 : n).padStart(digitos, '0')
@@ -471,7 +478,7 @@ export function mapSolicitacaoItemToView(i: Record<string, unknown>): Solicitaca
 export function mapSolicitacaoToView(s: SolicitacaoProduto): SolicitacaoView {
   return {
     id: String(s.id),
-    codigo: `SOL-${new Date().getFullYear()}-${numeroBR(s.numero, 3)}`,
+    codigo: `SOL-${anoDocumento(s.criado_em)}-${numeroBR(s.numero, 3)}`,
     departamento: s.departamento_nome ?? '',
     departamentoId: String(s.departamento_solicitante_id ?? ''),
     solicitante: s.solicitante_nome ?? '',
@@ -527,7 +534,7 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
 
   return {
     id: String(c.id),
-    codigo: `COT-${new Date().getFullYear()}-${numeroBR(c.numero, 3)}`,
+    codigo: `COT-${anoDocumento(c.data_abertura, c.criado_em)}-${numeroBR(c.numero, 3)}`,
     comprador: c.comprador_nome,
     empresa: c.empresa?.nome_fantasia || c.empresa?.razao_social || c.empresa_nome,
     periodo: [c.data_abertura ? dataBR(c.data_abertura) : '', c.data_encerramento ? dataBR(c.data_encerramento) : '']
@@ -554,7 +561,9 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
 export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
   return {
     id: String(o.id),
-    codigo: `OC-${new Date().getFullYear()}-${numeroBR(o.numero, 3)}`,
+    codigo: `OC-${anoDocumento((o as { data_emissao?: string }).data_emissao, o.criado_em)}-${numeroBR(o.numero, 3)}`,
+    comprador: (o as { comprador_responsavel?: { nome?: string }; compradorResponsavel?: { nome?: string } }).comprador_responsavel?.nome
+      ?? (o as { compradorResponsavel?: { nome?: string } }).compradorResponsavel?.nome,
     fornecedor: o.fornecedor?.razao_social ?? '',
     fornecedorCodigo: o.fornecedor_id ? formatSystemCode('fornecedores', { id: o.fornecedor_id }) : '—',
     data: dataBR(o.criado_em),
@@ -578,7 +587,7 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
     const desc = item.descricao || item.produto?.nome || item.produto_nome || item.produtoXml || '—'
     const ocItem = item.ordem_compra_item || item.ordemCompraItem
     const ocItemNome = ocItem ? `Item #${ocItem.id}` : (item.ordem_compra_item_id ? `OC Item #${item.ordem_compra_item_id}` : (item.itemOcVinculado || '—'))
-    const ocNome = ocs.length > 0 ? (ocs[0].numero ? `OC-${numeroBR(ocs[0].numero, 3)}` : `#${ocs[0].id}`) : (item.ocVinculada || '—')
+    const ocNome = ocs.length > 0 ? (ocs[0].numero ? `OC-${anoDocumento(ocs[0].data_emissao, ocs[0].criado_em)}-${numeroBR(ocs[0].numero, 3)}` : `#${ocs[0].id}`) : (item.ocVinculada || '—')
     const isLancado = Boolean(item.ordem_compra_item_id || item.itemOcVinculadoId || item.status === 'Lançado' || item.status === 'Conciliado')
 
     return {
@@ -624,7 +633,8 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
     serie: n.serie,
     ordemCompra: (() => {
       if (ocs.length === 0) return '—'
-      return ocs.map((oc: any) => oc.numero ? `OC-${numeroBR(oc.numero, 3)}` : `#${oc.id}`).join(', ')
+      // Mesmo formato da listagem de ordens (OC-2026-017).
+      return ocs.map((oc: any) => oc.numero ? `OC-${anoDocumento(oc.data_emissao, oc.criado_em)}-${numeroBR(oc.numero, 3)}` : `#${oc.id}`).join(', ')
     })(),
     fornecedor: n.fornecedor?.razao_social ?? '',
     cnpjFornecedor: n.fornecedor?.cnpj ?? undefined,

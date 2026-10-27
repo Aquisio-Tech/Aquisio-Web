@@ -323,6 +323,20 @@ class CotacaoController extends BaseApiController
 
     protected function afterUpdate(Model $record, Request $request): void
     {
+        if ($request->has('itens')) {
+            // Gravar itens recria todos (ids novos) e as propostas recebidas ficariam órfãs.
+            $temProposta = DB::table('cotacao_proposta as p')
+                ->join('cotacao_item as i', 'i.id', '=', 'p.cotacao_item_id')
+                ->where('i.cotacao_id', $record->id)
+                ->whereNull('p.deletado_em')
+                ->exists();
+            if ($record->status !== 'aberto' || $temProposta) {
+                throw ValidationException::withMessages([
+                    'itens' => ['Os itens só podem ser alterados com a cotação aberta e sem propostas recebidas.'],
+                ]);
+            }
+        }
+
         if ($request->has('data_encerramento')) {
             DB::table('cotacao_fornecedor')->where('cotacao_id', $record->id)->whereNull('deletado_em')->update([
                 'token_expira_em' => $record->data_encerramento?->copy()->endOfDay() ?? now()->addDays(7),
@@ -612,8 +626,12 @@ class CotacaoController extends BaseApiController
             ->join('produto as p', 'p.id', '=', 'ci.produto_id')
             ->where('ci.cotacao_id', $record->id)
             ->whereNull('ci.deletado_em')
-            ->whereNull('p.deletado_em')
-            ->leftJoin('unidade_medida as um', 'um.id', '=', 'p.unidade_medida_id')
+            ->leftJoin('produto_unidade as pu', function ($join) {
+                $join->on('pu.produto_id', '=', 'p.id')
+                    ->where('pu.principal', 1)
+                    ->whereNull('pu.deletado_em');
+            })
+            ->leftJoin('unidade_medida as um', 'um.id', '=', 'pu.unidade_medida_id')
             ->leftJoin('solicitacao_produto_item as spi', 'spi.id', '=', 'ci.solicitacao_produto_item_id')
             ->leftJoin('solicitacao_produto as sp', 'sp.id', '=', 'spi.solicitacao_produto_id')
             ->leftJoin('condicao_pagamento as cp', 'cp.id', '=', 'ci.condicao_pagamento_sugerida_id')

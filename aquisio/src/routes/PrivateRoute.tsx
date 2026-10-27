@@ -5,6 +5,7 @@ import { useSession } from '../hooks/useSession'
 import type { Permission } from '../types/permissions'
 import { useTenant } from '../context/TenantContext'
 import GlobalLoader from '../components/GlobalLoader'
+import { DIRECT_ACCESS_ENABLED } from '../config/directAccess'
 
 type PrivateRouteProps = {
   children?: ReactNode
@@ -28,6 +29,10 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
 
   if (isLoading) {
     return <GlobalLoader />
+  }
+
+  if (DIRECT_ACCESS_ENABLED) {
+    return children ?? <Outlet />
   }
 
   if (!isAuthenticated) {
@@ -55,6 +60,10 @@ export default function PrivateRoute({ children, requiredPermission, permissions
 
   if (isLoading) {
     return <GlobalLoader />
+  }
+
+  if (DIRECT_ACCESS_ENABLED) {
+    return children ?? <Outlet />
   }
 
   if (!isAuthenticated) {

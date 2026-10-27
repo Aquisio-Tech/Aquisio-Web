@@ -216,7 +216,12 @@ class SolicitacaoProdutoController extends BaseApiController
             ->where('spi.solicitacao_produto_id', $record->id)
             ->whereNull('spi.deletado_em')
             ->whereNull('p.deletado_em')
-            ->leftJoin('unidade_medida as um', 'um.id', '=', 'p.unidade_medida_id')
+            ->leftJoin('produto_unidade as pu', function ($join) {
+                $join->on('pu.produto_id', '=', 'p.id')
+                    ->where('pu.principal', 1)
+                    ->whereNull('pu.deletado_em');
+            })
+            ->leftJoin('unidade_medida as um', 'um.id', '=', 'pu.unidade_medida_id')
             ->leftJoin('categoria as cat', 'cat.id', '=', 'p.categoria_id')
             ->select(
                 'spi.id',

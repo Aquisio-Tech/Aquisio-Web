@@ -1,23 +1,21 @@
-import { resolveLookupDisplays, formatSystemCode } from '../../../components/LookupModal/entityRegistry';
+import { resolveLookupDisplays, formatSystemCode } from '../../../components/LookupModal/entityRegistry'
 import { useState, useMemo, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
-import HistoryModal from '../../../components/HistoryModal'
-import { CotacoesService, OrdensCompraService } from '../../../services/apiServices'
+import { CotacoesService } from '../../../services/apiServices'
 import { mapCotacaoToView, type CotacaoView as Cotacao } from '../../../services/viewMappers'
-import CadastroModal from './components/CadastroModal'
-import EdicaoModal from './components/EdicaoModal'
-import VisualizacaoModal from './components/VisualizacaoModal'
 import ComparacaoModal from './components/ComparacaoModal'
-import CotacaoItensTabelaModal from './components/CotacaoItensTabelaModal'
+import CotacaoDocumento, { type AberturaCotacao } from './documento/CotacaoDocumento'
 import IconeCotacoes from '../../../assets/iconeCotacoes.svg'
+import IconeFornecedores from '../../../assets/iconeFornecedores.svg'
 import IconeBarras from '../../../assets/iconeBarras.svg'
 import IconeOrdensCompra from '../../../assets/iconeOrdensCompra.svg'
-import toast from 'react-hot-toast'
 import { usePermissions } from '../../../hooks/usePermissions'
+import { exportarCsv } from '../../../utils/exportarCsv'
 
 const STATUS_OPTIONS = [
   { value: 'aberta', label: 'Aberta' },
@@ -26,6 +24,12 @@ const STATUS_OPTIONS = [
   { value: 'cancelada', label: 'Cancelada' },
 ]
 
+const CABECALHO = ['Nº Cotação', 'Comprador Responsável', 'Itens', 'Abertura / Encerramento', 'Convites', 'Respostas', 'Fornecedor Vencedor', 'Cód. Fornecedor', 'Status']
+
+/**
+ * Listagem de cotações. O documento abre num modal com cabeçalho, abas
+ * (Itens, Convites, Dados) e edição em painel lateral (CotacaoDocumento).
+ */
 function Cotacoes() {
   const { canCapability } = usePermissions()
   const buyerSelectorEnabled = canCapability('buyer')
@@ -33,6 +37,12 @@ function Cotacoes() {
   const [dbRows, setDbRows] = useState<Cotacao[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [abertura, setAbertura] = useState<AberturaCotacao | null>(null)
+  const [comparacao, setComparacao] = useState<Cotacao | null>(null)
+  const [lookupState, setLookupState] = useState<{ open: boolean; entity: string; cb?: (id: string, display: string) => void }>({
+    open: false,
+    entity: '',
+  })
 
   const loadData = async () => {
     setLoading(true)
@@ -48,147 +58,85 @@ function Cotacoes() {
   }
 
   useEffect(() => {
-    loadData()
+    void loadData()
   }, [])
-
-  // Modals state
-  const [lookupState, setLookupState] = useState<{
-    open: boolean;
-    entity: string;
-    cb?: (id: string, display: string) => void;
-    multiCb?: (items: any[]) => void;
-    isMulti?: boolean;
-    selectedItems?: {id: string, display: string}[];
-  }>({ open: false, entity: '' })
-  const [cadastroOpen, setCadastroOpen] = useState(false)
-  const [edicaoOpen, setEdicaoOpen] = useState(false)
-  const [viewOpen, setViewOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [comparacaoOpen, setComparacaoOpen] = useState(false)
-  const [selectedCot, setSelectedCot] = useState<Cotacao | null>(null)
-  const [itensModalOpen, setItensModalOpen] = useState(false)
-  const [selectedCotForItens, setSelectedCotForItens] = useState<Cotacao | null>(null)
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: COT-2026-041' },
     {
       type: 'lookup', lookupEntity: 'fornecedores', key: 'fornecedor', label: 'Fornecedor', placeholder: 'Buscar fornecedor...',
-      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'fornecedores', cb })
-    },
-    {
-      type: 'lookup', lookupEntity: 'solicitacoes', key: 'solicitacao', label: 'Solicitação', placeholder: 'Buscar solicitação...',
-      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'solicitacoes', cb })
+      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'fornecedores', cb }),
     },
     {
       type: 'lookup', lookupEntity: 'compradores', key: 'comprador', label: 'Comprador', placeholder: 'Buscar comprador...',
-      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'compradores', cb })
+      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'compradores', cb }),
     },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
     { type: 'date', key: 'de', label: 'Data Inicial' },
     { type: 'date', key: 'ate', label: 'Data Final' },
   ]
 
-  const handleView = (c: Cotacao) => {
-    setSelectedCot(c)
-    setViewOpen(true)
-  }
-
-  const handleEdit = (id: string) => {
-    const c = dbRows.find(row => row.id === id)
-    if (c) {
-      setSelectedCot(c)
-      setEdicaoOpen(true)
-    }
-  }
-
-  const handleShowHistory = () => {
-    setViewOpen(false)
-    setHistoryOpen(true)
-  }
-
-  const handleOpenItens = async (id: string) => {
-    const cotacao = dbRows.find((row) => row.id === id)
-    if (!cotacao) return
-    setSelectedCotForItens(cotacao)
-    setItensModalOpen(true)
+  /** A comparação precisa das propostas, que só vêm no detalhe (a listagem não traz). */
+  const abrirComparacao = async (id: string) => {
     try {
-      setSelectedCotForItens(mapCotacaoToView(await CotacoesService.getById(id)))
-    } catch {
-      // Keep the list response visible when the detail request fails.
+      setComparacao(mapCotacaoToView(await CotacoesService.getById(id)))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível carregar as propostas.')
     }
   }
 
   const handleGerarOrdemCompra = async (cotacao: Cotacao) => {
     if (!cotacao.vencedorId) {
-      setSelectedCot(cotacao)
-      setComparacaoOpen(true)
-      toast('Selecione primeiro o fornecedor vencedor no Mapa de Comparação.', { icon: 'ℹ️' })
+      toast('Escolha primeiro o fornecedor vencedor na comparação de propostas.', { icon: 'ℹ️' })
+      void abrirComparacao(cotacao.id)
       return
     }
-    const toastId = toast.loading('Gerando Ordem de Compra a partir da Cotação...')
+    const toastId = toast.loading('Gerando ordem de compra...')
     try {
-      const raw = cotacao.rawCotacao
-      const ordem = await OrdensCompraService.create({
-        cotacao_id: Number(cotacao.id),
-        solicitacao_produto_id: raw?.solicitacao_produto_id ? Number(raw.solicitacao_produto_id) : undefined,
-        comprador_responsavel_id: raw?.comprador_responsavel_id ? Number(raw.comprador_responsavel_id) : undefined,
-        fornecedor_id: cotacao.vencedorId,
-      } as any)
-      toast.success(`Ordem de Compra #${ordem.numero ?? ordem.id} gerada com sucesso!`, { id: toastId })
+      // Endpoint próprio da cotação: copia itens, preços e prazos da proposta vencedora.
+      const ordem = await CotacoesService.gerarOrdemCompra(cotacao.id)
+      toast.success(`Ordem de compra #${ordem.numero ?? ordem.id} gerada.`, { id: toastId })
       await loadData()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erro ao gerar Ordem de Compra.', { id: toastId })
+      toast.error(err instanceof Error ? err.message : 'Erro ao gerar a ordem de compra.', { id: toastId })
     }
-  }
-
-  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
-    setLookupState({ open: true, entity, cb, isMulti: false })
-  }
-
-  const handleOpenLookupMulti = (entity: string, selectedItems: {id: string, display: string}[], multiCb: (items: any[]) => void) => {
-    setLookupState({ open: true, entity, multiCb, isMulti: true, selectedItems })
   }
 
   const filtered = useMemo(() => {
-    const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(c => {
-      let variant: any = 'neutral'
-      if (c.status === 'Aberta') variant = 'warning'
-      if (c.status === 'Fechada') variant = 'info'
-      if (c.status === 'Concluída') variant = 'success'
-      if (c.status === 'Cancelada') variant = 'error'
-
+    const rows: DataTableRow[] = dbRows.map((c) => {
+      const variant = c.status === 'Aberta' ? 'warning' : c.status === 'Fechada' ? 'info' : c.status === 'Concluída' ? 'success' : c.status === 'Cancelada' ? 'error' : 'neutral'
+      const temVencedor = Boolean(c.vencedorId)
       return {
         id: c.id,
         cells: [
-          { type: 'link', label: c.codigo, onClick: () => handleView(c) },
+          { type: 'link', label: c.codigo, onClick: () => setAbertura({ acao: 'ver', id: c.id }) },
           c.comprador || '—',
-          { type: 'link', label: `${c.totalItens ?? (c.itens ?? []).length} item(ns)`, onClick: () => handleOpenItens(c.id) },
-           c.periodo || '—',
-          c.convidados,
+          { type: 'link', label: `${c.totalItens ?? (c.itens ?? []).length} item(ns)`, onClick: () => setAbertura({ acao: 'itens', id: c.id }) },
+          c.periodo || '—',
+          { type: 'link', label: c.convidados, onClick: () => setAbertura({ acao: 'convites', id: c.id }) },
           c.respostas,
           c.vencedor,
-          c.vencedor && c.vencedor !== '—' ? 'F-001' : '—',
-           { type: 'status', label: c.status, variant }
-        ]
+          temVencedor ? formatSystemCode('fornecedores', { id: c.vencedorId }) : '—',
+          { type: 'status', label: c.status, variant },
+        ],
       }
     })
 
-    return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
-       const comprador = String(row.cells[1])
-       const venc = String(row.cells[6])
-       const status = typeof row.cells[8] === 'object' && row.cells[8] !== null && 'label' in row.cells[8] ? row.cells[8].label : String(row.cells[8] ?? '')
-
-      if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
+    return rows.filter((row) => {
+      const c = dbRows.find((r) => r.id === row.id)
+      if (!c) return false
+      if (filters.numero && !c.codigo.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.comprador) {
-        const compDisplays = resolveLookupDisplays('compradores', filters.comprador);
-        if (!compDisplays.some(d => comprador.toLowerCase().includes(d)) && !comprador.toLowerCase().includes(filters.comprador.toLowerCase())) return false;
+        const displays = resolveLookupDisplays('compradores', filters.comprador)
+        const comprador = (c.comprador ?? '').toLowerCase()
+        if (!displays.some((d) => comprador.includes(d)) && !comprador.includes(filters.comprador.toLowerCase())) return false
       }
       if (filters.fornecedor) {
-        const fornDisplays = resolveLookupDisplays('fornecedores', filters.fornecedor);
-        if (!fornDisplays.some(d => venc.toLowerCase().includes(d)) && !venc.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false;
+        const displays = resolveLookupDisplays('fornecedores', filters.fornecedor)
+        const venc = c.vencedor.toLowerCase()
+        if (!displays.some((d) => venc.includes(d)) && !venc.includes(filters.fornecedor.toLowerCase())) return false
       }
-      if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      if (filters.status && !c.status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
     })
   }, [filters, dbRows])
@@ -197,7 +145,14 @@ function Cotacoes() {
     <div className="page-container">
       <PageHeader title="Cotações" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="Nova Cotação" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar
+        onReload={loadData}
+        primaryLabel="Nova Cotação"
+        onPrimary={() => setAbertura({ acao: 'criar' })}
+        secondaryLabel="Exportar"
+        onSecondary={() => exportarCsv('cotacoes.csv', CABECALHO, filtered)}
+        count={filtered.length}
+      />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -208,129 +163,46 @@ function Cotacoes() {
         </div>
       )}
 
-       <DataTable
-         headers={['Nº Cotação', 'Comprador Responsável', 'Itens', 'Abertura / Encerramento', 'Enviadas', 'Respostas', 'Fornecedor Vencedor', 'Cód. Fornecedor', 'Status']}
-        rows={filtered} 
-        onEdit={handleEdit}
+      <DataTable
+        headers={CABECALHO}
+        rows={filtered}
+        onEdit={(id) => setAbertura({ acao: 'editar', id })}
         actions={[
+          { icon: IconeCotacoes, title: 'Itens da cotação', onClick: (id) => setAbertura({ acao: 'itens', id }) },
+          { icon: IconeFornecedores, title: 'Convites dos fornecedores', onClick: (id) => setAbertura({ acao: 'convites', id }) },
+          { icon: IconeBarras, title: 'Comparar propostas', onClick: (id) => void abrirComparacao(id) },
           {
-            icon: IconeCotacoes,
-            title: 'Gerenciar Itens da Cotação',
-            onClick: (id) => void handleOpenItens(id),
+            icon: IconeOrdensCompra,
+            title: 'Gerar ordem de compra',
+            onClick: (id) => {
+              const c = dbRows.find((row) => row.id === id)
+              if (c) void handleGerarOrdemCompra(c)
+            },
           },
-          { icon: IconeBarras, title: 'Comparar Propostas', onClick: (id) => {
-            const c = dbRows.find((row) => row.id === id)
-            if (c) { setSelectedCot(c); setComparacaoOpen(true) }
-          } },
-          { icon: IconeOrdensCompra, title: 'Gerar Ordem de Compra', onClick: (id) => {
-            const c = dbRows.find((row) => row.id === id)
-            if (c) void handleGerarOrdemCompra(c)
-          } },
         ]}
       />
 
-      {/* Global Lookup */}
+      <CotacaoDocumento
+        abertura={abertura}
+        podeEscolherComprador={buyerSelectorEnabled}
+        onFechar={() => setAbertura(null)}
+        onAlterado={() => void loadData()}
+        onComparar={(id) => void abrirComparacao(id)}
+      />
+
+      <ComparacaoModal isOpen={comparacao !== null} onClose={() => setComparacao(null)} cotacao={comparacao} />
+
       {lookupState.open && (
         <LookupModal
-          isOpen={lookupState.open}
+          isOpen
           onClose={() => setLookupState({ ...lookupState, open: false })}
           onSelect={(id, display) => {
             lookupState.cb?.(id, display)
             setLookupState({ ...lookupState, open: false })
           }}
-          isMultiSelect={lookupState.isMulti}
-          initialSelectedItems={lookupState.selectedItems}
-          onSelectMulti={(items) => {
-            lookupState.multiCb?.(items)
-            setLookupState({ ...lookupState, open: false })
-          }}
-          entity={lookupState.entity as any}
+          entity={lookupState.entity}
         />
       )}
-
-      {/* Cadastro Modal */}
-      <CadastroModal
-        isOpen={cadastroOpen}
-        onClose={() => setCadastroOpen(false)}
-        onOpenLookup={handleOpenLookup}
-        onOpenLookupMulti={handleOpenLookupMulti}
-        buyerSelectorEnabled={buyerSelectorEnabled}
-        onSave={async (data) => {
-          const created = await CotacoesService.create(data)
-          await loadData()
-          if (created?.id) {
-            try {
-              const full = await CotacoesService.getById(created.id)
-              setSelectedCotForItens(mapCotacaoToView(full))
-            } catch {
-              setSelectedCotForItens(mapCotacaoToView(created))
-            }
-            setItensModalOpen(true)
-            toast.success('Capa criada com sucesso! Agora importe os itens das solicitações autorizadas.')
-          }
-        }}
-      />
-
-      {/* Edicao Modal */}
-      <EdicaoModal
-        isOpen={edicaoOpen}
-        onClose={() => setEdicaoOpen(false)}
-        cotacao={selectedCot}
-        onOpenLookup={handleOpenLookup}
-        onOpenLookupMulti={handleOpenLookupMulti}
-        onSave={async (id, data) => {
-          await CotacoesService.update(id, data)
-          loadData()
-        }}
-      />
-
-      {/* View Modal */}
-      <VisualizacaoModal
-        isOpen={viewOpen}
-        onClose={() => setViewOpen(false)}
-        cotacao={selectedCot}
-        onShowHistory={handleShowHistory}
-      />
-
-      {itensModalOpen && selectedCotForItens && (
-        <CotacaoItensTabelaModal
-          isOpen={itensModalOpen}
-          onClose={() => { setItensModalOpen(false); setSelectedCotForItens(null) }}
-          cotacao={selectedCotForItens}
-          itens={selectedCotForItens.itens ?? []}
-          onSaveItem={async (items) => {
-            const payloadItens = items.map((item) => ({
-              solicitacao_produto_item_id: Number(item.solicitacao_produto_item_id || item.solicitacaoItemId || item.id),
-              produto_id: Number(item.produto_id || item.produtoId),
-              quantidade_solicitada: Number(item.quantidade_solicitada || item.quantidade || 1),
-              condicao_pagamento_sugerida_id: item.condicao_pagamento_sugerida_id ? Number(item.condicao_pagamento_sugerida_id) : undefined,
-              prazo_entrega_sugerido: item.prazo_entrega_sugerido ? Number(item.prazo_entrega_sugerido) : undefined,
-            }))
-            const updated = await CotacoesService.update(selectedCotForItens.id, { itens: payloadItens })
-            setSelectedCotForItens(mapCotacaoToView(updated))
-            await loadData()
-          }}
-          onOpenLookup={handleOpenLookup}
-          onHistory={() => { setSelectedCot(selectedCotForItens); setHistoryOpen(true) }}
-        />
-      )}
-
-      {/* History Modal */}
-      {historyOpen && selectedCot && (
-        <HistoryModal
-          isOpen={historyOpen}
-          onClose={() => setHistoryOpen(false)}
-          title={`Histórico - ${selectedCot.codigo}`}
-          entity="Cotacoes"
-          entityId={selectedCot.id}
-        />
-      )}
-
-      <ComparacaoModal
-        isOpen={comparacaoOpen}
-        onClose={() => setComparacaoOpen(false)}
-        cotacao={selectedCot}
-      />
     </div>
   )
 }

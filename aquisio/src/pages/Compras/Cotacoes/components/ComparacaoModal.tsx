@@ -2,6 +2,9 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import Modal from '../../../../components/Modal'
 import AccordionSection from '../../../../components/AccordionSection'
+import StatusPill from '../../../../components/StatusPill'
+import IconeBarras from '../../../../assets/iconeBarras.svg'
+import IconeOrdensCompra from '../../../../assets/iconeOrdensCompra.svg'
 import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import { CotacoesService } from '../../../../services/apiServices'
 import '../../../Solicitacoes/Listagem/components/style.css'
@@ -33,13 +36,13 @@ export default function ComparacaoModal({
     const totalGeral = propostasFornecedor.reduce((acc, p) => {
       const preco = Number(p.preco_unitario ?? 0)
       const item = (cotacao.itens ?? []).find((i: any) => String(i.id) === String(p.cotacao_item_id))
-      const qtd = Number(item?.quantidade_solicitada ?? p.quantidade_disponivel ?? 1)
+      const qtd = Number(p.quantidade_disponivel ?? item?.quantidade_solicitada ?? 0)
       const sub = preco * qtd
-      const aliqIcms = Number(p.aliquota_icms ?? 0)
       const aliqIpi = Number(p.aliquota_ipi ?? 0)
-      const imp = Number(p.valor_impostos ?? (sub * ((aliqIcms + aliqIpi) / 100)))
+      const imp = Number(p.valor_impostos ?? sub * (aliqIpi / 100))
+      const desconto = Number(p.valor_desconto ?? 0)
       const frete = Number(p.valor_frete ?? 0)
-      return acc + sub + imp + frete
+      return acc + sub + imp - desconto + frete
     }, 0)
     const isVencedor = propostasFornecedor.some((p) => p.vencedora === 1 || p.vencedora === true)
 
@@ -68,7 +71,7 @@ export default function ComparacaoModal({
     try {
       setLoadingWinner(fornecedorId)
       await CotacoesService.definirVencedor(cotacao.id, Number(fornecedorId))
-      toast.success(`Fornecedor ${fornecedorNome} definido como vencedor da cotação!`)
+      toast.success(`Fornecedor ${fornecedorNome} definido como vencedor da cotação.`)
       if (onWinnerUpdated) {
         onWinnerUpdated()
       }
@@ -83,21 +86,22 @@ export default function ComparacaoModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      icon={IconeBarras}
       title={`Mapa Comparativo de Propostas — ${cotacao.codigo}`}
       secondaryLabel="Fechar"
       onSecondary={onClose}
       width="1050px"
       className="solicitacao-modal"
     >
-      {/* Banner de Fornecedor Vencedor e Ação de Gerar OC */}
+      {/* Resumo de Proposta Vencedora e Ação de Gerar OC */}
       {vencedorAtual && (
         <div
           style={{
             marginBottom: '20px',
-            padding: '16px 20px',
-            background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
-            border: '2px solid #86efac',
-            borderRadius: '10px',
+            padding: '14px 18px',
+            background: 'var(--color-success-surface, #f0fdf4)',
+            border: '1px solid var(--color-success-border, #bbf7d0)',
+            borderRadius: 'var(--radius-panel, 6px)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -106,10 +110,17 @@ export default function ComparacaoModal({
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#166534', textTransform: 'uppercase' }}>
-              ✓ Proposta Comercial Vencedora Definida
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <StatusPill label="Vencedor Definido" type="success" />
             </div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#14532d', marginTop: '2px' }}>
+            <div
+              style={{
+                fontSize: '16px',
+                fontWeight: 700,
+                color: 'var(--color-success-text, #15803d)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
               {vencedorAtual.nome} — {moeda(vencedorAtual.total)}
             </div>
           </div>
@@ -118,26 +129,33 @@ export default function ComparacaoModal({
               type="button"
               className="btn-primary"
               style={{
-                background: '#0284c7',
-                borderColor: '#0284c7',
-                padding: '10px 18px',
-                fontWeight: 700,
+                padding: '8px 16px',
+                fontWeight: 600,
                 fontSize: '13px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                boxShadow: '0 4px 6px -1px rgba(2, 132, 199, 0.25)',
               }}
               onClick={() => onGerarOrdemCompra(cotacao, Number(vencedorAtual.id))}
             >
-              ⚡ Gerar Ordem de Compra
+              <img
+                src={IconeOrdensCompra}
+                alt=""
+                aria-hidden
+                style={{ width: 14, height: 14, filter: 'brightness(0) invert(1)' }}
+              />
+              Gerar Ordem de Compra
             </button>
           )}
         </div>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <AccordionSection title="1. Comparação de Totais por Fornecedor" defaultOpen={true} badge={`${fornecedores.length} fornecedor(es)`}>
+        <AccordionSection
+          title="1. Comparação de Totais por Fornecedor"
+          defaultOpen={true}
+          badge={`${fornecedores.length} fornecedor(es)`}
+        >
           <div style={{ paddingTop: '6px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(260px, 1fr))`, gap: '16px' }}>
               {fornecedores.length === 0 ? (
@@ -147,11 +165,14 @@ export default function ComparacaoModal({
                   <div
                     key={f.id}
                     style={{
-                      border: f.isVencedor ? '2px solid var(--color-success, #10b981)' : '1px solid var(--color-border, #e2e8f0)',
-                      borderRadius: 'var(--radius-panel, 8px)',
+                      border: f.isVencedor
+                        ? '1px solid var(--color-success-border, #bbf7d0)'
+                        : '1px solid var(--color-border, #e2e8f0)',
+                      borderRadius: 'var(--radius-panel, 6px)',
                       padding: '16px',
-                      background: f.isVencedor ? 'var(--color-success-surface, #f0fdf4)' : 'var(--color-surface, #fff)',
-                      boxShadow: 'var(--shadow-panel, 0 1px 3px rgba(0,0,0,0.05))',
+                      background: f.isVencedor
+                        ? 'var(--color-success-surface, #f0fdf4)'
+                        : 'var(--color-surface, #fff)',
                       position: 'relative',
                       display: 'flex',
                       flexDirection: 'column',
@@ -160,52 +181,80 @@ export default function ComparacaoModal({
                   >
                     <div>
                       {f.isVencedor && (
-                        <span
-                          style={{
-                            position: 'absolute',
-                            top: '12px',
-                            right: '12px',
-                            background: 'var(--color-success, #10b981)',
-                            color: '#fff',
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '12px',
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          Vencedora
-                        </span>
+                        <div style={{ position: 'absolute', top: '12px', right: '12px' }}>
+                          <StatusPill label="Vencedor" type="success" />
+                        </div>
                       )}
-                      <div style={{ fontWeight: 700, fontSize: '15px', color: 'var(--color-text, #1e293b)', paddingRight: f.isVencedor ? '80px' : 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '14px',
+                          color: 'var(--color-text, #0f172a)',
+                          paddingRight: f.isVencedor ? '80px' : 0,
+                        }}
+                      >
                         {f.nome}
                       </div>
-                      <div style={{ fontSize: '13px', color: 'var(--color-text-muted, #64748b)', marginTop: '4px' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--color-text-muted, #64748b)', marginTop: '4px' }}>
                         Status: <strong>{f.status.toUpperCase()}</strong>
                       </div>
-                      <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted, #64748b)' }}>Valor Total da Proposta:</span>
-                        <div style={{ fontSize: '18px', fontWeight: 800, color: f.isVencedor ? 'var(--color-success-text, #047857)' : 'var(--color-primary, #1e293b)' }}>
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          paddingTop: '10px',
+                          borderTop: '1px solid var(--color-border, #e2e8f0)',
+                        }}
+                      >
+                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted, #64748b)' }}>
+                          Valor Total da Proposta:
+                        </span>
+                        <div
+                          style={{
+                            fontSize: '16px',
+                            fontWeight: 700,
+                            fontVariantNumeric: 'tabular-nums',
+                            color: f.isVencedor
+                              ? 'var(--color-success, #15803d)'
+                              : 'var(--color-primary, #1e40af)',
+                          }}
+                        >
                           {f.hasProposta ? moeda(f.total) : 'Sem proposta'}
                         </div>
                       </div>
                     </div>
 
                     {/* Ações de Escolha do Vencedor e Geração de OC */}
-                    <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
+                    <div
+                      style={{
+                        marginTop: '14px',
+                        paddingTop: '10px',
+                        borderTop: '1px solid var(--color-border, #e2e8f0)',
+                      }}
+                    >
                       {f.isVencedor ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <div style={{ fontSize: '12px', color: 'var(--color-success-text, #047857)', fontWeight: 700 }}>
-                            ✓ Vencedor Selecionado
-                          </div>
                           {onGerarOrdemCompra && (
                             <button
                               type="button"
                               className="btn-primary"
-                              style={{ fontSize: '12px', padding: '6px 12px', background: '#0284c7', borderColor: '#0284c7', width: '100%' }}
+                              style={{
+                                fontSize: '12px',
+                                padding: '6px 12px',
+                                width: '100%',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '6px',
+                              }}
                               onClick={() => onGerarOrdemCompra(cotacao, Number(f.id))}
                             >
-                              ⚡ Gerar Ordem de Compra
+                              <img
+                                src={IconeOrdensCompra}
+                                alt=""
+                                aria-hidden
+                                style={{ width: 12, height: 12, filter: 'brightness(0) invert(1)' }}
+                              />
+                              Gerar Ordem de Compra
                             </button>
                           )}
                         </div>
@@ -217,9 +266,7 @@ export default function ComparacaoModal({
                             width: '100%',
                             fontSize: '12px',
                             padding: '6px 12px',
-                            fontWeight: 700,
-                            color: 'var(--color-primary, #0ea5e9)',
-                            borderColor: 'var(--color-primary, #0ea5e9)',
+                            fontWeight: 600,
                           }}
                           onClick={() => handleChooseWinner(f.id, f.nome)}
                           disabled={loadingWinner === f.id}
@@ -239,13 +286,22 @@ export default function ComparacaoModal({
           </div>
         </AccordionSection>
 
-        <AccordionSection title="2. Detalhamento por Item da Cotação" defaultOpen={true} badge={`${itemsComparativos.length} item(ns)`}>
+        <AccordionSection
+          title="2. Detalhamento por Item da Cotação"
+          defaultOpen={true}
+          badge={`${itemsComparativos.length} item(ns)`}
+        >
           <div style={{ paddingTop: '6px', overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center', fontSize: '13px' }}>
-              <thead style={{ background: 'var(--color-surface-hover, #f8fafc)', borderBottom: '2px solid var(--color-border, #e2e8f0)' }}>
+              <thead
+                style={{
+                  background: 'var(--color-surface-hover, #f8fafc)',
+                  borderBottom: '2px solid var(--color-border, #e2e8f0)',
+                }}
+              >
                 <tr>
                   <th style={{ padding: '12px', textAlign: 'left', color: 'var(--color-text-heading, #475569)', fontWeight: 700 }}>
-                    Produto / Qtd
+                    Produto / Quantidade
                   </th>
                   {fornecedores.map((f) => (
                     <th key={f.id} style={{ padding: '12px', color: 'var(--color-text-heading, #475569)', fontWeight: 700 }}>
@@ -266,7 +322,10 @@ export default function ComparacaoModal({
                     <tr key={item.id} style={{ borderBottom: '1px solid var(--color-border, #e2e8f0)' }}>
                       <td style={{ padding: '12px', textAlign: 'left' }}>
                         <div style={{ fontWeight: 600, color: 'var(--color-text)' }}>{item.produto}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Quantidade: <strong>{item.qtd}</strong></div>
+                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                          Quantidade:{' '}
+                          <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{item.qtd}</strong>
+                        </div>
                       </td>
                       {fornecedores.map((f) => {
                         const prop = propostas.find(
@@ -282,7 +341,8 @@ export default function ComparacaoModal({
                         }
 
                         const unitario = Number(prop.preco_unitario)
-                        const subtotal = unitario * item.qtd
+                        const qtdOfertada = Number(prop.quantidade_disponivel ?? item.qtd)
+                        const subtotal = unitario * qtdOfertada
                         const isWin = prop.vencedora === 1 || prop.vencedora === true
 
                         return (
@@ -290,35 +350,65 @@ export default function ComparacaoModal({
                             key={f.id}
                             style={{
                               padding: '12px',
-                              background: isWin ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                              background: isWin ? 'var(--color-success-surface, #f0fdf4)' : 'transparent',
                             }}
                           >
-                            <div style={{ fontWeight: 700, color: isWin ? 'var(--color-success-text, #047857)' : 'var(--color-text)' }}>
+                            <div
+                              style={{
+                                fontWeight: 700,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: isWin ? 'var(--color-success, #15803d)' : 'var(--color-text)',
+                              }}
+                            >
                               {moeda(unitario)} / un
                             </div>
-                            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                            <div
+                              style={{
+                                fontSize: '11px',
+                                color: 'var(--color-text-muted)',
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
                               Subtotal: {moeda(subtotal)}
+                              {qtdOfertada !== item.qtd && ` (oferta ${qtdOfertada} de ${item.qtd})`}
                             </div>
                             {prop.valor_impostos > 0 && (
-                              <div style={{ fontSize: '11px', color: '#b45309' }}>
+                              <div
+                                style={{
+                                  fontSize: '11px',
+                                  color: 'var(--color-warning, #b45309)',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
                                 Impostos: {moeda(Number(prop.valor_impostos))}
                               </div>
                             )}
                             {prop.valor_frete > 0 && (
-                              <div style={{ fontSize: '11px', color: '#0369a1' }}>
+                              <div
+                                style={{
+                                  fontSize: '11px',
+                                  color: 'var(--color-info, #1e40af)',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
                                 Frete: {moeda(Number(prop.valor_frete))}
                               </div>
                             )}
                             {prop.prazo_entrega !== null && (
-                              <div style={{ fontSize: '11px', color: 'var(--color-primary-text, #2563eb)', marginTop: '2px' }}>
+                              <div
+                                style={{
+                                  fontSize: '11px',
+                                  color: 'var(--color-text-muted, #64748b)',
+                                  marginTop: '2px',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
                                 Prazo: {prop.prazo_entrega} dias
                               </div>
                             )}
                             {isWin && (
-                              <div style={{ marginTop: '4px' }}>
-                                <span style={{ fontSize: '10px', background: 'var(--color-success, #10b981)', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                  Melhor Oferta
-                                </span>
+                              <div style={{ marginTop: '6px' }}>
+                                <StatusPill label="Melhor Oferta" type="success" />
                               </div>
                             )}
                           </td>

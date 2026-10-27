@@ -9,6 +9,9 @@ import { mapUnidadeToView, mapUnidadeFormToPayload, type UnidadeMedidaView as Un
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
+import { exportarCsv } from '../../../utils/exportarCsv'
+
+const CABECALHO = ['Código', 'Sigla', 'Descrição', 'Status']
 
 const STATUS_OPTIONS = [
   { value: 'ativo', label: 'Ativo' },
@@ -99,7 +102,14 @@ function UnidadesMedida() {
     <div className="page-container">
       <PageHeader title="Unidades de Medida" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="Cadastrar Unidade" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar
+        onReload={loadData}
+        primaryLabel="Cadastrar Unidade"
+        onPrimary={() => setCadastroOpen(true)}
+        secondaryLabel="Exportar"
+        onSecondary={() => exportarCsv('unidades-de-medida.csv', CABECALHO, filtered)}
+        count={filtered.length}
+      />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

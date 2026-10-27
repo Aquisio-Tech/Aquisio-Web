@@ -1,3 +1,5 @@
+import { DIRECT_ACCESS_ENABLED } from '../config/directAccess'
+
 export const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 const TENANT_STORAGE_KEY = 'aquisio_tenant_context'
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -129,6 +131,7 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
     const publicPaths = ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha']
     const isSupplierPortal = window.location.pathname.startsWith('/portal/cotacao/')
     if (
+      !DIRECT_ACCESS_ENABLED &&
       typeof window !== 'undefined' &&
       !publicPaths.includes(window.location.pathname) &&
       !window.location.pathname.startsWith('/fornecedor') &&

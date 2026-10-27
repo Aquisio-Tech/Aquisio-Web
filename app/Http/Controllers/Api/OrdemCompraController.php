@@ -5,16 +5,19 @@ namespace App\Http\Controllers\Api;
 use App\Models\CondicaoPagamento;
 use App\Models\Cotacao;
 use App\Models\Fornecedor;
+use App\Models\NotaFiscalItem;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\Produto;
 use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
+use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class OrdemCompraController extends BaseApiController
 {
@@ -245,6 +248,16 @@ class OrdemCompraController extends BaseApiController
     protected function afterUpdate(Model $record, Request $request): void
     {
         if ($request->has('itens')) {
+            // Gravar itens apaga e recria todos (ids novos). Fora de "aberto", ou com
+            // item já lançado em nota, isso desfaria o vínculo com a nota fiscal.
+            $itemEmNota = NotaFiscalItem::query()
+                ->whereIn('ordem_compra_item_id', OrdemCompraItem::where('ordem_compra_id', $record->id)->select('id'))
+                ->exists();
+            if ($record->status !== 'aberto' || $itemEmNota) {
+                throw ValidationException::withMessages([
+                    'itens' => ['Os itens só podem ser alterados com a ordem Aberta e sem itens lançados em nota fiscal.'],
+                ]);
+            }
             $this->replaceItens($record, (array) $request->input('itens'));
         }
         parent::afterUpdate($record, $request);

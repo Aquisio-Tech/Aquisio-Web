@@ -110,7 +110,8 @@ XML;
         ]);
 
         $response->assertStatus(201)
-            ->assertJsonStructure(['data', 'xml_path', 'divergencias']);
+            ->assertJsonStructure(['data', 'divergencias'])
+            ->assertJsonMissingPath('xml_path');
 
         $this->assertDatabaseHas('nota_fiscal', ['chave_acesso' => $chave]);
     }

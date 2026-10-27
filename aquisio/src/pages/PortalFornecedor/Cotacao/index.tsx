@@ -1,510 +1,506 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import PageHeader from '../../../components/PageHeader'
-import FormField from '../../../components/FormField'
-import TopHeader from '../../../components/TopHeader'
 import GlobalLoader from '../../../components/GlobalLoader'
-import PreenchimentoItemModal, { PropostaItem } from './components/PreenchimentoItemModal'
+import { API_URL } from '../../../services/api'
+import Logo from '../../../assets/iconeLogo.svg'
 import Alerta from '../../../assets/iconeAlerta.svg'
-import IconeEditar from '../../../assets/iconeEditar.svg'
+import CabecalhoCotacao from './components/CabecalhoCotacao'
+import DadosGeraisProposta from './components/DadosGeraisProposta'
+import ItemProposta from './components/ItemProposta'
+import ResumoTotaisProposta, { type ProgressoProposta } from './components/ResumoTotaisProposta'
+import RevisaoEnvioModal from './components/RevisaoEnvioModal'
+import {
+  apagarRascunho,
+  aplicarRascunho,
+  calcularTotais,
+  diasAte,
+  formGeralInicial,
+  lerRascunho,
+  mapearCotacaoApi,
+  montarPayload,
+  salvarRascunho,
+  situacaoItem,
+  toNumber,
+  validarGerais,
+  validarItem,
+  type RascunhoProposta,
+} from './proposta'
+import type {
+  CondicaoPagamentoOption,
+  CotacaoInfo,
+  DadosGeraisPropostaForm,
+  PropostaItem,
+  TransportadoraOption,
+} from './types'
 import './style.css'
 
-interface CondicaoPagamentoOption {
-  id: number
-  codigo: string
-  descricao: string
+export type { PropostaItem } from './types'
+
+type ErroCarga = { tipo: 'invalido' | 'expirado' | 'rede'; mensagem?: string }
+
+const ERROS: Record<ErroCarga['tipo'], { titulo: string; texto: string }> = {
+  invalido: {
+    titulo: 'Este link de cotação não é válido',
+    texto:
+      'Confira se o endereço foi copiado inteiro do e-mail. Se o comprador reenviou o convite, só o link mais recente funciona.',
+  },
+  expirado: {
+    titulo: 'Este convite expirou',
+    texto: 'A cotação foi encerrada ou o link foi substituído por um reenvio. Fale com o comprador se ainda quiser participar.',
+  },
+  rede: {
+    titulo: 'Não foi possível carregar a cotação',
+    texto: 'Verifique sua conexão e tente de novo. Se o problema continuar, avise o comprador.',
+  },
+}
+
+const ESTADOS_ENCERRADOS = new Set(['expirado', 'cancelado', 'encerrado', 'revogado'])
+
+function horaAgora(): string {
+  return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+}
+
+function dataHora(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+}
+
+/** Extrai a mensagem útil de uma resposta de erro do Laravel (422 traz `errors`). */
+function mensagemDeErro(corpo: unknown, status: number): string {
+  const dados = (corpo ?? {}) as { message?: string; errors?: Record<string, string[]> }
+  const primeiroCampo = dados.errors ? Object.values(dados.errors)[0]?.[0] : undefined
+  if (primeiroCampo) return primeiroCampo
+  if (dados.message) return dados.message
+  if (status === 409) return 'Esta cotação não está mais aberta para propostas.'
+  if (status === 429) return 'Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.'
+  return `O servidor respondeu com erro ${status}.`
 }
 
 export default function PortalCotacao() {
-  const { token } = useParams<{ token: string }>()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [cotacaoInfo, setCotacaoInfo] = useState<{
-    cotacaoNumero: string | number
-    fornecedorNome: string
-    empresaNome?: string
-    statusConvite: string
-    dataEncerramento?: string
-    observacao?: string
-  } | null>(null)
+  const params = useParams<{ token: string }>()
+  const token = params.token ?? ''
 
-  const [condicoesPagamento, setCondicoesPagamento] = useState<CondicaoPagamentoOption[]>([])
-
-  const [formGeral, setFormGeral] = useState({
-    condicaoPagamentoId: '',
-    modalidadeFrete: 'cif',
-    validadeProposta: '',
-    observacao: '',
-  })
-
+  const [carregando, setCarregando] = useState(true)
+  const [erroCarga, setErroCarga] = useState<ErroCarga | null>(null)
+  const [info, setInfo] = useState<CotacaoInfo | null>(null)
+  const [condicoes, setCondicoes] = useState<CondicaoPagamentoOption[]>([])
+  const [transportadoras, setTransportadoras] = useState<TransportadoraOption[]>([])
   const [itens, setItens] = useState<PropostaItem[]>([])
-  const [itemModalOpen, setItemModalOpen] = useState(false)
-  const [itemToEdit, setItemToEdit] = useState<PropostaItem | null>(null)
-  const [enviando, setEnviando] = useState(false)
-  const [propostaEnviada, setPropostaEnviada] = useState(false)
+  const [formGeral, setFormGeral] = useState<DadosGeraisPropostaForm>(() => formGeralInicial())
 
-  const carregarCotacao = async () => {
+  const [jaEnviada, setJaEnviada] = useState(false)
+  const [bloqueado, setBloqueado] = useState(false)
+  const [ultimoEnvio, setUltimoEnvio] = useState<{ versao?: number; quando: string } | null>(null)
+
+  const [mostrarErros, setMostrarErros] = useState(false)
+  const [revisaoAberta, setRevisaoAberta] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erroEnvio, setErroEnvio] = useState<string | null>(null)
+
+  const [condicaoTodos, setCondicaoTodos] = useState('')
+  const [rascunhoRecuperado, setRascunhoRecuperado] = useState<RascunhoProposta | null>(null)
+  const [rascunhoPendente, setRascunhoPendente] = useState<RascunhoProposta | null>(null)
+  const [rascunhoSalvoEm, setRascunhoSalvoEm] = useState<string | null>(null)
+  const alterado = useRef(false)
+
+  const carregar = useCallback(async () => {
+    alterado.current = false
+    setRascunhoRecuperado(null)
+    setRascunhoPendente(null)
+
     if (!token) {
-      setError('Token de acesso não fornecido.')
-      setLoading(false)
+      setErroCarga({ tipo: 'invalido' })
+      setCarregando(false)
       return
     }
 
-    setLoading(true)
-    setError(null)
-
+    setCarregando(true)
+    setErroCarga(null)
     try {
-      const res = await fetch(`/api/portal/cotacao/${token}`, {
+      const resposta = await fetch(`${API_URL}/portal/cotacao/${encodeURIComponent(token)}`, {
         headers: { Accept: 'application/json' },
       })
+      const corpo = await resposta.json().catch(() => ({}))
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}))
-        throw new Error(errJson.message || 'Convite inválido ou expirado.')
+      if (resposta.status === 404) {
+        setErroCarga({ tipo: 'invalido' })
+        return
+      }
+      if (resposta.status === 410) {
+        setErroCarga({ tipo: 'expirado' })
+        return
+      }
+      if (!resposta.ok) {
+        setErroCarga({ tipo: 'rede', mensagem: mensagemDeErro(corpo, resposta.status) })
+        return
       }
 
-      const data = (await res.json()).data
-      setCotacaoInfo({
-        cotacaoNumero: data.cotacao_numero,
-        fornecedorNome: data.fornecedor,
-        empresaNome: data.empresa ?? data.empresa_nome ?? data.cotacao_empresa,
-        statusConvite: data.status_convite,
-        dataEncerramento: data.data_encerramento,
-        observacao: data.observacao,
-      })
+      const mapeado = mapearCotacaoApi((corpo as { data?: Record<string, unknown> }).data ?? {})
+      const respondido = mapeado.info.statusConvite === 'respondido'
+      setInfo(mapeado.info)
+      setCondicoes(mapeado.condicoes)
+      setTransportadoras(mapeado.transportadoras)
+      setItens(mapeado.itens)
+      setFormGeral(formGeralInicial(mapeado.info))
+      setJaEnviada(respondido)
+      setBloqueado(respondido)
+      setUltimoEnvio(respondido ? { versao: mapeado.info.numeroEnvios, quando: '' } : null)
 
-      if (data.status_convite === 'respondido') {
-        setPropostaEnviada(true)
-      }
-
-      if (Array.isArray(data.condicoes_pagamento)) {
-        setCondicoesPagamento(data.condicoes_pagamento)
-      }
-
-      const propostasSalvas = data.propostas || {}
-
-      const itensCarregados: PropostaItem[] = (data.itens || []).map((i: any) => {
-        const prop = propostasSalvas[i.id] || {}
-        return {
-          id: i.id,
-          codigo: i.produto_codigo,
-          produtoNome: [i.produto_codigo, i.produto_nome].filter(Boolean).join(' - '),
-          unidade: i.unidade_sigla || i.unidade,
-          origem: i.origem || i.solicitacao_numero,
-          status: i.status,
-          quantidadeSolicitada: Number(i.quantidade_solicitada) || 1,
-          prazoSugerido: i.prazo_entrega_sugerido,
-          disponivel: prop.disponivel !== undefined ? Boolean(prop.disponivel) : true,
-          modeloOfertado: prop.modelo_ofertado || '',
-          quantidadeDisponivel: prop.quantidade_disponivel !== undefined ? Number(prop.quantidade_disponivel) : Number(i.quantidade_solicitada) || 1,
-          precoUnitario: prop.preco_unitario !== undefined && prop.preco_unitario !== null ? String(prop.preco_unitario) : '',
-          aliquotaIcms: prop.aliquota_icms !== undefined && prop.aliquota_icms !== null ? String(prop.aliquota_icms) : '',
-          aliquotaIpi: prop.aliquota_ipi !== undefined && prop.aliquota_ipi !== null ? String(prop.aliquota_ipi) : '',
-          valorFrete: prop.valor_frete !== undefined && prop.valor_frete !== null ? String(prop.valor_frete) : '',
-          prazoEntrega: prop.prazo_entrega !== undefined && prop.prazo_entrega !== null ? String(prop.prazo_entrega) : '',
-          garantia: prop.garantia || '',
-          observacao: prop.observacao || '',
+      const diasRestantes = diasAte(mapeado.info.dataEncerramento)
+      const conviteFechado = ESTADOS_ENCERRADOS.has(mapeado.info.statusConvite) || (diasRestantes !== null && diasRestantes < 0)
+      if (conviteFechado) await apagarRascunho(token)
+      const rascunho = conviteFechado ? null : await lerRascunho(token)
+      if (rascunho) {
+        if (respondido) {
+          setRascunhoPendente(rascunho)
+        } else {
+          setItens(aplicarRascunho(mapeado.itens, rascunho))
+          setFormGeral(rascunho.form)
+          setRascunhoRecuperado(rascunho)
         }
-      })
-
-      setItens(itensCarregados)
-    } catch (err: any) {
-      setError(err.message || 'Não foi possível carregar os dados da cotação.')
+      }
+    } catch {
+      setErroCarga({ tipo: 'rede' })
     } finally {
-      setLoading(false)
+      setCarregando(false)
     }
-  }
-
-  useEffect(() => {
-    carregarCotacao()
   }, [token])
 
-  const handleEditItem = (item: PropostaItem) => {
-    setItemToEdit(item)
-    setItemModalOpen(true)
-  }
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
 
-  const handleSaveItem = (updated: PropostaItem) => {
-    setItens((prev) => prev.map((i) => (i.id === updated.id ? updated : i)))
-    toast.success(`Valores atualizados para ${updated.produtoNome}`)
-  }
+  const dias = diasAte(info?.dataEncerramento)
+  const encerrada = !!info && (ESTADOS_ENCERRADOS.has(info.statusConvite) || (dias !== null && dias < 0))
+  const somenteLeitura = bloqueado || encerrada
 
-  const calcularTotais = () => {
-    let subtotalProdutos = 0
-    let impostosTotais = 0
-    let freteTotal = 0
+  // Autosave do rascunho no navegador local
+  useEffect(() => {
+    if (somenteLeitura || !alterado.current || !token) return
+    const timer = window.setTimeout(() => {
+      void salvarRascunho(token, { salvoEm: new Date().toISOString(), itens, form: formGeral }).then((salvo) => {
+        if (salvo) setRascunhoSalvoEm(horaAgora())
+      })
+    }, 800)
+    return () => window.clearTimeout(timer)
+  }, [itens, formGeral, somenteLeitura, token])
 
-    itens.forEach((item) => {
-      if (item.disponivel) {
-        const preco = parseFloat(String(item.precoUnitario).replace(',', '.')) || 0
-        const qtd = item.quantidadeDisponivel || item.quantidadeSolicitada || 0
-        const sub = preco * qtd
-        const icms = parseFloat(String(item.aliquotaIcms || 0).replace(',', '.')) || 0
-        const ipi = parseFloat(String(item.aliquotaIpi || 0).replace(',', '.')) || 0
-        const frete = parseFloat(String(item.valorFrete || 0).replace(',', '.')) || 0
+  const totais = useMemo(() => calcularTotais(itens, formGeral.formaDestaque), [itens, formGeral.formaDestaque])
 
-        subtotalProdutos += sub
-        impostosTotais += sub * ((icms + ipi) / 100)
-        freteTotal += frete
-      }
-    })
-
+  const progresso: ProgressoProposta = useMemo(() => {
+    const situacoes = itens.map(situacaoItem)
     return {
-      subtotalProdutos,
-      impostosTotais,
-      freteTotal,
-      totalGeral: subtotalProdutos + impostosTotais + freteTotal,
+      total: itens.length,
+      prontos: situacoes.filter((s) => s === 'pronto').length,
+      naoFornecidos: situacoes.filter((s) => s === 'nao_fornece').length,
+      pendentes: situacoes.filter((s) => s === 'pendente').length,
     }
+  }, [itens])
+
+  const errosGerais = mostrarErros ? validarGerais(formGeral) : {}
+
+  const alterarItem = (id: number, campo: keyof PropostaItem, valor: string | boolean) => {
+    alterado.current = true
+    setItens((atual) =>
+      atual.map((item) => {
+        if (item.id !== id) return item
+        const novo = { ...item, [campo]: valor }
+        // Voltou a fornecer: sugere a quantidade pedida se o campo estava zerado.
+        if (campo === 'disponivel' && valor === true && !(toNumber(item.quantidadeDisponivel) > 0)) {
+          novo.quantidadeDisponivel = String(item.quantidadeSolicitada)
+        }
+        return novo
+      }),
+    )
   }
 
-  const handleEnviarProposta = async () => {
-    if (!token) return
+  const alterarGerais = (atualizado: DadosGeraisPropostaForm) => {
+    alterado.current = true
+    setFormGeral(atualizado)
+  }
 
-    // Validação básica
-    const itensDisponiveisSemPreco = itens.filter(
-      (i) => i.disponivel && (!i.precoUnitario || parseFloat(String(i.precoUnitario).replace(',', '.')) <= 0)
-    )
+  const aplicarCondicaoTodos = () => {
+    if (!condicaoTodos) return
+    alterado.current = true
+    setItens((atual) => atual.map((item) => (item.disponivel ? { ...item, condicaoPagamentoId: condicaoTodos } : item)))
+    const rotulo = condicoes.find((c) => String(c.id) === condicaoTodos)
+    toast.success(`Condição "${rotulo?.descricao ?? rotulo?.codigo ?? ''}" aplicada aos itens que você vai fornecer.`)
+  }
 
-    if (itensDisponiveisSemPreco.length > 0) {
-      toast.error('Por favor, informe o preço unitário dos itens marcados como disponíveis.')
+  const irParaPrimeiroProblema = (itensComErro: PropostaItem[], temErroGeral: boolean) => {
+    const alvo = itensComErro.length
+      ? document.getElementById(`item-proposta-${itensComErro[0].id}`)
+      : temErroGeral
+        ? document.getElementById('sp-gerais-title')?.closest('section')
+        : null
+    if (!alvo) return
+    // Rola só o contêiner da página (.sp); scrollIntoView também rolaria o documento e esconderia a barra do topo.
+    const container = alvo.closest<HTMLElement>('.sp')
+    if (container) {
+      const topo = alvo.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
+      container.scrollTo({ top: Math.max(0, topo - 72), behavior: 'smooth' })
+    }
+    window.setTimeout(() => alvo.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus({ preventScroll: true }), 400)
+  }
+
+  const revisar = () => {
+    setMostrarErros(true)
+    const itensComErro = itens.filter((item) => Object.keys(validarItem(item)).length > 0)
+    const errosForm = validarGerais(formGeral)
+    const temErroGeral = Object.keys(errosForm).length > 0
+
+    if (!itens.some((i) => i.disponivel)) {
+      toast.error('Marque pelo menos um item que você vai fornecer.')
       return
     }
+    if (itensComErro.length || temErroGeral) {
+      const partes = []
+      if (itensComErro.length) partes.push(`${itensComErro.length} ${itensComErro.length === 1 ? 'item' : 'itens'}`)
+      if (temErroGeral) partes.push('as condições gerais')
+      toast.error(`Faltam informações em ${partes.join(' e ')}.`)
+      irParaPrimeiroProblema(itensComErro, temErroGeral)
+      return
+    }
+    setErroEnvio(null)
+    setRevisaoAberta(true)
+  }
 
+  const enviar = async () => {
+    if (!token) return
     setEnviando(true)
+    setErroEnvio(null)
+
     try {
-      const payload = {
-        condicao_pagamento_ofertada_id: formGeral.condicaoPagamentoId ? Number(formGeral.condicaoPagamentoId) : null,
-        modalidade_frete: formGeral.modalidadeFrete,
-        validade_proposta: formGeral.validadeProposta || null,
-        observacao: formGeral.observacao || null,
-        itens: itens.map((item) => {
-          const qtd = item.disponivel ? item.quantidadeDisponivel : 0
-          const preco = item.disponivel ? parseFloat(String(item.precoUnitario).replace(',', '.')) : 0
-          const aliqIcms = item.disponivel && item.aliquotaIcms ? parseFloat(String(item.aliquotaIcms).replace(',', '.')) : 0
-          const aliqIpi = item.disponivel && item.aliquotaIpi ? parseFloat(String(item.aliquotaIpi).replace(',', '.')) : 0
-          const frete = item.disponivel && item.valorFrete ? parseFloat(String(item.valorFrete).replace(',', '.')) : 0
-          const imp = roundToTwo(qtd * preco * ((aliqIcms + aliqIpi) / 100))
-
-          return {
-            cotacao_item_id: item.id,
-            disponivel: item.disponivel,
-            modelo_ofertado: item.modeloOfertado || null,
-            quantidade_disponivel: qtd,
-            preco_unitario: preco,
-            aliquota_icms: aliqIcms,
-            aliquota_ipi: aliqIpi,
-            valor_impostos: imp,
-            valor_frete: frete,
-            prazo_entrega: item.prazoEntrega ? parseInt(item.prazoEntrega, 10) : null,
-            garantia: item.garantia || null,
-            observacao: item.observacao || null,
-          }
-        }),
-      }
-
-      function roundToTwo(num: number) {
-        return Math.round((num + Number.EPSILON) * 100) / 100
-      }
-
-      const res = await fetch(`/api/portal/cotacao/${token}/proposta`, {
+      const resposta = await fetch(`${API_URL}/portal/cotacao/${encodeURIComponent(token)}/proposta`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(montarPayload(itens, formGeral)),
       })
+      const corpo = (await resposta.json().catch(() => ({}))) as { message?: string; versao?: number }
 
-      const resData = await res.json().catch(() => ({}))
-
-      if (!res.ok) {
-        throw new Error(resData.message || 'Falha ao registrar a proposta comercial.')
+      if (!resposta.ok) {
+        setErroEnvio(mensagemDeErro(corpo, resposta.status))
+        if (resposta.status === 409) setBloqueado(true)
+        return
       }
 
-      toast.success(resData.message || 'Proposta enviada com sucesso!')
-      setPropostaEnviada(true)
-      carregarCotacao()
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao enviar proposta.')
+      void apagarRascunho(token)
+      setRascunhoSalvoEm(null)
+      setRascunhoRecuperado(null)
+      alterado.current = false
+      setUltimoEnvio({ versao: corpo.versao, quando: new Date().toISOString() })
+      setJaEnviada(true)
+      setBloqueado(true)
+      setRevisaoAberta(false)
+      toast.success('Proposta enviada. O comprador já foi avisado.')
+    } catch {
+      setErroEnvio('Sem conexão com o servidor. Suas respostas continuam salvas neste navegador; tente de novo em instantes.')
     } finally {
       setEnviando(false)
     }
   }
 
-  if (loading) {
-    return <GlobalLoader message="Carregando dados da cotação..." />
+  const descartarRascunho = async () => {
+    await apagarRascunho(token)
+    setRascunhoSalvoEm(null)
+    void carregar()
   }
 
-  if (error || !cotacaoInfo) {
+  const recuperarRascunhoPendente = () => {
+    if (!rascunhoPendente) return
+    setItens((atual) => aplicarRascunho(atual, rascunhoPendente))
+    setFormGeral(rascunhoPendente.form)
+    setRascunhoRecuperado(rascunhoPendente)
+    setRascunhoPendente(null)
+    setBloqueado(false)
+  }
+
+  const topo = (
+    <header className="sp-top">
+      <div className="sp-top__inner">
+        <span className="sp-top__brand">
+          <img src={Logo} alt="" className="sp-top__logo" />
+          <span className="sp-top__word">AQUISIO</span>
+        </span>
+        <span className="sp-top__divider" aria-hidden="true" />
+        <span className="sp-top__name">Portal do fornecedor</span>
+        {info && <span className="sp-top__ref sp-num">{info.cotacaoNumero}</span>}
+      </div>
+    </header>
+  )
+
+  if (carregando) {
+    return <GlobalLoader message="Carregando a cotação..." />
+  }
+
+  if (erroCarga || !info) {
+    const erro = ERROS[erroCarga?.tipo ?? 'invalido']
     return (
-      <div className="supplier-portal">
-        <TopHeader variant="auth" systemName="Fornecedor" />
-        <main className="supplier-portal__body">
-          <section className="supplier-portal__error" role="alert" aria-labelledby="supplier-portal-error-title">
-            <div className="supplier-portal__error-icon" aria-hidden="true">
+      <div className="sp">
+        {topo}
+        <main className="sp-error-wrap">
+          <section className="sp-error" role="alert" aria-labelledby="sp-error-title">
+            <span className="sp-error__icon" aria-hidden="true">
               <img src={Alerta} alt="" />
+            </span>
+            <h1 id="sp-error-title">{erro.titulo}</h1>
+            <p>{erro.texto}</p>
+            {erroCarga?.mensagem && <p className="sp-error__detail">{erroCarga.mensagem}</p>}
+            <div className="sp-error__actions">
+              {erroCarga?.tipo === 'rede' && (
+                <button type="button" className="sp-btn sp-btn--primary" onClick={() => void carregar()}>
+                  Tentar novamente
+                </button>
+              )}
             </div>
-            <p className="supplier-portal__eyebrow">Portal do fornecedor</p>
-            <h1 id="supplier-portal-error-title">Link de acesso inválido</h1>
-            <p className="supplier-portal__message">
-              {error || 'Não foi possível localizar o convite de cotação solicitado.'}
-            </p>
-            <button type="button" onClick={carregarCotacao}>
-              Tentar novamente
-            </button>
           </section>
         </main>
       </div>
     )
   }
 
-  const totais = calcularTotais()
-
   return (
-    <div className="supplier-portal supplier-portal--quote">
-      <TopHeader variant="auth" systemName="Fornecedor" />
-      <main className="supplier-quote-page">
-      {/* Cabeçalho */}
-      <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px', marginBottom: '24px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#eff6ff', color: '#1d4ed8', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 600, marginBottom: '8px' }}>
-              Portal de Fornecedores • Cotação #{cotacaoInfo.cotacaoNumero}
-            </div>
-            <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0' }}>
-              Proposta Comercial de Cotação
-            </h1>
-            <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>
-              Fornecedor Convidado: <strong>{cotacaoInfo.fornecedorNome}</strong>
-            </p>
-            {cotacaoInfo.empresaNome && <p style={{ color: '#64748b', fontSize: '13px', margin: '4px 0 0' }}>Empresa: <strong>{cotacaoInfo.empresaNome}</strong></p>}
-          </div>
+    <div className="sp">
+      {topo}
 
-          <div style={{ textAlign: 'right' }}>
-            <span style={{
-              display: 'inline-block',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '13px',
-              fontWeight: 700,
-              background: propostaEnviada ? '#dcfce7' : '#fef9c3',
-              color: propostaEnviada ? '#15803d' : '#854d0e',
-              border: `1px solid ${propostaEnviada ? '#bbf7d0' : '#fef08a'}`,
-            }}>
-              {propostaEnviada ? '✓ Proposta Registrada' : '● Aguardando Sua Resposta'}
-            </span>
-          </div>
-        </div>
+      <main className="sp-main">
+        <CabecalhoCotacao cotacaoInfo={info} propostaEnviada={jaEnviada} encerrada={encerrada} totalItens={itens.length} />
 
-        {cotacaoInfo.observacao && (
-          <div style={{ marginTop: '16px', padding: '12px 16px', background: '#f8fafc', borderLeft: '4px solid #0ea5e9', borderRadius: '4px', fontSize: '13px', color: '#334155' }}>
-            <strong>Instruções do Comprador:</strong> {cotacaoInfo.observacao}
+        {encerrada && (
+          <div className="sp-alert sp-alert--error" role="status">
+            <strong>Cotação encerrada.</strong> Não é mais possível enviar ou alterar a proposta.
           </div>
         )}
-      </div>
 
-      {/* Condições Gerais */}
-      <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px', marginBottom: '24px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
-        <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#1e293b', marginBottom: '16px' }}>
-          Condições Gerais da Proposta
-        </h2>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-          <FormField
-            label="Condição de Pagamento Ofertada"
-            type="select"
-            value={formGeral.condicaoPagamentoId}
-            onChange={(v) => setFormGeral({ ...formGeral, condicaoPagamentoId: v })}
-            options={[
-              { value: '', label: 'Selecione a condição...' },
-              ...condicoesPagamento.map((cp) => ({
-                value: String(cp.id),
-                label: `${cp.codigo} - ${cp.descricao}`,
-              })),
-            ]}
-          />
-
-          <FormField
-            label="Modalidade de Frete"
-            type="select"
-            value={formGeral.modalidadeFrete}
-            onChange={(v) => setFormGeral({ ...formGeral, modalidadeFrete: v })}
-            options={[
-              { value: 'cif', label: 'CIF - Por conta do Fornecedor' },
-              { value: 'fob', label: 'FOB - Por conta do Comprador' },
-              { value: 'terceiros', label: 'Por conta de Terceiros' },
-              { value: 'sem_frete', label: 'Sem Frete' },
-            ]}
-          />
-
-          <FormField
-            label="Validade da Proposta"
-            type="date"
-            value={formGeral.validadeProposta}
-            onChange={(v) => setFormGeral({ ...formGeral, validadeProposta: v })}
-          />
-        </div>
-
-        <div style={{ marginTop: '16px' }}>
-          <FormField
-            label="Observações Comerciais do Fornecedor"
-            placeholder="Condições de garantia, faturamento, validade do lote, etc."
-            value={formGeral.observacao}
-            onChange={(v) => setFormGeral({ ...formGeral, observacao: v })}
-          />
-        </div>
-      </div>
-
-      {/* Tabela de Itens */}
-      <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px', marginBottom: '24px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#1e293b', margin: 0 }}>
-              Itens da Cotação ({itens.length})
-            </h2>
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
-              Clique no botão de preenchimento para informar o preço e prazo de cada item
-            </span>
+        {!encerrada && jaEnviada && bloqueado && (
+          <div className="sp-alert sp-alert--success" role="status">
+            <div>
+              <strong>
+                Proposta enviada
+                {ultimoEnvio?.versao ? ` (versão ${ultimoEnvio.versao})` : ''}
+                {ultimoEnvio?.quando ? ` em ${dataHora(ultimoEnvio.quando)}` : ''}.
+              </strong>{' '}
+              Você pode alterá-la até {info.dataEncerramento || 'o encerramento da cotação'}; o comprador recebe sempre a versão mais recente.
+            </div>
+            <button type="button" className="sp-btn sp-btn--secondary sp-btn--sm" onClick={() => setBloqueado(false)}>
+              Alterar proposta
+            </button>
           </div>
+        )}
 
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
-              Produtos: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.subtotalProdutos)}</strong>
+        {rascunhoPendente && (
+          <div className="sp-alert sp-alert--info" role="status">
+            <div>
+              Há alterações não enviadas salvas neste navegador em {dataHora(rascunhoPendente.salvoEm)}.
             </div>
-            <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
-              Impostos: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.impostosTotais)}</strong>
-            </div>
-            <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
-              Frete: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.freteTotal)}</strong>
-            </div>
-            <div style={{ padding: '6px 12px', background: '#eff6ff', borderRadius: '6px', border: '1px solid #bfdbfe', fontSize: '13px', color: '#1d4ed8' }}>
-              Total Geral: <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totais.totalGeral)}</strong>
+            <div className="sp-alert__actions">
+              <button type="button" className="sp-btn sp-btn--secondary sp-btn--sm" onClick={recuperarRascunhoPendente}>
+                Recuperar alterações
+              </button>
+              <button type="button" className="sp-btn sp-btn--quiet sp-btn--sm" onClick={() => void descartarRascunho()}>
+                Descartar
+              </button>
             </div>
           </div>
-        </div>
+        )}
 
-        <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-            <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <tr>
-                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569' }}>Código / Produto</th>
-                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569', width: '90px' }}>Unidade</th>
-                <th style={{ padding: '12px', textAlign: 'left', fontWeight: 600, color: '#475569', width: '150px' }}>Origem</th>
-                <th style={{ padding: '12px', textAlign: 'center', fontWeight: 600, color: '#475569', width: '100px' }}>Qtd Solicitada</th>
-                <th style={{ padding: '12px', textAlign: 'center', fontWeight: 600, color: '#475569', width: '120px' }}>Disponibilidade</th>
-                <th style={{ padding: '12px', textAlign: 'right', fontWeight: 600, color: '#475569', width: '130px' }}>Preço Unit. (R$)</th>
-                <th style={{ padding: '12px', textAlign: 'center', fontWeight: 600, color: '#475569', width: '100px' }}>Prazo (Dias)</th>
-                <th style={{ padding: '12px', textAlign: 'right', fontWeight: 600, color: '#475569', width: '130px' }}>Subtotal</th>
-                <th style={{ padding: '12px', textAlign: 'center', width: '70px' }}>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {itens.map((item, idx) => {
-                const precoNum = parseFloat(String(item.precoUnitario).replace(',', '.')) || 0
-                const subtotal = item.disponivel ? precoNum * (item.quantidadeDisponivel || item.quantidadeSolicitada) : 0
+        {rascunhoRecuperado && !bloqueado && (
+          <div className="sp-alert sp-alert--info" role="status">
+            <div>Continuamos de onde você parou: rascunho salvo neste navegador em {dataHora(rascunhoRecuperado.salvoEm)}.</div>
+            <button type="button" className="sp-btn sp-btn--quiet sp-btn--sm" onClick={() => void descartarRascunho()}>
+              Descartar rascunho
+            </button>
+          </div>
+        )}
 
-                return (
-                  <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9', background: idx % 2 === 1 ? '#fafafa' : '#fff' }}>
-                    <td style={{ padding: '12px' }}>
-                      <div style={{ fontWeight: 600, color: '#1e293b' }}>{item.produtoNome}</div>
-                      {item.modeloOfertado && (
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>Marca: {item.modeloOfertado}</div>
-                      )}
-                    </td>
-                    <td style={{ padding: '12px', color: '#475569' }}>{item.unidade || '—'}</td>
-                    <td style={{ padding: '12px', color: '#475569' }}>{item.origem || '—'}</td>
-                    <td style={{ padding: '12px', textAlign: 'center', color: '#334155', fontWeight: 600 }}>
-                      {item.quantidadeSolicitada}
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'center' }}>
-                      <span style={{
-                        display: 'inline-block',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        background: item.disponivel ? '#dcfce7' : '#fee2e2',
-                        color: item.disponivel ? '#15803d' : '#b91c1c',
-                      }}>
-                        {item.disponivel ? 'Disponível' : 'Indisponível'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'right', fontWeight: 600, color: item.disponivel && precoNum > 0 ? '#0f172a' : '#94a3b8' }}>
-                      {item.disponivel && precoNum > 0
-                        ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(precoNum)
-                        : '—'}
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'center', color: '#475569' }}>
-                      {item.prazoEntrega ? `${item.prazoEntrega} dias` : '—'}
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'right', fontWeight: 700, color: subtotal > 0 ? '#0ea5e9' : '#94a3b8' }}>
-                      {subtotal > 0
-                        ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(subtotal)
-                        : '—'}
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'center' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleEditItem(item)}
-                        title="Preencher valores deste item"
-                        style={{
-                          background: '#f1f5f9',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: '6px',
-                          padding: '6px 10px',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          color: '#334155',
-                        }}
-                      >
-                        <img src={IconeEditar} alt="Preencher" style={{ width: '14px', height: '14px' }} />
-                        Preencher
+        <div className="sp-layout">
+          <div className="sp-col">
+            <section className="sp-items" aria-labelledby="sp-itens-title">
+              <header className="sp-items__head">
+                <div>
+                  <h2 id="sp-itens-title">Itens</h2>
+                  <p>Informe preço, quantidade, prazo e condição de pagamento de cada item. Se não tiver o produto, marque “Não tenho este item”.</p>
+                </div>
+                {!somenteLeitura && condicoes.length > 0 && (
+                  <div className="sp-bulk">
+                    <label htmlFor="sp-condicao-todos" className="sp-field__label">
+                      Mesma condição para todos
+                    </label>
+                    <div className="sp-bulk__row">
+                      <select id="sp-condicao-todos" className="sp-select" value={condicaoTodos} onChange={(e) => setCondicaoTodos(e.target.value)}>
+                        <option value="">Selecione</option>
+                        {condicoes.map((c) => (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.descricao || c.codigo}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" className="sp-btn sp-btn--secondary" onClick={aplicarCondicaoTodos} disabled={!condicaoTodos}>
+                        Aplicar
                       </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                    </div>
+                  </div>
+                )}
+              </header>
+
+              <div className="sp-items__list">
+                {itens.map((item, index) => (
+                  <ItemProposta
+                    key={item.id}
+                    item={item}
+                    numero={index + 1}
+                    total={itens.length}
+                    condicoes={condicoes}
+                    formaDestaque={formGeral.formaDestaque}
+                    onChange={alterarItem}
+                    mostrarErros={mostrarErros}
+                    bloqueado={somenteLeitura}
+                  />
+                ))}
+              </div>
+            </section>
+
+            <DadosGeraisProposta
+              formGeral={formGeral}
+              onChange={alterarGerais}
+              transportadoras={transportadoras}
+              transportadoraRecomendadaId={info.transportadoraRecomendadaId}
+              transportadoraRecomendadaNome={info.transportadoraRecomendadaNome}
+              transportadoraRecomendadaCnpj={info.transportadoraRecomendadaCnpj}
+              erros={errosGerais}
+              bloqueado={somenteLeitura}
+            />
+          </div>
+
+          <ResumoTotaisProposta
+            totais={totais}
+            progresso={progresso}
+            formaDestaque={formGeral.formaDestaque}
+            onRevisar={revisar}
+            onAlterar={() => setBloqueado(false)}
+            bloqueado={bloqueado}
+            encerrada={encerrada}
+            jaEnviada={jaEnviada}
+            rascunhoSalvoEm={rascunhoSalvoEm}
+          />
         </div>
-      </div>
-
-      {/* Botão de Envio */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '16px', alignItems: 'center' }}>
-        <button
-          type="button"
-          onClick={handleEnviarProposta}
-          disabled={enviando}
-          style={{
-            background: '#0ea5e9',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '8px',
-            padding: '14px 28px',
-            fontSize: '15px',
-            fontWeight: 700,
-            cursor: enviando ? 'not-allowed' : 'pointer',
-            opacity: enviando ? 0.7 : 1,
-            boxShadow: '0 4px 6px -1px rgba(14, 165, 233, 0.3)',
-          }}
-        >
-          {enviando ? 'Enviando Proposta...' : 'Enviar Proposta Comercial'}
-        </button>
-      </div>
-
-      {/* Modal de Preenchimento do Item */}
-      <PreenchimentoItemModal
-        isOpen={itemModalOpen}
-        onClose={() => setItemModalOpen(false)}
-        itemToEdit={itemToEdit}
-        onSave={handleSaveItem}
-      />
       </main>
+
+
+      <RevisaoEnvioModal
+        isOpen={revisaoAberta}
+        onClose={() => setRevisaoAberta(false)}
+        onConfirmar={() => void enviar()}
+        enviando={enviando}
+        erroEnvio={erroEnvio}
+        itens={itens}
+        totais={totais}
+        form={formGeral}
+        dataEncerramento={info.dataEncerramento}
+        jaEnviada={jaEnviada}
+      />
     </div>
   )
 }

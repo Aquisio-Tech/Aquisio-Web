@@ -87,6 +87,8 @@ function Routes() {
           <Route path="/login" element={<LoginUsuario />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
+          {/* Portal do Fornecedor */}
+          <Route path="/portal" element={<Navigate to="/login" replace />} />
           <Route path="/portal/cotacao/:token" element={<PortalCotacaoAcesso />} />
           <Route path="/portal/cotacao/:token/preencher" element={<PortalCotacao />} />
           {/* Páginas de Erro Públicas ou Diretas */}

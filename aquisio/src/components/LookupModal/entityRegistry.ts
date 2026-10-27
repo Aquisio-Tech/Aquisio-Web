@@ -542,8 +542,8 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Item Nº', 'Produto', 'Qtd', 'Preço Unit.', 'Ordem de Compra'],
     searchPlaceholder: 'Buscar item por produto ou OC...',
     filters: [
-      { key: 'produto', label: 'Produto', type: 'text', placeholder: 'Nome do produto...' },
-      { key: 'oc', label: 'Ordem de Compra', type: 'text', placeholder: 'Número da OC...' },
+      { key: 'produto', label: 'Produto', type: 'lookup', placeholder: 'Buscar Produto...', nestedEntity: 'produtos', nestedTitle: 'Buscar Produto' },
+      { key: 'oc', label: 'Ordem de Compra', type: 'lookup', placeholder: 'Buscar Ordem de Compra...', nestedEntity: 'ordens', nestedTitle: 'Buscar Ordem de Compra' },
     ],
   }, async () => {
     try {

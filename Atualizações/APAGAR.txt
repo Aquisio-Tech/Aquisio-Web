@@ -1,0 +1,24 @@
+Arquivos que deixam de existir (apague se for copiar a pasta 'arquivos' em vez de aplicar o patch):
+
+aquisio/src/pages/Compras/Cotacoes/components/CadastroModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/CotacaoItemFormModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/CotacaoItemModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/CotacaoItensTabelaModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/EdicaoModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/ImportarItensSolicitacaoModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/VisualizacaoModal.tsx
+aquisio/src/pages/Compras/Cotacoes/components/cadastro-modal.css
+aquisio/src/pages/Compras/OrdensCompra/Listagem/components/CadastroModal.tsx
+aquisio/src/pages/Compras/OrdensCompra/Listagem/components/EdicaoModal.tsx
+aquisio/src/pages/Compras/OrdensCompra/Listagem/components/OrdemCompraItemFormModal.tsx
+aquisio/src/pages/Compras/OrdensCompra/Listagem/components/OrdemCompraItemModal.tsx
+aquisio/src/pages/Compras/OrdensCompra/Listagem/components/OrdemCompraItensTabelaModal.tsx
+aquisio/src/pages/Compras/OrdensCompra/Listagem/components/VisualizacaoModal.tsx
+aquisio/src/pages/Fiscal/NotasEntrada/components/CadastroModal.tsx
+aquisio/src/pages/Fiscal/NotasEntrada/components/EdicaoModal.tsx
+aquisio/src/pages/Fiscal/NotasEntrada/components/NotaEntradaItemFormModal.tsx
+aquisio/src/pages/Fiscal/NotasEntrada/components/NotaEntradaItemModal.tsx
+aquisio/src/pages/Fiscal/NotasEntrada/components/NotasEntradaItensTabelaModal.tsx
+aquisio/src/pages/Fiscal/NotasEntrada/components/VisualizacaoModal.tsx
+aquisio/src/pages/PortalFornecedor/Cotacao/components/PreenchimentoItemModal.tsx
+aquisio/src/pages/PortalFornecedor/Cotacao/components/TabelaItensProposta.tsx

@@ -12,6 +12,9 @@ import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 import { usePermissions } from '../../../hooks/usePermissions'
+import { exportarCsv } from '../../../utils/exportarCsv'
+
+const CABECALHO = ['Matrícula', 'Nome', 'E-mail Corporativo', 'Departamento', 'Perfil', 'Status']
 
 const PERFIL_OPTIONS = [
   { value: 'administrador', label: 'Administrador' },
@@ -153,13 +156,14 @@ function Usuarios() {
         onClear={() => setFilters({})}
       />
 
-        <ActionBar onReload={loadData}
-         primaryLabel={canManageUsers ? 'Cadastrar Usuário' : undefined}
-         onPrimary={canManageUsers ? () => setCadastroOpen(true) : undefined}
-        secondaryLabel="Exportar"
-        onSecondary={() => {}}
-        count={filtered.length}
-      />
+        <ActionBar
+          onReload={loadData}
+          primaryLabel={canManageUsers ? 'Cadastrar Usuário' : undefined}
+          onPrimary={canManageUsers ? () => setCadastroOpen(true) : undefined}
+          secondaryLabel="Exportar"
+          onSecondary={() => exportarCsv('usuarios.csv', CABECALHO, filtered)}
+          count={filtered.length}
+        />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

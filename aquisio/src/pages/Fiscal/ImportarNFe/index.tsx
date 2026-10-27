@@ -1,16 +1,21 @@
 import { useState } from 'react'
-import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import IconeInserir from '../../../assets/iconeInserir.svg'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import FormField from '../../../components/FormField'
 import LookupModal from '../../../components/LookupModal'
-import VisualizacaoModal from '../NotasEntrada/components/VisualizacaoModal'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../../../hooks/useSession'
 import ConfirmDialog from '../../../components/ConfirmDialog'
 import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { lerXmlNFe, importarXmlNFe, type NFeExtraida } from '../../../services/nfeService'
+import { maskCnpj } from '../../../utils/masks'
+
+/** "2026-11-04T09:12:00-03:00" → "04/11/2026" (a data vem crua do XML). */
+function dataEmissaoBR(valor: string): string {
+  const iso = String(valor ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : valor
+}
 
 function ImportarNFe() {
   const navigate = useNavigate()
@@ -21,7 +26,7 @@ function ImportarNFe() {
   const [xmlData, setXmlData] = useState<NFeExtraida | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
 
-  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
+  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: ((id: string, display: string) => void) | null }>({ open: false, entity: '', cb: null })
 
   const [fornecedorId, setFornecedorId] = useState('')
   const [fornecedorNome, setFornecedorNome] = useState('')
@@ -31,8 +36,7 @@ function ImportarNFe() {
   const [divergencias, setDivergencias] = useState<string[]>([])
   const [feedbackOpen, setFeedbackOpen] = useState(false)
 
-  const [viewModalOpen, setViewModalOpen] = useState(false)
-  const [savedNota, setSavedNota] = useState<any>(null)
+  const [notaGravadaId, setNotaGravadaId] = useState<string | null>(null)
 
   const handleFileSelect = () => {
     const input = document.createElement('input')
@@ -91,7 +95,7 @@ function ImportarNFe() {
       })
       setDivergencias(res.divergencias)
       setConfirmOpen(false)
-      setSavedNota(res.data)
+      setNotaGravadaId(res.data?.id ? String(res.data.id) : null)
       setFeedbackOpen(true)
     } catch (e) {
       setParseError(e instanceof Error ? e.message : 'Falha ao importar a NF-e.')
@@ -165,8 +169,8 @@ function ImportarNFe() {
               <FormField label="Chave de Acesso" value={xmlData.chave_acesso} onChange={() => { }} disabled />
               <FormField label="Número NF-e" value={xmlData.numero} onChange={() => { }} disabled />
               <FormField label="Série" value={xmlData.serie} onChange={() => { }} disabled />
-              <FormField label="CNPJ Emitente" value={xmlData.cnpj_emitente} onChange={() => { }} disabled />
-              <FormField label="Data de Emissão" value={xmlData.data_emissao} onChange={() => { }} disabled />
+              <FormField label="CNPJ Emitente" value={maskCnpj(xmlData.cnpj_emitente)} onChange={() => { }} disabled />
+              <FormField label="Data de Emissão" value={dataEmissaoBR(xmlData.data_emissao)} onChange={() => { }} disabled />
               <FormField label="Valor Total" value={valorTotalBR} onChange={() => { }} disabled />
             </div>
 
@@ -243,10 +247,11 @@ function ImportarNFe() {
         isOpen={feedbackOpen}
         onClose={() => {
           setFeedbackOpen(false)
-          setViewModalOpen(true)
+          // Abre a nota gravada direto nos itens: o próximo passo é lançar contra a ordem de compra.
+          navigate('/notas-fiscais', { state: notaGravadaId ? { abrirNota: notaGravadaId } : null })
         }}
-        title="NF-e Importada e Gravada com Sucesso!"
-        message={`A Nota Fiscal nº ${xmlData?.numero} do fornecedor "${fornecedorNome}" foi conciliada e registrada no sistema.`}
+        title="NF-e importada"
+        message={`A nota nº ${xmlData?.numero} de "${fornecedorNome}" foi gravada. Agora lance os itens contra a ordem de compra.`}
         details={[
           { label: 'Número NF', value: String(xmlData?.numero || '—') },
           { label: 'Fornecedor', value: fornecedorNome },
@@ -256,16 +261,6 @@ function ImportarNFe() {
         durationSeconds={4}
       />
 
-      {/* Success View */}
-      <VisualizacaoModal
-        isOpen={viewModalOpen}
-        onClose={() => {
-          setViewModalOpen(false)
-          navigate('/notas-fiscais')
-        }}
-        nota={savedNota}
-        onShowHistory={() => { }}
-      />
     </div>
   )
 }

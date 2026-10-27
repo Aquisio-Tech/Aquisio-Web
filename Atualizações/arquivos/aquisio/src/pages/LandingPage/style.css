@@ -1,0 +1,734 @@
+/*
+ * Landing pública (desktop). Segue o DESIGN.md: cobalto, Montserrat nos títulos,
+ * Inter no texto, cantos de 4px, superfícies chapadas, sem gradiente.
+ * Prefixo lp- e resets dentro de :where(.lp) para não brigar com o CSS global
+ * nem ganhar especificidade das classes.
+ */
+
+.lp {
+  --lp-cobalto: #1e40af;
+  --lp-cobalto-hover: #1d4ed8;
+  --lp-cobalto-claro: #bfdbfe;
+  --lp-tinta: #0f172a;
+  --lp-texto: #334155;
+  --lp-apagado: #64748b;
+  --lp-linha: #e2e8f0;
+  --lp-linha-forte: #cbd5e1;
+  --lp-fundo: #f8fafc;
+  --lp-ok: #15803d;
+
+  min-width: 1100px;
+  background: #ffffff;
+  color: var(--lp-texto);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+:where(.lp) h1,
+:where(.lp) h2,
+:where(.lp) h3,
+:where(.lp) p,
+:where(.lp) ol,
+:where(.lp) ul,
+:where(.lp) dl,
+:where(.lp) dd,
+:where(.lp) figure {
+  margin: 0;
+}
+
+:where(.lp) ol,
+:where(.lp) ul {
+  padding: 0;
+  list-style: none;
+}
+
+:where(.lp) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.lp) h1,
+:where(.lp) h2,
+:where(.lp) h3 {
+  color: var(--lp-tinta);
+  font-family: var(--font-heading);
+  font-weight: 700;
+}
+
+.lp :focus-visible {
+  outline: 2px solid var(--lp-cobalto);
+  outline-offset: 2px;
+}
+
+.lp-faixa {
+  width: min(1200px, 100% - 96px);
+  margin: 0 auto;
+}
+
+/* ─── Botões ─── */
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.lp-btn--primario {
+  background: var(--lp-cobalto);
+  color: #ffffff;
+}
+
+.lp-btn--primario:hover:not(:disabled) {
+  background: var(--lp-cobalto-hover);
+}
+
+.lp-btn--primario:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.lp-btn--secundario {
+  background: #ffffff;
+  border-color: var(--lp-linha-forte);
+  color: var(--lp-tinta);
+}
+
+.lp-btn--secundario:hover {
+  border-color: var(--lp-cobalto);
+  color: var(--lp-cobalto);
+}
+
+.lp-btn--grande {
+  height: 48px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+
+/* ─── Topo ─── */
+.lp-topo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #ffffff;
+  border-bottom: 1px solid var(--lp-linha);
+}
+
+.lp-topo__faixa {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  height: 64px;
+}
+
+.lp-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lp-cobalto);
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.lp-marca img {
+  width: 28px;
+  height: 28px;
+  /* o SVG do logo é claro; o sistema tinge com o mesmo filtro no cabeçalho */
+  filter: var(--filter-primary);
+}
+
+.lp-marca--pequena {
+  font-size: 15px;
+}
+
+.lp-marca--pequena img {
+  width: 22px;
+  height: 22px;
+}
+
+.lp-topo__nav {
+  display: flex;
+  gap: 28px;
+  margin-right: auto;
+}
+
+.lp-topo__nav a {
+  color: var(--lp-texto);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.lp-topo__nav a:hover {
+  color: var(--lp-cobalto);
+}
+
+.lp-topo__acoes {
+  display: flex;
+  gap: 10px;
+}
+
+/* ─── Abertura ─── */
+.lp-hero {
+  padding: 88px 0 96px;
+  border-bottom: 1px solid var(--lp-linha);
+}
+
+.lp-hero__grade {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 56px;
+  align-items: center;
+}
+
+.lp-hero h1 {
+  max-width: 620px;
+  font-size: 46px;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+
+.lp-hero__sub {
+  max-width: 560px;
+  margin-top: 24px;
+  color: var(--lp-texto);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.lp-hero__acoes {
+  display: flex;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.lp-hero__nota {
+  margin-top: 20px;
+  color: var(--lp-apagado);
+  font-size: 14px;
+}
+
+/* Ilustração das folhas da compra: o elemento que dá identidade à página. */
+.lp-hero__figura {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.lp-ilustracao {
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+}
+
+.lp-hero__figura figcaption {
+  max-width: 420px;
+  color: var(--lp-apagado);
+  font-size: 13px;
+  text-align: center;
+}
+
+.lp-ilustracao .ill-sombra {
+  fill: var(--lp-linha);
+}
+
+.lp-ilustracao .ill-folha {
+  fill: #ffffff;
+  stroke: var(--lp-linha-forte);
+  stroke-width: 1;
+}
+
+.lp-ilustracao .ill-dobra {
+  fill: var(--lp-fundo);
+  stroke: var(--lp-linha-forte);
+  stroke-width: 1;
+}
+
+.lp-ilustracao .ill-codigo {
+  fill: var(--lp-cobalto);
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.lp-ilustracao .ill-titulo {
+  fill: var(--lp-tinta);
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lp-ilustracao .ill-detalhe {
+  fill: var(--lp-apagado);
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+
+.lp-ilustracao .ill-valor {
+  fill: var(--lp-tinta);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lp-ilustracao .ill-linha {
+  fill: var(--lp-linha);
+}
+
+.lp-ilustracao .ill-vencedora {
+  fill: var(--lp-cobalto);
+}
+
+.lp-ilustracao .ill-carimbo {
+  fill: none;
+  stroke: var(--lp-ok);
+  stroke-width: 1.5;
+}
+
+.lp-ilustracao .ill-carimbo-texto,
+.lp-ilustracao .ill-ok-texto {
+  fill: var(--lp-ok);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lp-ilustracao .ill-etiqueta {
+  fill: #eff6ff;
+  stroke: var(--lp-cobalto-claro);
+}
+
+.lp-ilustracao .ill-etiqueta-texto {
+  fill: var(--lp-cobalto);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lp-ilustracao .ill-ok {
+  fill: var(--lp-ok);
+}
+
+.lp-ilustracao .ill-ok-marca {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ─── Seções ─── */
+.lp-secao {
+  padding: 88px 0;
+  scroll-margin-top: 64px;
+}
+
+.lp-secao--tinta {
+  background: var(--lp-fundo);
+  border-top: 1px solid var(--lp-linha);
+  border-bottom: 1px solid var(--lp-linha);
+}
+
+.lp-secao--linha {
+  border-top: 1px solid var(--lp-linha);
+}
+
+.lp-hero {
+  scroll-margin-top: 64px;
+}
+
+.lp-cabeca h2 {
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.lp-cabeca p {
+  max-width: 46ch;
+  margin-top: 14px;
+  color: var(--lp-texto);
+  font-size: 16px;
+}
+
+.lp-duas {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 72px;
+  align-items: start;
+}
+
+/* ─── Como funciona ─── */
+.lp-etapas {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 48px;
+}
+
+.lp-etapas li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 28px 0 0;
+  border-top: 2px solid var(--lp-cobalto);
+}
+
+.lp-etapas li + li {
+  padding-left: 0;
+}
+
+.lp-etapas__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lp-etapas__icone {
+  width: 22px;
+  height: 22px;
+  filter: var(--filter-primary);
+  opacity: 0.85;
+}
+
+.lp-etapas__num {
+  color: var(--lp-cobalto);
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lp-etapas h3 {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.lp-etapas p {
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.lp-etapas .lp-etapas__quem {
+  color: var(--lp-cobalto);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lp-etapas .lp-etapas__gera {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--lp-linha-forte);
+  color: var(--lp-tinta);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lp-etapas__gera span {
+  color: var(--lp-apagado);
+  font-weight: 500;
+}
+
+/* ─── Quem usa ─── */
+.lp-papeis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+}
+
+.lp-papeis div {
+  padding: 18px 0;
+  border-top: 1px solid var(--lp-linha);
+}
+
+.lp-papeis dt {
+  color: var(--lp-tinta);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lp-papeis dd {
+  margin-top: 4px;
+  color: var(--lp-texto);
+  font-size: 14.5px;
+}
+
+/* ─── Antes e depois ─── */
+.lp-tabela {
+  width: 100%;
+  margin-top: 40px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.lp-tabela thead th {
+  padding: 0 24px 12px 0;
+  border-bottom: 1px solid var(--lp-linha-forte);
+  color: var(--lp-apagado);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.lp-tabela thead th:last-child {
+  color: var(--lp-cobalto);
+}
+
+.lp-tabela tbody th,
+.lp-tabela td {
+  padding: 20px 24px 20px 0;
+  border-bottom: 1px solid var(--lp-linha);
+  text-align: left;
+  vertical-align: top;
+}
+
+.lp-tabela tbody th {
+  width: 20%;
+  color: var(--lp-tinta);
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lp-tabela td {
+  width: 40%;
+  color: var(--lp-apagado);
+}
+
+.lp-tabela td:last-child {
+  color: var(--lp-tinta);
+}
+
+/* ─── Segurança ─── */
+.lp-protecoes li {
+  position: relative;
+  padding: 16px 0 16px 32px;
+  border-top: 1px solid var(--lp-linha-forte);
+  color: var(--lp-tinta);
+  font-size: 15px;
+}
+
+.lp-protecoes li:last-child {
+  border-bottom: 1px solid var(--lp-linha-forte);
+}
+
+/* visto desenhado em CSS */
+.lp-protecoes li::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: 4px;
+  width: 6px;
+  height: 11px;
+  border-right: 2px solid var(--lp-cobalto);
+  border-bottom: 2px solid var(--lp-cobalto);
+  transform: rotate(45deg);
+}
+
+/* ─── Perguntas ─── */
+.lp-perguntas details {
+  border-top: 1px solid var(--lp-linha);
+}
+
+.lp-perguntas details:last-child {
+  border-bottom: 1px solid var(--lp-linha);
+}
+
+.lp-perguntas summary {
+  position: relative;
+  padding: 18px 40px 18px 0;
+  color: var(--lp-tinta);
+  font-size: 16px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.lp-perguntas summary::-webkit-details-marker {
+  display: none;
+}
+
+/* sinal de abrir e fechar */
+.lp-perguntas summary::before,
+.lp-perguntas summary::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 12px;
+  height: 2px;
+  background: var(--lp-cobalto);
+}
+
+.lp-perguntas summary::after {
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.lp-perguntas details[open] summary::after {
+  transform: rotate(0deg);
+}
+
+.lp-perguntas summary:hover {
+  color: var(--lp-cobalto);
+}
+
+.lp-perguntas details p {
+  max-width: 68ch;
+  padding: 0 40px 20px 0;
+  color: var(--lp-texto);
+  font-size: 15px;
+}
+
+/* ─── Demonstração ─── */
+.lp-secao--contato {
+  background: var(--lp-fundo);
+  border-top: 1px solid var(--lp-linha);
+}
+
+.lp-form {
+  display: grid;
+  gap: 18px;
+  padding: 32px;
+  background: #ffffff;
+  border: 1px solid var(--lp-linha-forte);
+  border-radius: 8px;
+}
+
+.lp-form__linha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.lp-campo {
+  display: grid;
+  gap: 6px;
+  color: var(--lp-tinta);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lp-campo em {
+  color: var(--lp-apagado);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.lp-campo input,
+.lp-campo textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  background: #ffffff;
+  border: 1px solid var(--lp-linha-forte);
+  border-radius: 4px;
+  color: var(--lp-tinta);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lp-campo input {
+  height: 42px;
+}
+
+.lp-campo textarea {
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.lp-campo input:focus,
+.lp-campo textarea:focus {
+  border-color: var(--lp-cobalto);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.12);
+}
+
+.lp-form > .lp-btn {
+  justify-self: start;
+  height: 46px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+
+.lp-form__erro {
+  padding: 10px 12px;
+  background: var(--color-error-surface);
+  border: 1px solid var(--color-error-border);
+  border-radius: 4px;
+  color: var(--color-error-text);
+  font-size: 14px;
+}
+
+.lp-form__privacidade {
+  color: var(--lp-apagado);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.lp-form--ok h3 {
+  font-size: 20px;
+}
+
+.lp-form--ok p {
+  color: var(--lp-texto);
+}
+
+.lp-form--ok .lp-btn {
+  justify-self: start;
+}
+
+/* campo isca contra robôs: fora da tela e fora da ordem de tabulação */
+.lp-isca {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* ─── Rodapé ─── */
+.lp-rodape {
+  border-top: 1px solid var(--lp-linha);
+}
+
+.lp-rodape__faixa {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 72px;
+  color: var(--lp-apagado);
+  font-size: 13px;
+}
+
+.lp-rodape__faixa a {
+  margin-left: auto;
+  color: var(--lp-cobalto);
+  font-weight: 600;
+}
+
+.lp-rodape__faixa a:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-btn,
+  .lp-campo input,
+  .lp-campo textarea,
+  .lp-perguntas summary::after {
+    transition: none;
+  }
+}

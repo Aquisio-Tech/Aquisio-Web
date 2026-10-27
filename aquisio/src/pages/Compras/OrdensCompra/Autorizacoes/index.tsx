@@ -8,6 +8,9 @@ import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { OrdensCompraService } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
+import { exportarCsv } from '../../../../utils/exportarCsv'
+
+const CABECALHO = ['Nº Ordem', 'Fornecedor', 'Cód. Fornecedor', 'Data', 'Valor Total', 'Status']
 
 function OrdensCompraAutorizacoes() {
   const [filters, setFilters] = useState<Record<string, string>>({})
@@ -118,7 +121,12 @@ function OrdensCompraAutorizacoes() {
     <div className="page-container">
       <PageHeader title="Autorização de Ordens de Compra" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="" onPrimary={() => {}} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar
+        onReload={loadData}
+        secondaryLabel="Exportar"
+        onSecondary={() => exportarCsv('autorizacoes-ordens-compra.csv', CABECALHO, filtered)}
+        count={filtered.length}
+      />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

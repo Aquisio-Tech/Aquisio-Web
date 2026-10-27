@@ -7,6 +7,7 @@ use App\Models\NotaFiscal;
 use App\Models\NotaFiscalItem;
 use App\Models\NotaFiscalOrdemCompra;
 use App\Models\OrdemCompra;
+use App\Models\OrdemCompraItem;
 use App\Services\NFeXmlParser;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -205,7 +206,7 @@ class NotaFiscalController extends BaseApiController
             }, $data['itens'], array_keys($data['itens']));
         }
 
-        if (empty($data['serie'])) {
+        if (! $isUpdate && empty($data['serie'])) {
             $data['serie'] = '1';
         }
 
@@ -217,7 +218,7 @@ class NotaFiscalController extends BaseApiController
             $data['data_entrada'] = $data['data_entrada_saida'];
         }
 
-        if (empty($data['fornecedor_id'])) {
+        if (! $isUpdate && empty($data['fornecedor_id'])) {
             $cnpj = preg_replace('/\D/', '', (string) ($data['cnpj_emitente'] ?? ''));
             if ($cnpj !== '') {
                 $f = Fornecedor::whereRaw("REGEXP_REPLACE(cnpj, '[^0-9]', '') = ?", [$cnpj])->first();
@@ -234,7 +235,9 @@ class NotaFiscalController extends BaseApiController
                 }
             }
             if (empty($data['fornecedor_id'])) {
-                $data['fornecedor_id'] = Fornecedor::first()?->id ?? 1;
+                throw ValidationException::withMessages([
+                    'fornecedor_id' => ['Informe o fornecedor da nota (não foi possível identificá-lo pelo CNPJ do emitente).'],
+                ]);
             }
         }
 
@@ -257,10 +260,12 @@ class NotaFiscalController extends BaseApiController
 
         // Define o usuário responsável usando o usuário autenticado (anti-falsificação)
         $user = request()->user();
-        if (! $isUpdate || empty($data['usuario_responsavel_id'])) {
+        if (! $isUpdate) {
             if ($user && (! isset($data['usuario_responsavel_id']) || $user->perfil !== 'administrador')) {
                 $data['usuario_responsavel_id'] = $user->id;
             }
+        } elseif (array_key_exists('usuario_responsavel_id', $data) && $user?->perfil !== 'administrador') {
+            unset($data['usuario_responsavel_id']);
         }
 
         // Mapeamento de totais agrupados
@@ -346,6 +351,28 @@ class NotaFiscalController extends BaseApiController
             }
         }
 
+        $ocItemIds = collect($data['itens'] ?? [])->pluck('ordem_compra_item_id')->filter()->map(fn ($id) => (int) $id)->unique();
+        if ($ocItemIds->isNotEmpty()) {
+            if (empty($data['fornecedor_id'])) {
+                throw ValidationException::withMessages(['fornecedor_id' => ['Envie o fornecedor junto com os itens lançados.']]);
+            }
+            $validos = DB::table('ordem_compra_item as i')
+                ->join('ordem_compra as o', 'o.id', '=', 'i.ordem_compra_id')
+                ->whereIn('i.id', $ocItemIds->all())
+                ->whereNull('i.deletado_em')
+                ->whereNull('o.deletado_em')
+                ->where('o.empresa_id', app(EmpresaContext::class)->empresaId())
+                ->where('o.fornecedor_id', (int) $data['fornecedor_id'])
+                ->whereIn('o.status', ['autorizado', 'enviado', 'parcialmente_atendido'])
+                ->pluck('i.id')
+                ->map(fn ($id) => (int) $id);
+            if ($ocItemIds->diff($validos)->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'itens' => ['Há item lançado em ordem de outro fornecedor, de outra empresa ou ainda não autorizada.'],
+                ]);
+            }
+        }
+
         if (isset($data['itens']) && is_array($data['itens'])) {
             foreach ($data['itens'] as $index => $item) {
                 if (! isset($item['subtotal']) && isset($item['quantidade'], $item['preco_unitario'])) {
@@ -367,11 +394,15 @@ class NotaFiscalController extends BaseApiController
 
         $this->replaceItens($record, (array) $request->input('itens', []));
         $this->replaceOrdensCompra($record, (array) ($ordensCompra ?? []));
+        $this->recalcularAtendimento(collect((array) $request->input('itens', []))->pluck('ordem_compra_item_id'));
         parent::afterStore($record, $request);
     }
 
     protected function afterUpdate(Model $record, Request $request): void
     {
+        // Itens de ordem que esta nota atendia ANTES da gravação (para recalcular os que saírem).
+        $ocItensAntes = NotaFiscalItem::where('nota_fiscal_id', $record->id)->pluck('ordem_compra_item_id');
+
         if ($request->has('itens')) {
             $this->replaceItens($record, (array) $request->input('itens'));
 
@@ -402,17 +433,88 @@ class NotaFiscalController extends BaseApiController
             }
             $this->replaceOrdensCompra($record, (array) ($ordensCompra ?? []));
         }
+
+        if ($request->has('itens') || $record->wasChanged('status')) {
+            $ocItensDepois = NotaFiscalItem::where('nota_fiscal_id', $record->id)->pluck('ordem_compra_item_id');
+            $this->recalcularAtendimento($ocItensAntes->merge($ocItensDepois));
+        }
         parent::afterUpdate($record, $request);
     }
 
     protected function afterDestroy(Model $record): void
     {
+        $ocItens = NotaFiscalItem::where('nota_fiscal_id', $record->id)->pluck('ordem_compra_item_id');
         NotaFiscalItem::where('nota_fiscal_id', $record->id)->get()->each->delete();
+        $this->recalcularAtendimento($ocItens);
 
         // Tabela pivot sem soft delete: remove vinculos com as ordens de compra.
         DB::table('nota_fiscal_ordem_compra')
             ->where('nota_fiscal_id', $record->id)
             ->delete();
+    }
+
+    /**
+     * Soma o que as notas não canceladas já lançaram em cada item de ordem e acerta
+     * a situação do item (pendente, parcial, atendido) e da ordem (parcialmente
+     * atendido, concluído). Roda dentro da transação do update/destroy.
+     */
+    protected function recalcularAtendimento(iterable $ocItemIds): void
+    {
+        $ids = collect($ocItemIds)->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $itens = OrdemCompraItem::whereIn('id', $ids->all())->lockForUpdate()->get();
+
+        $recebido = DB::table('nota_fiscal_item as nfi')
+            ->join('nota_fiscal as nf', 'nf.id', '=', 'nfi.nota_fiscal_id')
+            ->whereIn('nfi.ordem_compra_item_id', $ids->all())
+            ->whereNull('nfi.deletado_em')
+            ->whereNull('nf.deletado_em')
+            ->where('nf.status', '!=', 'cancelada')
+            ->groupBy('nfi.ordem_compra_item_id')
+            ->selectRaw('nfi.ordem_compra_item_id as item_id, SUM(nfi.quantidade) as total')
+            ->pluck('total', 'item_id');
+
+        foreach ($itens as $item) {
+            if ($item->status === 'cancelado') {
+                continue;
+            }
+            $total = (float) ($recebido[$item->id] ?? 0);
+            $pedido = (float) $item->quantidade;
+            if ($total - $pedido > 0.000001) {
+                throw ValidationException::withMessages([
+                    'itens' => ['A quantidade lançada passa do saldo de um item da ordem de compra.'],
+                ]);
+            }
+            $item->status = match (true) {
+                $total <= 0.000001 => 'pendente',
+                $total + 0.000001 >= $pedido => 'atendido',
+                default => 'parcial',
+            };
+            $item->save();
+        }
+
+        foreach ($itens->pluck('ordem_compra_id')->unique() as $ordemId) {
+            $ordem = OrdemCompra::whereKey($ordemId)->lockForUpdate()->first();
+            if (! $ordem || in_array($ordem->status, ['aberto', 'cancelado'], true)) {
+                continue;
+            }
+            $situacoes = OrdemCompraItem::where('ordem_compra_id', $ordemId)
+                ->where('status', '!=', 'cancelado')
+                ->pluck('status');
+            $nova = match (true) {
+                $situacoes->isNotEmpty() && $situacoes->every(fn ($s) => $s === 'atendido') => 'concluido',
+                $situacoes->contains(fn ($s) => $s !== 'pendente') => 'parcialmente_atendido',
+                in_array($ordem->status, ['parcialmente_atendido', 'concluido'], true) => 'enviado',
+                default => $ordem->status,
+            };
+            if ($nova !== $ordem->status) {
+                $ordem->status = $nova;
+                $ordem->save(); // passa pelo OrdemCompraObserver (notificações)
+            }
+        }
     }
 
     protected function replaceItens(Model $record, array $itens): void
@@ -577,7 +679,13 @@ class NotaFiscalController extends BaseApiController
                     'fornecedor_id' => $validated['fornecedor_id'],
                     'usuario_responsavel_id' => $request->user()->id,
                     'data_emissao' => $parsed['data_emissao'],
-                    'valor_produtos' => $parsed['valor_total'],
+                    'natureza_operacao' => $parsed['natureza_operacao'] ?? null,
+                    'valor_produtos' => $parsed['valor_produtos'] ?? $parsed['valor_total'],
+                    'valor_frete' => $parsed['valor_frete'] ?? 0,
+                    'valor_seguro' => $parsed['valor_seguro'] ?? 0,
+                    'valor_desconto' => $parsed['valor_desconto'] ?? 0,
+                    'valor_impostos' => $parsed['valor_impostos'] ?? 0,
+                    'taxas_adicionais' => $parsed['taxas_adicionais'] ?? 0,
                     'valor_total' => $parsed['valor_total'],
                     'status' => 'nao_lancada',
                     'xml_path' => $path,
@@ -595,11 +703,15 @@ class NotaFiscalController extends BaseApiController
                             'descricao' => $item['descricao'],
                             'quantidade' => $item['quantidade'],
                             'unidade_id' => null,
+                            'unidade_comercial' => $item['unidade_comercial'] ?? null,
                             'preco_unitario' => $item['preco_unitario'],
+                            'aliquota_icms' => $item['aliquota_icms'] ?? 0,
+                            'aliquota_ipi' => $item['aliquota_ipi'] ?? 0,
+                            'valor_impostos' => $item['valor_impostos'] ?? 0,
                             'subtotal' => $item['subtotal'],
                             'ncm' => $item['ncm'],
                             'cfop' => $item['cfop'],
-                            'cst' => null,
+                            'cst' => $item['cst'] ?? null,
                             'ordem_compra_item_id' => null,
                             'numero_item_xml' => $item['numero'],
                         ])
@@ -623,7 +735,6 @@ class NotaFiscalController extends BaseApiController
 
         return response()->json([
             'data' => $this->serialize($this->loadRelations($nota)),
-            'xml_path' => $path,
             'divergencias' => $divergencias,
         ], 201);
     }

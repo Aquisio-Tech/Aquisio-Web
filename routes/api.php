@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\ClienteSaasController;
 use App\Http\Controllers\Api\CnpjLookupController;
 use App\Http\Controllers\Api\CondicaoPagamentoController;
+use App\Http\Controllers\Api\ContatoController;
 use App\Http\Controllers\Api\CotacaoController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartamentoController;
@@ -49,6 +50,11 @@ Route::prefix('auth')->middleware('web')->group(function () {
     Route::post('redefinir-senha', [AuthController::class, 'redefinirSenha'])
         ->middleware('throttle:5,1')->name('auth.redefinir-senha');
 });
+
+// Pedido de demonstração da página inicial (público, sem login)
+Route::post('contato', [ContatoController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('contato.store');
 
 // Portal público do fornecedor para visualização e envio de proposta
 Route::prefix('portal')->group(function () {

@@ -1,32 +1,42 @@
-import { resolveLookupDisplays } from '../../../../components/LookupModal/entityRegistry';
+import { resolveLookupDisplays } from '../../../../components/LookupModal/entityRegistry'
 import { useState, useMemo, useEffect } from 'react'
 import PageHeader from '../../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../../components/FilterPanel'
 import ActionBar from '../../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../../components/DataTable'
 import LookupModal from '../../../../components/LookupModal'
-import HistoryModal from '../../../../components/HistoryModal'
 import IconeOrdensCompra from '../../../../assets/iconeOrdensCompra.svg'
-import { OrdensCompraService } from '../../../../services/apiServices'
+import { OrdensCompraService, type OrdemCompra as OrdemCompraApi } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
-import CadastroModal from './components/CadastroModal'
-import EdicaoModal from './components/EdicaoModal'
-import VisualizacaoModal from './components/VisualizacaoModal'
-import OrdemCompraItensTabelaModal from './components/OrdemCompraItensTabelaModal'
+import OrdemDocumento, { type AberturaOrdem } from './documento/OrdemDocumento'
+import { exportarCsv } from '../../../../utils/exportarCsv'
 
+// Os valores batem com os rótulos da coluna Status (antes eram "Emitida", "Aprovada"... e o filtro nunca encontrava nada).
 const STATUS_OPTIONS = [
-  { value: 'emitida', label: 'Emitida' },
-  { value: 'aprovada', label: 'Aprovada' },
-  { value: 'enviada', label: 'Enviada' },
-  { value: 'entregue', label: 'Entregue' },
-  { value: 'cancelada', label: 'Cancelada' },
+  { value: 'aberto', label: 'Aberto' },
+  { value: 'autorizado', label: 'Autorizado' },
+  { value: 'enviado', label: 'Enviado' },
+  { value: 'parcialmente', label: 'Parcialmente Atendido' },
+  { value: 'concluído', label: 'Concluído' },
+  { value: 'cancelado', label: 'Cancelado' },
 ]
 
+const CABECALHO = ['Nº Ordem', 'Comprador', 'Fornecedor', 'Cód. Forn.', 'Itens', 'Data', 'Valor', 'Status']
+
+/**
+ * Listagem de ordens de compra. O documento abre num modal com cabeçalho, abas
+ * (Itens, Dados) e edição em painel lateral (OrdemDocumento).
+ */
 function OrdensCompraListagem() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<OrdemCompra[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [abertura, setAbertura] = useState<AberturaOrdem | null>(null)
+  const [lookupState, setLookupState] = useState<{ open: boolean; entity: string; cb?: (id: string, display: string) => void }>({
+    open: false,
+    entity: '',
+  })
 
   const loadData = async () => {
     setLoading(true)
@@ -42,142 +52,80 @@ function OrdensCompraListagem() {
   }
 
   useEffect(() => {
-    loadData()
+    void loadData()
   }, [])
 
-  // Modals state
-  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
-  const [cadastroOpen, setCadastroOpen] = useState(false)
-  const [edicaoOpen, setEdicaoOpen] = useState(false)
-  const [viewOpen, setViewOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [itensModalOpen, setItensModalOpen] = useState(false)
-  const [selectedOC, setSelectedOC] = useState<OrdemCompra | null>(null)
-  const [selectedOCForItens, setSelectedOCForItens] = useState<OrdemCompra | null>(null)
+  const abrir = (acao: 'ver' | 'editar' | 'itens', id: string) => {
+    const linha = dbRows.find((row) => row.id === id)
+    setAbertura({ acao, id, base: (linha?.rawOrdem as OrdemCompraApi | undefined) ?? null })
+  }
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC-2026-001' },
     {
-      type: 'lookup', lookupEntity: 'fornecedores',
-      key: 'fornecedor',
-      label: 'Fornecedor',
-      placeholder: 'Buscar fornecedor...',
-      onLookup: (_v, cb) => {
-        setLookupState({ open: true, entity: 'fornecedores', cb })
-      },
-    },
-    {
-      type: 'lookup', lookupEntity: 'cotacoes',
-      key: 'cotacao',
-      label: 'Cotação',
-      placeholder: 'Buscar cotação...',
-      onLookup: (_v, cb) => {
-        setLookupState({ open: true, entity: 'cotacoes', cb })
-      },
+      type: 'lookup', lookupEntity: 'fornecedores', key: 'fornecedor', label: 'Fornecedor', placeholder: 'Buscar fornecedor...',
+      onLookup: (_v, cb) => setLookupState({ open: true, entity: 'fornecedores', cb }),
     },
     {
       type: 'lookup', lookupEntity: 'compradores', key: 'comprador', label: 'Comprador', placeholder: 'Buscar comprador...',
-      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'compradores', cb })
+      onLookup: (_val, cb) => setLookupState({ open: true, entity: 'compradores', cb }),
     },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
     { type: 'date', key: 'de', label: 'Data Inicial' },
     { type: 'date', key: 'ate', label: 'Data Final' },
   ]
 
-  const handleView = (oc: OrdemCompra) => {
-    setSelectedOC(oc)
-    setViewOpen(true)
-  }
-
-  const handleEdit = (id: string) => {
-    const oc = dbRows.find(row => row.id === id)
-    if (oc) {
-      setSelectedOC(oc)
-      setEdicaoOpen(true)
-    }
-  }
-
-  const handleOpenItens = (id: string) => {
-    const oc = dbRows.find(row => row.id === id)
-    if (oc) {
-      setSelectedOCForItens(oc)
-      setItensModalOpen(true)
-    }
-  }
-
-  const handleShowHistory = () => {
-    setViewOpen(false)
-    setHistoryOpen(true)
-  }
-
-  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
-    setLookupState({ open: true, entity, cb })
-  }
-
-  const handleSaveItensForOC = async (updatedItems: any[]) => {
-    if (!selectedOCForItens) return
-    const total = updatedItems.reduce((acc, item) => {
-      const q = parseFloat(String(item.quantidade || 0)) || 0
-      const p = parseFloat(String(item.precoUnitario || item.valorUnitario || 0)) || 0
-      return acc + (q * p)
-    }, 0)
-    const totalFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)
-
-    await OrdensCompraService.update(selectedOCForItens.id, {
-      itens: updatedItems,
-      valor: totalFormatado,
-    })
-    await loadData()
-  }
-
   const filtered = useMemo(() => {
-    const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(oc => {
-      let variant: any = 'neutral'
-      if (oc.status === 'Aberto') variant = 'warning'
-      if (oc.status === 'Autorizado' || oc.status === 'Enviado' || oc.status === 'Parcialmente Atendido') variant = 'info'
-      if (oc.status === 'Concluído') variant = 'success'
-      if (oc.status === 'Cancelado') variant = 'error'
-
-      const itensCount = oc.itens?.length || 0
-
+    const rows: DataTableRow[] = dbRows.map((oc) => {
+      const variant = oc.status === 'Aberto' ? 'warning' : oc.status === 'Concluído' ? 'success' : oc.status === 'Cancelado' ? 'error' : 'info'
+      const itensCount = (oc.itens ?? []).filter((i) => (i as { status?: string }).status !== 'cancelado').length
       return {
         id: oc.id,
         cells: [
-          { type: 'link', label: oc.codigo, onClick: () => handleView(oc) },
+          { type: 'link', label: oc.codigo, onClick: () => abrir('ver', oc.id) },
           oc.comprador || '—',
           oc.fornecedor,
           oc.fornecedorCodigo || '—',
-          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => handleOpenItens(oc.id) },
+          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => abrir('itens', oc.id) },
           oc.data,
           oc.valor,
-          { type: 'status', label: oc.status, variant }
-        ]
+          { type: 'status', label: oc.status, variant },
+        ],
       }
     })
 
-    return allRowsAsDataTableRow.filter((row) => {
-      const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
-      const comprador = String(row.cells[1])
-      const forn = String(row.cells[2])
-      const status = typeof row.cells[7] === 'object' && row.cells[7] !== null && 'label' in row.cells[7] ? row.cells[7].label : String(row.cells[7] ?? '')
-
-      if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
+    return rows.filter((row) => {
+      const oc = dbRows.find((r) => r.id === row.id)
+      if (!oc) return false
+      if (filters.numero && !oc.codigo.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.comprador) {
-        const compradorDisplays = resolveLookupDisplays('compradores', filters.comprador);
-        if (!compradorDisplays.some(d => comprador.toLowerCase().includes(d)) && !comprador.toLowerCase().includes(filters.comprador.toLowerCase())) return false;
+        const displays = resolveLookupDisplays('compradores', filters.comprador)
+        const comprador = (oc.comprador ?? '').toLowerCase()
+        if (!displays.some((d) => comprador.includes(d)) && !comprador.includes(filters.comprador.toLowerCase())) return false
       }
-      const fornecedorDisplays = resolveLookupDisplays('fornecedores', filters.fornecedor);
-      if (filters.fornecedor && !fornecedorDisplays.some(d => forn.toLowerCase().includes(d)) && !forn.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
-      if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      if (filters.fornecedor) {
+        const displays = resolveLookupDisplays('fornecedores', filters.fornecedor)
+        const forn = oc.fornecedor.toLowerCase()
+        if (!displays.some((d) => forn.includes(d)) && !forn.includes(filters.fornecedor.toLowerCase())) return false
+      }
+      if (filters.status && !oc.status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `abrir` só lê dbRows, já listado
   }, [filters, dbRows])
 
   return (
     <div className="page-container">
       <PageHeader title="Ordens de Compra" />
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
-      <ActionBar onReload={loadData} primaryLabel="Nova OC" onPrimary={() => setCadastroOpen(true)} secondaryLabel="Exportar" onSecondary={() => {}} count={filtered.length} />
+      <ActionBar
+        onReload={loadData}
+        primaryLabel="Nova OC"
+        onPrimary={() => setAbertura({ acao: 'criar' })}
+        secondaryLabel="Exportar"
+        onSecondary={() => exportarCsv('ordens-de-compra.csv', CABECALHO, filtered)}
+        count={filtered.length}
+      />
 
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -189,92 +137,23 @@ function OrdensCompraListagem() {
       )}
 
       <DataTable
-        headers={['Nº Ordem', 'Comprador Responsável', 'Fornecedor', 'Cód. Fornecedor', 'Itens do Pedido', 'Data', 'Valor Total', 'Status']}
+        headers={CABECALHO}
         rows={filtered}
-        onEdit={handleEdit}
-        actions={[
-          {
-            icon: IconeOrdensCompra,
-            title: 'Gerenciar Itens do Pedido',
-            onClick: handleOpenItens,
-          }
-        ]}
+        onEdit={(id) => abrir('editar', id)}
+        actions={[{ icon: IconeOrdensCompra, title: 'Itens da ordem', onClick: (id) => abrir('itens', id) }]}
       />
 
-      {/* Global Lookup */}
+      <OrdemDocumento abertura={abertura} onFechar={() => setAbertura(null)} onAlterado={() => void loadData()} />
+
       {lookupState.open && (
         <LookupModal
-          isOpen={lookupState.open}
+          isOpen
           onClose={() => setLookupState({ ...lookupState, open: false })}
           onSelect={(id, display) => {
             lookupState.cb?.(id, display)
             setLookupState({ ...lookupState, open: false })
           }}
-          entity={lookupState.entity as any}
-        />
-      )}
-
-      {/* Cadastro Modal (Capa only) */}
-      <CadastroModal
-        isOpen={cadastroOpen}
-        onClose={() => setCadastroOpen(false)}
-        onOpenLookup={handleOpenLookup}
-        onSave={async (data) => {
-          await OrdensCompraService.create(data)
-          loadData()
-        }}
-      />
-
-      {/* Edicao Modal (Capa only + link to items) */}
-      <EdicaoModal
-        isOpen={edicaoOpen}
-        onClose={() => setEdicaoOpen(false)}
-        ordem={selectedOC}
-        onOpenLookup={handleOpenLookup}
-        onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
-        onSave={async (id, data) => {
-          await OrdensCompraService.update(id, data)
-          loadData()
-        }}
-      />
-
-      {/* Dedicated Items Management Modal */}
-      {selectedOCForItens && (
-        <OrdemCompraItensTabelaModal
-          isOpen={itensModalOpen}
-          onClose={() => { setItensModalOpen(false); setSelectedOCForItens(null) }}
-          itens={(selectedOCForItens.itens ?? []).map((item, index) => ({
-            id: String(item.id ?? index),
-            produtoNome: String(item.produto_nome ?? (item as any).produtoNome ?? (item as any).nome ?? '—'),
-            quantidade: String(item.quantidade ?? 1),
-            precoUnitario: String(item.preco_unitario ?? (item as any).precoUnitario ?? item.valor_unitario ?? 0),
-            valorUnitario: String(item.valor_unitario ?? item.preco_unitario ?? (item as any).precoUnitario ?? 0),
-            valorImpostos: String((item as any).valorImpostos ?? (item as any).impostos ?? 0),
-            unidade: String((item as any).unidade ?? 'UN'),
-            complemento: String((item as any).complemento ?? ''),
-          }))}
-          onSaveItem={handleSaveItensForOC}
-          onOpenLookup={handleOpenLookup}
-          onHistory={() => { setSelectedOC(selectedOCForItens); setHistoryOpen(true); }}
-        />
-      )}
-
-      {/* View Modal */}
-      <VisualizacaoModal
-        isOpen={viewOpen}
-        onClose={() => setViewOpen(false)}
-        ordem={selectedOC}
-        onShowHistory={handleShowHistory}
-      />
-
-      {/* History Modal */}
-      {historyOpen && selectedOC && (
-        <HistoryModal
-          isOpen={historyOpen}
-          onClose={() => setHistoryOpen(false)}
-          title={`Histórico da Ordem de Compra - ${selectedOC.codigo}`}
-          entity="OrdensCompra"
-          entityId={selectedOC.id}
+          entity={lookupState.entity}
         />
       )}
     </div>

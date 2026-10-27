@@ -346,7 +346,9 @@ function DataTable({
     const expandWidth = expandable ? 48 : 0
 
     const remainingWidth = Math.max(0, containerWidth - actionsWidth - dummyWidth - checkWidth - expandWidth - 2)
-    const defaultColSize = containerWidth > 0 ? Math.max(150, Math.floor(remainingWidth / headers.length)) : 150
+    // Mínimo de 120px: com 150px, listagens de 8 colunas (ordens de compra) escondiam a coluna
+    // Status atrás da rolagem horizontal mesmo em telas de 1440px.
+    const defaultColSize = containerWidth > 0 ? Math.max(120, Math.floor(remainingWidth / headers.length)) : 150
 
     headers.forEach((h, i) => {
       cols.push({
