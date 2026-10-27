@@ -342,17 +342,26 @@ export default function PortalCotacao() {
         {topo}
         <main className="sp-error-wrap">
           <section className="sp-error" role="alert" aria-labelledby="sp-error-title">
-            <span className="sp-error__icon" aria-hidden="true">
-              <img src={Alerta} alt="" />
-            </span>
-            <h1 id="sp-error-title">{erro.titulo}</h1>
-            <p>{erro.texto}</p>
+            <div className="sp-error__icon-box" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </div>
+            <span className="sp-error__badge">Portal do Fornecedor</span>
+            <h1 id="sp-error-title" className="sp-error__title">{erro.titulo}</h1>
+            <p className="sp-error__text">{erro.texto}</p>
             {erroCarga?.mensagem && <p className="sp-error__detail">{erroCarga.mensagem}</p>}
             <div className="sp-error__actions">
-              {erroCarga?.tipo === 'rede' && (
+              {erroCarga?.tipo === 'rede' ? (
                 <button type="button" className="sp-btn sp-btn--primary" onClick={() => void carregar()}>
                   Tentar novamente
                 </button>
+              ) : (
+                <a href="/login" className="sp-btn sp-btn--secondary">
+                  Ir para página inicial
+                </a>
               )}
             </div>
           </section>

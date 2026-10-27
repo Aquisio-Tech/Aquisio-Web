@@ -76,62 +76,62 @@ export default function ItemProposta({
       aria-labelledby={tituloId}
     >
       <header className="sp-item__head">
-        <div className="sp-item__title">
-          <span className="sp-item__n">
-            Item {numero} <span className="sp-item__of">de {total}</span>
-          </span>
-          <h3 id={tituloId}>{item.produtoNome}</h3>
-        </div>
-        <StatusPill label={SITUACAO[situacao].label} type={SITUACAO[situacao].type} className="sp-item__status" />
-        <dl className="sp-item__ask">
-          <div>
-            <dt>Quantidade pedida</dt>
-            <dd className="sp-num">
-              {formatDecimalBR(item.quantidadeSolicitada, 0, 6)} {item.unidade}
-            </dd>
-          </div>
-          {item.codigo && (
-            <div>
-              <dt>Código</dt>
-              <dd>{item.codigo}</dd>
+        <div className="sp-item__head-top">
+          <div className="sp-item__title">
+            <div className="sp-item__badge-row">
+              <span className="sp-item__number-pill">Item {numero} de {total}</span>
+              {item.codigo && <span className="sp-item__code">Cód: {item.codigo}</span>}
             </div>
-          )}
+            <h3 id={tituloId} className="sp-item__product-name">{item.produtoNome}</h3>
+          </div>
+          <StatusPill label={SITUACAO[situacao].label} type={SITUACAO[situacao].type} className="sp-item__status" />
+        </div>
+
+        <div className="sp-item__requested-info">
+          <div className="sp-item__info-chip">
+            <span className="sp-item__chip-label">Quantidade solicitada:</span>
+            <strong className="sp-item__chip-value sp-num">
+              {formatDecimalBR(item.quantidadeSolicitada, 0, 6)} {item.unidade}
+            </strong>
+          </div>
           {item.prazoSugerido && (
-            <div>
-              <dt>Prazo desejado</dt>
-              <dd>{item.prazoSugerido} dias</dd>
+            <div className="sp-item__info-chip">
+              <span className="sp-item__chip-label">Prazo desejado:</span>
+              <strong className="sp-item__chip-value">{item.prazoSugerido} dias</strong>
             </div>
           )}
           {condicaoSugerida && (
-            <div>
-              <dt>Condição sugerida</dt>
-              <dd>{condicaoSugerida.descricao || condicaoSugerida.codigo}</dd>
+            <div className="sp-item__info-chip">
+              <span className="sp-item__chip-label">Condição sugerida:</span>
+              <strong className="sp-item__chip-value">{condicaoSugerida.descricao || condicaoSugerida.codigo}</strong>
             </div>
           )}
-        </dl>
+        </div>
       </header>
 
-      <fieldset className="sp-choice" disabled={bloqueado}>
-        <legend className="sp-sr">Você vai fornecer este item?</legend>
-        <label className={`sp-choice__opt${item.disponivel ? ' is-on' : ''}`}>
-          <input
-            type="radio"
-            name={`disp-${item.id}`}
-            checked={item.disponivel}
-            onChange={() => onChange(item.id, 'disponivel', true)}
-          />
-          Vou fornecer
-        </label>
-        <label className={`sp-choice__opt${!item.disponivel ? ' is-on is-off' : ''}`}>
-          <input
-            type="radio"
-            name={`disp-${item.id}`}
-            checked={!item.disponivel}
-            onChange={() => onChange(item.id, 'disponivel', false)}
-          />
-          Não tenho este item
-        </label>
-      </fieldset>
+      <div className="sp-item__choice-bar">
+        <span className="sp-item__choice-label">Disponibilidade deste item:</span>
+        <div className="sp-segmented-control" role="radiogroup" aria-label="Disponibilidade">
+          <button
+            type="button"
+            className={`sp-segmented-btn ${item.disponivel ? 'is-active' : ''}`}
+            onClick={() => !bloqueado && onChange(item.id, 'disponivel', true)}
+            disabled={bloqueado}
+          >
+            <span className="sp-segmented-dot is-success" />
+            Vou fornecer
+          </button>
+          <button
+            type="button"
+            className={`sp-segmented-btn ${!item.disponivel ? 'is-active is-declined' : ''}`}
+            onClick={() => !bloqueado && onChange(item.id, 'disponivel', false)}
+            disabled={bloqueado}
+          >
+            <span className="sp-segmented-dot is-neutral" />
+            Não tenho este item
+          </button>
+        </div>
+      </div>
 
       {item.disponivel ? (
         <>

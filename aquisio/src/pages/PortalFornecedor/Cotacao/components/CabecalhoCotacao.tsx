@@ -9,10 +9,6 @@ interface CabecalhoCotacaoProps {
   totalItens: number
 }
 
-/**
- * Abertura da página: quem está pedindo, para quem, até quando e o que o comprador
- * pediu de especial. Sem caixas cinzas aninhadas nem estilos inline.
- */
 export default function CabecalhoCotacao({ cotacaoInfo, propostaEnviada, encerrada, totalItens }: CabecalhoCotacaoProps) {
   const dias = diasAte(cotacaoInfo.dataEncerramento)
   const status: { label: string; type: StatusPillType } = encerrada
@@ -24,49 +20,64 @@ export default function CabecalhoCotacao({ cotacaoInfo, propostaEnviada, encerra
   const urgente = dias !== null && dias >= 0 && dias <= 2
 
   return (
-    <section className="sp-intro" aria-labelledby="sp-intro-title">
-      <div className="sp-intro__top">
-        <div>
-          <p className="sp-intro__from">
-            Pedido de proposta de <strong>{cotacaoInfo.empresaNome || 'empresa compradora'}</strong>
-          </p>
-          <h1 id="sp-intro-title" className="sp-intro__title">
-            Cotação <span className="sp-num">{cotacaoInfo.cotacaoNumero}</span>
+    <section className="sp-header-card" aria-labelledby="sp-intro-title">
+      <div className="sp-header-card__top">
+        <div className="sp-header-card__title-group">
+          <span className="sp-header-card__eyebrow">
+            PORTAL DO FORNECEDOR • COTAÇÃO Nº {cotacaoInfo.cotacaoNumero}
+          </span>
+          <h1 id="sp-intro-title" className="sp-header-card__title">
+            {cotacaoInfo.empresaNome || 'Empresa Compradora'}
           </h1>
         </div>
-        <StatusPill label={status.label} type={status.type} className="sp-intro__status" />
+        <StatusPill label={status.label} type={status.type} className="sp-header-card__status" />
       </div>
 
-      <dl className="sp-intro__meta">
-        <div>
-          <dt>Fornecedor convidado</dt>
-          <dd>
-            {cotacaoInfo.fornecedorNome}
-            {cotacaoInfo.fornecedorDocumento && (
-              <span className="sp-intro__doc sp-num">
-                {cotacaoInfo.fornecedorTipoDocumento === 'cpf' ? 'CPF' : 'CNPJ'} {cotacaoInfo.fornecedorDocumento}
+      <div className="sp-header-card__grid">
+        <div className="sp-header-card__meta-item">
+          <span className="sp-header-card__meta-label">Fornecedor Convidado</span>
+          <span className="sp-header-card__meta-value">{cotacaoInfo.fornecedorNome}</span>
+          {cotacaoInfo.fornecedorDocumento && (
+            <span className="sp-header-card__meta-sub">
+              {cotacaoInfo.fornecedorTipoDocumento === 'cpf' ? 'CPF' : 'CNPJ'}: {cotacaoInfo.fornecedorDocumento}
+            </span>
+          )}
+        </div>
+
+        <div className="sp-header-card__meta-item">
+          <span className="sp-header-card__meta-label">Prazo para Resposta</span>
+          <div className="sp-header-card__deadline-row">
+            <span className={`sp-header-card__meta-value ${urgente ? 'is-urgent' : ''}`}>
+              {cotacaoInfo.dataEncerramento || 'Data não informada'}
+            </span>
+            {dias !== null && (
+              <span className={`sp-header-card__days-pill ${urgente ? 'is-urgent' : ''}`}>
+                {textoPrazo(dias)}
               </span>
             )}
-          </dd>
+          </div>
         </div>
-        <div>
-          <dt>Responder até</dt>
-          <dd className={urgente ? 'sp-intro__deadline is-urgent' : 'sp-intro__deadline'}>
-            <span className="sp-num">{cotacaoInfo.dataEncerramento || 'Data não informada'}</span>
-            {dias !== null && <span className="sp-intro__days">{textoPrazo(dias)}</span>}
-          </dd>
+
+        <div className="sp-header-card__meta-item">
+          <span className="sp-header-card__meta-label">Total de Itens</span>
+          <span className="sp-header-card__meta-value sp-num">
+            {totalItens} {totalItens === 1 ? 'item solicitado' : 'itens solicitados'}
+          </span>
         </div>
-        <div>
-          <dt>Itens pedidos</dt>
-          <dd className="sp-num">{totalItens}</dd>
-        </div>
-      </dl>
+      </div>
 
       {cotacaoInfo.observacao && (
-        <blockquote className="sp-intro__note">
-          <span className="sp-intro__note-label">Instruções do comprador</span>
-          <p>{cotacaoInfo.observacao}</p>
-        </blockquote>
+        <div className="sp-header-card__instruction">
+          <div className="sp-header-card__instruction-header">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span>Instruções do Comprador</span>
+          </div>
+          <p className="sp-header-card__instruction-text">{cotacaoInfo.observacao}</p>
+        </div>
       )}
     </section>
   )
