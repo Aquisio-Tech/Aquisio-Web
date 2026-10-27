@@ -20,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -861,6 +862,15 @@ class CotacaoController extends BaseApiController
             'fornecedor' => $fornecedor?->razao_social ?? "Fornecedor #{$fornecedorId}",
             'envio' => $numeroEnvios,
         ]);
+
+        $fornecedorModel = Fornecedor::find($fornecedorId);
+        if ($fornecedorModel && filled($fornecedorModel->email)) {
+            try {
+                Mail::to($fornecedorModel->email)->send(new CotacaoFornecedorMail($cotacao, $fornecedorModel, $token));
+            } catch (\Throwable $e) {
+                Log::warning("Falha ao enviar e-mail de convite de cotação para {$fornecedorModel->email}: ".$e->getMessage());
+            }
+        }
 
         Notificacao::create([
             'empresa_id' => $cotacao->empresa_id,
