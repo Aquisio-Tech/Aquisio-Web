@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import IconeLupa from '../../../../assets/iconeLupa.svg'
+import LookupModal from '../../../../components/LookupModal'
 import { AvisoDocumento, RodapeDocumento } from '../../../../components/DocumentoModal'
 import { moeda, numero, percentual } from '../../../../components/DocumentoModal/formatos'
 import { ordensDosItens } from './ItensNota'
@@ -20,20 +22,28 @@ const FMT = { moeda, numero: (n: number) => numero(n), percentual }
  * mostra o saldo, as divergências e só confirma depois da conferência.
  */
 export default function LancarItem({ nota, item, contexto, marcarSujo, onVoltar, onLancado }: LancarItemProps) {
-  const [busca, setBusca] = useState('')
+  const [filtroOrdem, setFiltroOrdem] = useState('')
+  const [filtroProduto, setFiltroProduto] = useState('')
+  const [lookup, setLookup] = useState<{ aberto: boolean; entidade: string; campo: 'ordem' | 'produto' }>({
+    aberto: false,
+    entidade: '',
+    campo: 'ordem',
+  })
   const [alvoId, setAlvoId] = useState('')
   const [conferido, setConferido] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   const candidatos = useMemo(() => {
-    const termo = busca.trim().toLowerCase()
+    const oLower = filtroOrdem.trim().toLowerCase()
+    const pLower = filtroProduto.trim().toLowerCase()
     const peso = (c: ItemOrdemCandidato) => (item.produtoId && c.produtoId === item.produtoId ? 2 : 0) + (c.ordemDaNota ? 1 : 0)
     return contexto.candidatos
       .filter((c) => c.saldo > 0)
-      .filter((c) => !termo || `${c.ordemCodigo} ${c.produtoCodigo} ${c.produtoNome}`.toLowerCase().includes(termo))
+      .filter((c) => !oLower || c.ordemCodigo.toLowerCase().includes(oLower))
+      .filter((c) => !pLower || `${c.produtoCodigo} ${c.produtoNome}`.toLowerCase().includes(pLower))
       .sort((a, b) => peso(b) - peso(a))
-  }, [contexto.candidatos, busca, item.produtoId])
+  }, [contexto.candidatos, filtroOrdem, filtroProduto, item.produtoId])
 
   const alvo = contexto.candidatos.find((c) => c.id === alvoId) ?? null
   const divergencias = alvo ? compararItens(item, alvo, FMT) : []
@@ -100,14 +110,72 @@ export default function LancarItem({ nota, item, contexto, marcarSujo, onVoltar,
       <div className="doc-lancar">
         <section className="doc-lancar__escolha" aria-labelledby="lancar-escolha">
           <h4 id="lancar-escolha">Item da ordem de compra</h4>
-          <input
-            type="search"
-            className="doc-lancar__busca"
-            value={busca}
-            placeholder="Buscar por ordem ou produto"
-            aria-label="Buscar item de ordem"
-            onChange={(e) => setBusca(e.target.value)}
-          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div>
+              <label className="doc-filtros__label" htmlFor="lancar-filtro-ordem">
+                Ordem de Compra
+              </label>
+              <div className="doc-filtros__lookup-wrap">
+                <input
+                  id="lancar-filtro-ordem"
+                  type="search"
+                  value={filtroOrdem}
+                  placeholder="Filtrar por OC..."
+                  aria-label="Filtrar por ordem de compra"
+                  onChange={(e) => setFiltroOrdem(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="doc-filtros__btn-lupa"
+                  onClick={() => setLookup({ aberto: true, entidade: 'ordens', campo: 'ordem' })}
+                  title="Buscar Ordem de Compra"
+                  aria-label="Buscar Ordem de Compra"
+                >
+                  <img src={IconeLupa} alt="Buscar" />
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="doc-filtros__label" htmlFor="lancar-filtro-produto">
+                Produto
+              </label>
+              <div className="doc-filtros__lookup-wrap">
+                <input
+                  id="lancar-filtro-produto"
+                  type="search"
+                  value={filtroProduto}
+                  placeholder="Filtrar por produto..."
+                  aria-label="Filtrar por produto"
+                  onChange={(e) => setFiltroProduto(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="doc-filtros__btn-lupa"
+                  onClick={() => setLookup({ aberto: true, entidade: 'produtos', campo: 'produto' })}
+                  title="Buscar Produto"
+                  aria-label="Buscar Produto"
+                >
+                  <img src={IconeLupa} alt="Buscar" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {(filtroOrdem || filtroProduto) && (
+            <div style={{ marginBottom: '8px', textAlign: 'right' }}>
+              <button
+                type="button"
+                className="doc-filtros__limpar-btn"
+                onClick={() => {
+                  setFiltroOrdem('')
+                  setFiltroProduto('')
+                }}
+              >
+                Limpar filtros
+              </button>
+            </div>
+          )}
           {candidatos.length === 0 ? (
             <div className="doc-lista__vazio">Nenhum item de ordem com saldo para {nota.fornecedorNome || 'este fornecedor'}.</div>
           ) : (
@@ -192,6 +260,25 @@ export default function LancarItem({ nota, item, contexto, marcarSujo, onVoltar,
           {salvando ? 'Lançando...' : 'Confirmar lançamento'}
         </button>
       </RodapeDocumento>
+      {/* Modal de busca aninhada */}
+      {lookup.aberto && (
+        <LookupModal
+          isOpen
+          entity={lookup.entidade}
+          onClose={() => setLookup((prev) => ({ ...prev, aberto: false }))}
+          onSelect={(_id, display, row) => {
+            const data = row?.data
+            if (lookup.campo === 'ordem') {
+              const cod = String(data?.numero || data?.codigo || display)
+              setFiltroOrdem(cod.includes(' - ') ? cod.split(' - ')[0] : cod)
+            } else {
+              const prod = String(data?.descricao || data?.nome || display)
+              setFiltroProduto(prod.includes(' - ') ? prod.split(' - ').slice(1).join(' - ') : prod)
+            }
+            setLookup((prev) => ({ ...prev, aberto: false }))
+          }}
+        />
+      )}
     </>
   )
 }

@@ -113,7 +113,7 @@ export interface TotaisCalculados {
   totalGeral: number
 }
 
-export type SituacaoItem = 'pendente' | 'pronto' | 'nao_fornece'
+export type SituacaoItem = 'pendente' | 'pronto' | 'nao_fornece' | 'nao_cotado'
 
 export type ErrosItem = Partial<Record<'precoUnitario' | 'quantidadeDisponivel' | 'condicaoPagamentoId' | 'prazoEntrega' | 'aliquotas', string>>
 

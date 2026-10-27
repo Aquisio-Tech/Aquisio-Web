@@ -17,6 +17,7 @@ import LoteCondicaoPrazo from '../../../shared/LoteCondicaoPrazo'
 import FormularioCapaOrdem, { DadosOrdem } from './CapaOrdem'
 import ItensOrdem from './ItensOrdem'
 import ItemOrdem from './ItemOrdem'
+import CadastroModal from '../components/CadastroModal'
 import {
   ROTULO_STATUS_OC,
   TIPO_STATUS_OC,
@@ -96,46 +97,22 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
 
   if (!aberto) return null
 
-  /* ── Criação: só o formulário da capa ── */
+  /* ── Criação: modal padronizado de cadastro ── */
   if (criando) {
     return (
-      <>
-        <JanelaDocumento
-          aberto
-          icone={IconeOrdensCompra}
-          tipo="Nova ordem de compra"
-          codigo="Rascunho"
-          situacao={{ rotulo: 'Em preenchimento', tipo: 'warning' }}
-          fatos={[
-            { rotulo: 'Itens', valor: '0' },
-            { rotulo: 'Produtos', valor: 'R$ 0,00' },
-            { rotulo: 'Total da ordem', valor: 'R$ 0,00' },
-          ]}
-          abas={[{ id: 'dados', rotulo: 'Dados da ordem' }]}
-          abaAtiva="dados"
-          comRodape
-          onFechar={fechar}
-          confirmacao={edicao.confirmacao}
-        >
-          <FormularioCapaOrdem
-            modo="criar"
-            ordem={null}
-            abrirBusca={busca.abrirBusca}
-            marcarSujo={edicao.marcarSujo}
-            onCancelar={fechar}
-            onSalvo={(id) => {
-              toast.success('Ordem criada. Agora inclua os itens.')
-              edicao.marcarSujo(false)
-              setCriando(false)
-              setOrdemId(id)
-              onAlterado()
-              void carregar(id)
-              edicao.abrirPainelSemConfirmar({ tipo: 'incluir' })
-            }}
-          />
-        </JanelaDocumento>
-        {busca.elemento}
-      </>
+      <CadastroModal
+        isOpen={aberto}
+        onClose={fechar}
+        onSalvo={(id) => {
+          toast.success('Ordem de compra criada com sucesso! Agora inclua os itens.')
+          edicao.marcarSujo(false)
+          setCriando(false)
+          setOrdemId(id)
+          onAlterado()
+          void carregar(id)
+          edicao.abrirPainelSemConfirmar({ tipo: 'incluir' })
+        }}
+      />
     )
   }
 

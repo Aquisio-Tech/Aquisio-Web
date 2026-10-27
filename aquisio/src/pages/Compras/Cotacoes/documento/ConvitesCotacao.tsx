@@ -11,6 +11,7 @@ interface ConvitesCotacaoProps {
     entidade: string,
     selecionados: { id: string; display: string }[],
     aoEscolher: (itens: { id: string; display: string }[]) => void,
+    filtrosIniciais?: Record<string, string>,
   ) => void
   onAlterado: () => void
 }
@@ -32,7 +33,14 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
   const [link, setLink] = useState<{ nome: string; url: string } | null>(null)
   const [copiado, setCopiado] = useState(false)
 
-  const convidar = () =>
+  const convidar = () => {
+    // Preenche inicialmente com a categoria dos produtos vinculados à cotação
+    const categoriasProdutos = Array.from(new Set(doc.itens.map((i) => i.categoria).filter(Boolean)))
+    const filtrosIniciais: Record<string, string> = {}
+    if (categoriasProdutos.length > 0) {
+      filtrosIniciais.categoria = categoriasProdutos[0]
+    }
+
     abrirBuscaVarios(
       'fornecedores_convite',
       doc.convites.map((c) => ({ id: String(c.fornecedorId), display: c.nome })),
@@ -51,7 +59,9 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
           setOcupado(false)
         }
       },
+      filtrosIniciais,
     )
+  }
 
   const reenviar = async (convite: ConviteCotacao) => {
     setOcupado(true)

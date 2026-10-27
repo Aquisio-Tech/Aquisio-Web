@@ -39,11 +39,12 @@ const rotas: Record<string, BreadcrumbInfo> = {
 export type TopHeaderProps = {
   variant?: 'app' | 'auth'
   systemName?: string
+  extraRight?: React.ReactNode
   onToggleSidebar?: () => void
   isSidebarOpen?: boolean
 }
 
-function TopHeader({ variant, systemName = 'Empresa', onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
+function TopHeader({ variant, systemName, extraRight, onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
   const [notifOpen, setNotifOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const unreadCount = useNotificationCount()
@@ -52,6 +53,7 @@ function TopHeader({ variant, systemName = 'Empresa', onToggleSidebar, isSidebar
   const isAuthPage = variant === 'auth' || ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
 
   if (isAuthPage) {
+    const nomeSistema = systemName ?? (empresa?.nome_fantasia || empresa?.razao_social || 'Empresa')
     return (
       <header className="top-header top-header--auth" aria-label="Cabeçalho institucional">
         <div className="top-header__content">
@@ -64,11 +66,12 @@ function TopHeader({ variant, systemName = 'Empresa', onToggleSidebar, isSidebar
             <div className="top-header__divider" aria-hidden="true" />
 
             <span className="top-header__system-name">
-              {systemName === 'Fornecedor' ? 'Fornecedor' : empresa?.nome_fantasia || empresa?.razao_social || systemName}
+              {nomeSistema}
             </span>
           </div>
 
           <div className="top-header__right">
+            {extraRight}
             <Link to="/sobre" className="top-header__about-link">Sobre o AQUISIO</Link>
           </div>
         </div>

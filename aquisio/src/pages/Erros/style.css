@@ -14,10 +14,8 @@
   width: 100%;
   font-family: var(--font-body, 'Inter', sans-serif);
   background-color: var(--color-background, #f8fafc);
-  background-image:
-    linear-gradient(rgba(226, 232, 240, 0.55) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
-  background-size: 30px 30px;
+  background-image: var(--grid-pattern);
+  background-size: var(--grid-size, 30px 30px);
 }
 
 .error-page-body {

@@ -6,6 +6,7 @@ import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import type { ProdutoView as Produto } from '../../../../services/viewMappers'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface EdicaoModalProps {
   isOpen: boolean
@@ -109,7 +110,9 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
       }
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao editar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -154,23 +157,35 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
                 required
                 error={fieldErrors.descricao}
                 value={form.descricao}
-                onChange={(v) => setForm({ ...form, descricao: v })}
+                onChange={(v) => {
+                  setForm({ ...form, descricao: v })
+                  if (fieldErrors.descricao) setFieldErrors(prev => ({ ...prev, descricao: '' }))
+                }}
               />
               <FormField
                 label="Categoria"
                 required
-                error={fieldErrors.categoriaNome}
+                error={fieldErrors.categoriaNome || fieldErrors.categoriaId || fieldErrors.categoria}
                 type="lookup"
                 value={form.categoriaNome}
-                onChange={(v) => setForm({ ...form, categoriaNome: v, categoriaId: '' })}
+                onChange={(v) => {
+                  setForm({ ...form, categoriaNome: v, categoriaId: '' })
+                  if (fieldErrors.categoriaNome || fieldErrors.categoriaId || fieldErrors.categoria) {
+                    setFieldErrors(prev => ({ ...prev, categoriaNome: '', categoriaId: '', categoria: '' }))
+                  }
+                }}
                 placeholder="Buscar categoria..."
                 lookupEntity="categorias"
                 onLookup={() => {
                   onOpenLookup('categorias', (id, display) => {
                     setForm(prev => ({ ...prev, categoriaNome: display, categoriaId: id }))
+                    setFieldErrors(prev => ({ ...prev, categoriaNome: '', categoriaId: '', categoria: '' }))
                   })
                 }}
-                onLookupMatch={(id, display) => setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome, categoriaId: id || prev.categoriaId }))}
+                onLookupMatch={(id, display) => {
+                  setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome, categoriaId: id || prev.categoriaId }))
+                  setFieldErrors(prev => ({ ...prev, categoriaNome: '', categoriaId: '', categoria: '' }))
+                }}
               />
             </div>
           </AccordionSection>
@@ -180,18 +195,27 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
               <FormField
                 label="Unidade de Medida"
                 required
-                error={fieldErrors.unidadeNome}
+                error={fieldErrors.unidadeNome || fieldErrors.unidadeId || fieldErrors.unidade}
                 type="lookup"
                 value={form.unidadeNome}
-                onChange={(v) => setForm({ ...form, unidadeNome: v })}
+                onChange={(v) => {
+                  setForm({ ...form, unidadeNome: v })
+                  if (fieldErrors.unidadeNome || fieldErrors.unidadeId || fieldErrors.unidade) {
+                    setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
+                  }
+                }}
                 placeholder="Buscar unidade..."
                 lookupEntity="unidadesMedida"
                 onLookup={() => {
                   onOpenLookup('unidadesMedida', (_id, display) => {
                     setForm(prev => ({ ...prev, unidadeNome: display }))
+                    setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
                   })
                 }}
-                onLookupMatch={(_id, display) => setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome }))}
+                onLookupMatch={(_id, display) => {
+                  setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome }))
+                  setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
+                }}
               />
               <FormField
                 label="NCM"
@@ -206,7 +230,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <ConfirmDialog

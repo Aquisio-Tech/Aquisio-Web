@@ -6,6 +6,7 @@ import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import type { CondicaoPagamentoView as CondicaoPagamento } from '../../../../services/viewMappers'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface EdicaoModalProps {
   isOpen: boolean
@@ -96,7 +97,9 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
       }
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao editar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -141,7 +144,10 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
                 required
                 error={fieldErrors.descricao}
                 value={form.descricao}
-                onChange={(v) => setForm({ ...form, descricao: v })}
+                onChange={(v) => {
+                  setForm({ ...form, descricao: v })
+                  if (fieldErrors.descricao) setFieldErrors(prev => ({ ...prev, descricao: '' }))
+                }}
               />
               <FormField
                 label="Quantidade de Parcelas"
@@ -149,19 +155,25 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
                 error={fieldErrors.qtdParcelas}
                 type="number"
                 value={form.qtdParcelas}
-                onChange={(v) => setForm({ ...form, qtdParcelas: v })}
+                onChange={(v) => {
+                  setForm({ ...form, qtdParcelas: v })
+                  if (fieldErrors.qtdParcelas) setFieldErrors(prev => ({ ...prev, qtdParcelas: '' }))
+                }}
               />
               <FormField
                 label="Dias das Parcelas"
                 required
                 error={fieldErrors.diasParcelas}
                 value={form.diasParcelas}
-                onChange={(v) => setForm({ ...form, diasParcelas: v })}
+                onChange={(v) => {
+                  setForm({ ...form, diasParcelas: v })
+                  if (fieldErrors.diasParcelas) setFieldErrors(prev => ({ ...prev, diasParcelas: '' }))
+                }}
               />
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <ConfirmDialog

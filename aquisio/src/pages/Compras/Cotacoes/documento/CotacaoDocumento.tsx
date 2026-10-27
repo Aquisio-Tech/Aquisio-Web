@@ -17,6 +17,7 @@ import FormularioCapaCotacao, { DadosCotacao } from './CapaCotacao'
 import ConvitesCotacao from './ConvitesCotacao'
 import ItemCotacao from './ItemCotacao'
 import ItensCotacao from './ItensCotacao'
+import CadastroModal from '../components/CadastroModal'
 import { ROTULO_STATUS, TIPO_STATUS, carregarCotacao, salvarItens, type CotacaoDetalhe, type ItemCotacao as Item } from './cotacaoAdapter'
 
 type PainelCotacao =
@@ -103,47 +104,23 @@ export default function CotacaoDocumento({ abertura, podeEscolherComprador, onFe
 
   if (!aberto) return null
 
-  /* ── Criação: só o formulário da capa ── */
+  /* ── Criação: modal padronizado de cadastro ── */
   if (criando) {
     return (
-      <>
-        <JanelaDocumento
-          aberto
-          icone={IconeCotacoes}
-          tipo="Nova cotação"
-          codigo="Rascunho"
-          situacao={{ rotulo: 'Em preenchimento', tipo: 'warning' }}
-          fatos={[
-            { rotulo: 'Itens', valor: '0' },
-            { rotulo: 'Convites', valor: '0' },
-            { rotulo: 'Propostas', valor: '0' },
-          ]}
-          abas={[{ id: 'dados', rotulo: 'Dados da cotação' }]}
-          abaAtiva="dados"
-          comRodape
-          onFechar={fechar}
-          confirmacao={edicao.confirmacao}
-        >
-          <FormularioCapaCotacao
-            modo="criar"
-            doc={null}
-            podeEscolherComprador={podeEscolherComprador}
-            abrirBusca={busca.abrirBusca}
-            marcarSujo={edicao.marcarSujo}
-            onCancelar={fechar}
-            onSalvo={(id) => {
-              toast.success('Cotação criada. Agora inclua os itens.')
-              edicao.marcarSujo(false)
-              setCriando(false)
-              setDocId(id)
-              onAlterado()
-              void carregar(id)
-              edicao.abrirPainelSemConfirmar({ tipo: 'importar' })
-            }}
-          />
-        </JanelaDocumento>
-        {busca.elemento}
-      </>
+      <CadastroModal
+        isOpen={aberto}
+        podeEscolherComprador={podeEscolherComprador}
+        onClose={fechar}
+        onSalvo={(id) => {
+          toast.success('Cotação criada com sucesso! Agora inclua os itens.')
+          edicao.marcarSujo(false)
+          setCriando(false)
+          setDocId(id)
+          onAlterado()
+          void carregar(id)
+          edicao.abrirPainelSemConfirmar({ tipo: 'importar' })
+        }}
+      />
     )
   }
 
@@ -291,6 +268,7 @@ export default function CotacaoDocumento({ abertura, podeEscolherComprador, onFe
                 produtoId: n.produtoId,
                 codigo: n.produtoCodigo,
                 nome: n.produtoNome,
+                categoria: n.categoria,
                 unidade: n.unidade,
                 quantidade: n.quantidade,
                 condicaoId: '',

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { formatDecimalBR, parseDecimalBR } from '../proposta'
 
 type Tipo = 'dinheiro' | 'percentual' | 'inteiro' | 'quantidade'
@@ -61,6 +61,7 @@ export default function CampoNumero({
   const idGerado = useId()
   const id = idInformado ?? `num-${idGerado}`
   const descricaoId = `${id}-desc`
+  const inputRef = useRef<HTMLInputElement>(null)
 
   return (
     <div className={`sp-field${erro ? ' sp-field--error' : ''}`}>
@@ -68,14 +69,18 @@ export default function CampoNumero({
         {label}
         {obrigatorio && <span className="sp-field__req" aria-hidden="true"> *</span>}
       </label>
-      <div className={`sp-input${disabled ? ' sp-input--disabled' : ''}${readOnly ? ' sp-input--readonly' : ''}`}>
+      <div
+        className={`sp-input${disabled ? ' sp-input--disabled' : ''}${readOnly ? ' sp-input--readonly' : ''}`}
+        onClick={() => inputRef.current?.focus()}
+      >
         {prefixo && <span className="sp-input__affix" aria-hidden="true">{prefixo}</span>}
         <input
+          ref={inputRef}
           id={id}
           type="text"
           inputMode={tipo === 'inteiro' ? 'numeric' : 'decimal'}
           autoComplete="off"
-          className={`sp-input__control${tipo === 'percentual' ? '' : ' sp-input__control--num'}`}
+          className={`sp-input__control${tipo === 'percentual' ? '' : ' sp-input__control--num'}${prefixo ? ' sp-input__control--has-prefix' : ''}${sufixo ? ' sp-input__control--has-suffix' : ''}`}
           value={value}
           placeholder={placeholder ?? (tipo === 'dinheiro' ? '0,00' : '')}
           disabled={disabled}

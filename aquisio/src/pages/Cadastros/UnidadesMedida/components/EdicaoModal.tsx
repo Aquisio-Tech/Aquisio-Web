@@ -6,6 +6,7 @@ import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import type { UnidadeMedidaView as UnidadeMedida } from '../../../../services/viewMappers'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface EdicaoModalProps {
   isOpen: boolean
@@ -86,7 +87,9 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
       }
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao editar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -132,12 +135,15 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
                 required
                 error={fieldErrors.descricao}
                 value={form.descricao}
-                onChange={(v) => setForm({ ...form, descricao: v })}
+                onChange={(v) => {
+                  setForm({ ...form, descricao: v })
+                  if (fieldErrors.descricao) setFieldErrors(prev => ({ ...prev, descricao: '' }))
+                }}
               />
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <ConfirmDialog

@@ -8,6 +8,7 @@ import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { UsuariosService, DepartamentosService } from '../../../../services/apiServices'
 import type { UsuarioView as Usuario } from '../../../../services/viewMappers'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface DepartamentoOptionItem {
   id: string | number
@@ -154,7 +155,9 @@ export default function EdicaoModal({
       }
       setSaveFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -219,14 +222,20 @@ export default function EdicaoModal({
                 required
                 error={fieldErrors.nome}
                 value={form.nome}
-                onChange={(v) => setForm({ ...form, nome: v })}
+                onChange={(v) => {
+                  setForm({ ...form, nome: v })
+                  if (fieldErrors.nome) setFieldErrors(prev => ({ ...prev, nome: '' }))
+                }}
               />
               <FormField
                 label="E-mail"
                 required
                 error={fieldErrors.email}
                 value={form.email}
-                onChange={(v) => setForm({ ...form, email: v })}
+                onChange={(v) => {
+                  setForm({ ...form, email: v })
+                  if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }))
+                }}
               />
             </div>
           </AccordionSection>
@@ -236,25 +245,35 @@ export default function EdicaoModal({
               <FormField
                 label="Departamento"
                 required
-                error={fieldErrors.departamentoId}
+                error={fieldErrors.departamentoId || fieldErrors.departamento}
                 type="lookup"
                 value={form.departamentoNome}
-                onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+                onChange={(v) => {
+                  setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))
+                  if (fieldErrors.departamentoId || fieldErrors.departamento) {
+                    setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
+                  }
+                }}
                 placeholder="Buscar departamento..."
                 lookupEntity="departamentos"
                 onLookup={() => {
                   onOpenLookup?.('departamentos', (id, display) => {
                     setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
+                    setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
                   })
                 }}
                 onLookupMatch={(id) => {
                   setForm((prev) => ({ ...prev, departamentoId: id }))
+                  setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
                 }}
               />
               <FormField
                 label="Perfil" required error={fieldErrors.perfil}
                 type="select" value={form.perfil}
-                onChange={(v) => setForm({ ...form, perfil: v })} options={perfilOptions}
+                onChange={(v) => {
+                  setForm({ ...form, perfil: v })
+                  if (fieldErrors.perfil) setFieldErrors(prev => ({ ...prev, perfil: '' }))
+                }} options={perfilOptions}
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', gridColumn: '1 / -1' }}>
                 <FormField
@@ -272,7 +291,7 @@ export default function EdicaoModal({
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <ConfirmDialog

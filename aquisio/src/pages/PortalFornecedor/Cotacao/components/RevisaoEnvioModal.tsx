@@ -1,5 +1,5 @@
 import Modal from '../../../../components/Modal'
-import { formatBRL, formatDataBR } from '../proposta'
+import { formatBRL, formatDataBR, itemVazio } from '../proposta'
 import type { DadosGeraisPropostaForm, PropostaItem, TotaisCalculados } from '../types'
 
 interface RevisaoEnvioModalProps {
@@ -35,8 +35,8 @@ export default function RevisaoEnvioModal({
   dataEncerramento,
   jaEnviada,
 }: RevisaoEnvioModalProps) {
-  const cotados = itens.filter((i) => i.disponivel)
-  const fora = itens.filter((i) => !i.disponivel)
+  const cotados = itens.filter((i) => i.disponivel && !itemVazio(i))
+  const fora = itens.filter((i) => !i.disponivel || itemVazio(i))
 
   return (
     <Modal
@@ -59,7 +59,7 @@ export default function RevisaoEnvioModal({
           </div>
           {fora.length > 0 && (
             <div>
-              <dt>Não fornecidos</dt>
+              <dt>Não cotados</dt>
               <dd>{fora.map((i) => i.produtoNome).join('; ')}</dd>
             </div>
           )}

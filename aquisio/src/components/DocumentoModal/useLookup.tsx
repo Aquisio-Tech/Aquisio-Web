@@ -8,6 +8,7 @@ interface EstadoLookup {
   entidade: string
   multi: boolean
   selecionados?: Selecionado[]
+  filtrosIniciais?: Record<string, string>
   aoEscolher?: (id: string, display: string, dados?: Record<string, unknown>) => void
   aoEscolherVarios?: (itens: Selecionado[]) => void
 }
@@ -27,6 +28,7 @@ export function useLookupDocumento() {
       entity={estado.entidade}
       isMultiSelect={estado.multi}
       initialSelectedItems={estado.selecionados}
+      initialFilterValues={estado.filtrosIniciais}
       onClose={fechar}
       onSelect={(id, display, row) => {
         estado.aoEscolher?.(id, display, row?.data)
@@ -40,10 +42,14 @@ export function useLookupDocumento() {
   ) : null
 
   return {
-    abrirBusca: (entidade: string, aoEscolher: EstadoLookup['aoEscolher']) =>
-      setEstado({ aberto: true, entidade, multi: false, aoEscolher }),
-    abrirBuscaVarios: (entidade: string, selecionados: Selecionado[], aoEscolherVarios: EstadoLookup['aoEscolherVarios']) =>
-      setEstado({ aberto: true, entidade, multi: true, selecionados, aoEscolherVarios }),
+    abrirBusca: (entidade: string, aoEscolher: EstadoLookup['aoEscolher'], filtrosIniciais?: Record<string, string>) =>
+      setEstado({ aberto: true, entidade, multi: false, aoEscolher, filtrosIniciais }),
+    abrirBuscaVarios: (
+      entidade: string,
+      selecionados: Selecionado[],
+      aoEscolherVarios: EstadoLookup['aoEscolherVarios'],
+      filtrosIniciais?: Record<string, string>,
+    ) => setEstado({ aberto: true, entidade, multi: true, selecionados, aoEscolherVarios, filtrosIniciais }),
     elemento,
   }
 }

@@ -18,6 +18,13 @@
   --color-border-strong: #cbd5e1;
   --color-border-subtle: rgba(226, 232, 240, 0.55);
 
+  /* Padrão Blueprint/Ledger Grid Unificado */
+  --grid-line-color: rgba(226, 232, 240, 0.55);
+  --grid-pattern:
+    linear-gradient(var(--grid-line-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-color) 1px, transparent 1px);
+  --grid-size: 30px 30px;
+
   /* Status semantic roles */
   --color-success: #15803d;
   --color-success-surface: #f0fdf4;

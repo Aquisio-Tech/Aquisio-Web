@@ -4,6 +4,7 @@ import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -61,7 +62,9 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
       })
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -110,7 +113,10 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
                 required
                 error={fieldErrors.sigla}
                 value={form.sigla}
-                onChange={(v) => setForm({ ...form, sigla: v })}
+                onChange={(v) => {
+                  setForm({ ...form, sigla: v })
+                  if (fieldErrors.sigla) setFieldErrors(prev => ({ ...prev, sigla: '' }))
+                }}
                 placeholder="Ex: UN, KG, CX"
               />
               <FormField
@@ -118,13 +124,16 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
                 required
                 error={fieldErrors.descricao}
                 value={form.descricao}
-                onChange={(v) => setForm({ ...form, descricao: v })}
+                onChange={(v) => {
+                  setForm({ ...form, descricao: v })
+                  if (fieldErrors.descricao) setFieldErrors(prev => ({ ...prev, descricao: '' }))
+                }}
                 placeholder="Ex: Unidade"
               />
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <SuccessFeedbackModal

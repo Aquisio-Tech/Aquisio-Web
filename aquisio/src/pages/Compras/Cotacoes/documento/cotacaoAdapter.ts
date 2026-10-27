@@ -41,6 +41,7 @@ export interface ItemCotacao {
   produtoId: number
   codigo: string
   nome: string
+  categoria: string
   unidade: string
   quantidade: number
   condicaoId: string
@@ -102,6 +103,7 @@ export function mapearCotacao(raw: Cotacao, condicoes: CondicaoPagamento[] = [])
       produtoId: Number(i.produto_id),
       codigo: texto(i.produto_codigo),
       nome: texto(i.produto_nome) || 'Produto',
+      categoria: texto(i.categoria_nome ?? i.categoria ?? (i.produto as Raw)?.categoria_nome ?? (i.produto as Raw)?.categoria ?? ''),
       unidade: texto(i.unidade_sigla) || 'UN',
       quantidade: Number(i.quantidade_solicitada ?? 0),
       condicaoId: texto(i.condicao_pagamento_sugerida_id),

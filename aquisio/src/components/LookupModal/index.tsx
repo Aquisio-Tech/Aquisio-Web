@@ -14,7 +14,8 @@ function createInitialFrame(
   titleProp?: string,
   headersProp?: string[],
   rowsProp?: LookupRow[],
-  searchPlaceholderProp?: string
+  searchPlaceholderProp?: string,
+  initialFilterValuesProp?: Record<string, string>
 ): SearchFrame {
   const resolvedKey = entityProp || inferEntityKey(titleProp)
   const registeredConfig = resolvedKey ? ENTITY_REGISTRY[resolvedKey] : undefined
@@ -29,7 +30,7 @@ function createInitialFrame(
       filters: registeredConfig.filters,
       rows: [],
       query: '',
-      filterValues: {},
+      filterValues: initialFilterValuesProp ? { ...initialFilterValuesProp } : {},
     }
   }
 
@@ -41,7 +42,7 @@ function createInitialFrame(
     filters: [],
     rows: rowsProp || [],
     query: '',
-    filterValues: {},
+    filterValues: initialFilterValuesProp ? { ...initialFilterValuesProp } : {},
   }
 }
 
@@ -56,11 +57,12 @@ function LookupModal({
   searchPlaceholder,
   isMultiSelect,
   initialSelectedItems,
+  initialFilterValues,
   onSelectMulti,
 }: LookupModalProps) {
   const [stack, setStack] = useState<SearchFrame[]>([])
   const [currentFrame, setCurrentFrame] = useState<SearchFrame>(() =>
-    createInitialFrame(entity, title, headers, rows, searchPlaceholder)
+    createInitialFrame(entity, title, headers, rows, searchPlaceholder, initialFilterValues)
   )
   const [isLoadingRows, setIsLoadingRows] = useState(false)
   const [rowsError, setRowsError] = useState<string | null>(null)
@@ -77,7 +79,7 @@ function LookupModal({
   useEffect(() => {
     if (isOpen) {
       setStack([])
-      const frame = createInitialFrame(entity, title, headers, rows, searchPlaceholder)
+      const frame = createInitialFrame(entity, title, headers, rows, searchPlaceholder, initialFilterValues)
       setCurrentFrame(frame)
       setIsLoadingRows(false)
       setRowsError(null)
@@ -89,9 +91,9 @@ function LookupModal({
         setSelectedItemsMap(map)
       } else {
         setSelectedItemsMap(new Map())
+      }
     }
-    }
-  }, [isOpen, entity, title, headers, rows, searchPlaceholder, isMultiSelect, initialSelectedItems])
+  }, [isOpen, entity, title, headers, rows, searchPlaceholder, isMultiSelect, initialSelectedItems, initialFilterValues])
 
   // Load rows from the API for entities that declare a remote loader
   useEffect(() => {

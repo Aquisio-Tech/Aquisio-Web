@@ -1,8 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import IconeEditar from '../../assets/iconeEditar.svg'
+import IconeExcluir from '../../assets/iconeExcluir.svg'
+import IconeEmail from '../../assets/iconeEmail.svg'
+import IconeVisualizar from '../../assets/iconeVisualizar.svg'
+import IconeAtualizar from '../../assets/iconeAtualizar.svg'
 
 export interface ColunaLista<T> {
   chave: string
-  titulo: string
+  titulo: ReactNode
   alinhar?: 'left' | 'right' | 'center'
   largura?: string
   render: (linha: T, indice: number) => ReactNode
@@ -10,6 +15,7 @@ export interface ColunaLista<T> {
 
 export interface AcaoLinha<T> {
   rotulo: string
+  icone?: string
   onClick: (linha: T) => void
   /** Esconde a ação nesta linha (ex.: "Cancelar" num item já cancelado). */
   visivel?: (linha: T) => boolean
@@ -40,6 +46,25 @@ interface ListaFilhaProps<T> {
   vazio?: ReactNode
   /** Desliga seleção e ações de alteração (documento travado). */
   somenteLeitura?: boolean
+}
+
+function resolverIconeAcao(rotulo: string, destrutiva?: boolean, icone?: string): string {
+  if (icone) return icone
+  const r = rotulo.toLowerCase()
+  if (r.includes('edit')) return IconeEditar
+  if (r.includes('remov') || r.includes('exclui') || r.includes('cancel') || r.includes('apagar') || destrutiva) {
+    return IconeExcluir
+  }
+  if (r.includes('email') || r.includes('reenvi') || r.includes('enviar') || r.includes('convid')) {
+    return IconeEmail
+  }
+  if (r.includes('reativ') || r.includes('restaur')) {
+    return IconeAtualizar
+  }
+  if (r.includes('ver') || r.includes('visualiz') || r.includes('detalh') || r.includes('identific')) {
+    return IconeVisualizar
+  }
+  return IconeEditar
 }
 
 /**
@@ -185,17 +210,21 @@ export default function ListaFilha<T>({
                           {acoesLinha
                             .filter((acao) => !somenteLeitura || !(acao.altera || acao.destrutiva))
                             .filter((acao) => acao.visivel?.(linha) ?? true)
-                            .map((acao) => (
-                              <button
-                                key={acao.rotulo}
-                                type="button"
-                                className={`doc-lista__acao${acao.destrutiva ? ' is-destrutiva' : ''}`}
-                                onClick={() => acao.onClick(linha)}
-                                aria-label={`${acao.rotulo}: ${descricao}`}
-                              >
-                                {acao.rotulo}
-                              </button>
-                            ))}
+                            .map((acao) => {
+                              const iconeSrc = resolverIconeAcao(acao.rotulo, acao.destrutiva, acao.icone)
+                              return (
+                                <button
+                                  key={acao.rotulo}
+                                  type="button"
+                                  className={`doc-lista__acao-btn${acao.destrutiva ? ' is-destrutiva' : ''}`}
+                                  onClick={() => acao.onClick(linha)}
+                                  title={acao.rotulo}
+                                  aria-label={`${acao.rotulo}: ${descricao}`}
+                                >
+                                  <img src={iconeSrc} alt={acao.rotulo} />
+                                </button>
+                              )
+                            })}
                         </div>
                       </td>
                     )}

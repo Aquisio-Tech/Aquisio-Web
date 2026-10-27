@@ -4,6 +4,7 @@ import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -54,7 +55,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
       })
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -102,12 +105,15 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                 required
                 error={fieldErrors.nome}
                 value={form.nome}
-                onChange={(v) => setForm({ ...form, nome: v })}
+                onChange={(v) => {
+                  setForm({ ...form, nome: v })
+                  if (fieldErrors.nome) setFieldErrors(prev => ({ ...prev, nome: '' }))
+                }}
               />
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <SuccessFeedbackModal

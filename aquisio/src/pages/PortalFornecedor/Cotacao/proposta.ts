@@ -204,8 +204,24 @@ export function formGeralInicial(info?: Pick<CotacaoInfo, 'transportadoraRecomen
 
 /* ──────────────────────────────────── Validação ──────────────────────────────────── */
 
+/**
+ * Verifica se o item foi completamente deixado em branco pelo fornecedor.
+ * Quando nenhum dado comercial foi preenchido, o sistema interpreta que o fornecedor não tem ou não deseja vender a mercadoria.
+ */
+export function itemVazio(item: PropostaItem): boolean {
+  const preco = parseDecimalBR(item.precoUnitario)
+  const temPreco = !Number.isNaN(preco) && preco > 0
+  const temCondicao = Boolean(item.condicaoPagamentoId)
+  const temPrazo = Boolean(item.prazoEntrega && item.prazoEntrega.trim() !== '')
+  const temModelo = Boolean(item.modeloOfertado && item.modeloOfertado.trim() !== '')
+  const temGarantia = Boolean(item.garantia && item.garantia.trim() !== '')
+  const temObservacao = Boolean(item.observacao && item.observacao.trim() !== '')
+
+  return !temPreco && !temCondicao && !temPrazo && !temModelo && !temGarantia && !temObservacao
+}
+
 export function validarItem(item: PropostaItem): ErrosItem {
-  if (!item.disponivel) return {}
+  if (!item.disponivel || itemVazio(item)) return {}
   const erros: ErrosItem = {}
 
   const preco = parseDecimalBR(item.precoUnitario)
@@ -229,6 +245,7 @@ export function validarItem(item: PropostaItem): ErrosItem {
 
 export function situacaoItem(item: PropostaItem): SituacaoItem {
   if (!item.disponivel) return 'nao_fornece'
+  if (itemVazio(item)) return 'nao_cotado'
   return Object.keys(validarItem(item)).length === 0 ? 'pronto' : 'pendente'
 }
 
@@ -250,13 +267,14 @@ export function validarGerais(form: DadosGeraisPropostaForm, hoje = new Date()):
 /**
  * Monta o corpo do POST /api/portal/cotacao/{token}/proposta.
  *
+ * - Itens deixados em branco pelo fornecedor são interpretados como não fornecidos (disponivel: false).
  * - `valor_impostos` leva só os tributos SOMADOS ao preço, porque é esse valor que o
  *   mapa de comparação (ComparacaoModal) soma ao total.
  * - A condição de pagamento vai por item (RF12). Enquanto o backend aceitar apenas o
  *   campo da resposta, ela também vai no nível da resposta quando for igual em todos os itens.
  */
 export function montarPayload(itens: PropostaItem[], form: DadosGeraisPropostaForm) {
-  const disponiveis = itens.filter((i) => i.disponivel)
+  const disponiveis = itens.filter((i) => i.disponivel && !itemVazio(i))
   const condicoes = new Set(disponiveis.map((i) => i.condicaoPagamentoId).filter(Boolean))
   const condicaoUnica = condicoes.size === 1 ? Number([...condicoes][0]) : null
 
@@ -270,25 +288,26 @@ export function montarPayload(itens: PropostaItem[], form: DadosGeraisPropostaFo
     forma_destaque_tributos: form.formaDestaque,
     condicao_pagamento_ofertada_id: condicaoUnica,
     itens: itens.map((item) => {
+      const fornecendo = item.disponivel && !itemVazio(item)
       const c = calcularItem(item, form.formaDestaque)
-      const aliquota = (v: string) => (item.disponivel ? toNumber(v) : 0)
+      const aliquota = (v: string) => (fornecendo ? toNumber(v) : 0)
       return {
         cotacao_item_id: item.id,
-        disponivel: item.disponivel,
-        modelo_ofertado: item.disponivel ? item.modeloOfertado || null : null,
-        quantidade_disponivel: c.quantidade,
-        preco_unitario: c.preco,
-        condicao_pagamento_ofertada_id: item.disponivel && item.condicaoPagamentoId ? Number(item.condicaoPagamentoId) : null,
+        disponivel: fornecendo,
+        modelo_ofertado: fornecendo ? item.modeloOfertado || null : null,
+        quantidade_disponivel: fornecendo ? c.quantidade : 0,
+        preco_unitario: fornecendo ? c.preco : null,
+        condicao_pagamento_ofertada_id: fornecendo && item.condicaoPagamentoId ? Number(item.condicaoPagamentoId) : null,
         aliquota_icms: aliquota(item.aliquotaIcms),
         aliquota_ipi: aliquota(item.aliquotaIpi),
         aliquota_pis: aliquota(item.aliquotaPis),
         aliquota_cofins: aliquota(item.aliquotaCofins),
-        valor_desconto: c.desconto,
-        valor_impostos: c.tributosSomados,
-        valor_frete: c.frete,
-        taxas_adicionais: c.taxas,
-        prazo_entrega: item.disponivel && item.prazoEntrega ? parseInt(item.prazoEntrega, 10) : null,
-        garantia: item.disponivel ? item.garantia || null : null,
+        valor_desconto: fornecendo ? c.desconto : 0,
+        valor_impostos: fornecendo ? c.tributosSomados : 0,
+        valor_frete: fornecendo ? c.frete : 0,
+        taxas_adicionais: fornecendo ? c.taxas : 0,
+        prazo_entrega: fornecendo && item.prazoEntrega ? parseInt(item.prazoEntrega, 10) : null,
+        garantia: fornecendo ? item.garantia || null : null,
         observacao: item.observacao || null,
       }
     }),

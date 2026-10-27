@@ -4,6 +4,7 @@ import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -65,7 +66,9 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
       })
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -115,7 +118,10 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
                 required
                 error={fieldErrors.descricao}
                 value={form.descricao}
-                onChange={(v) => setForm({ ...form, descricao: v })}
+                onChange={(v) => {
+                  setForm({ ...form, descricao: v })
+                  if (fieldErrors.descricao) setFieldErrors(prev => ({ ...prev, descricao: '' }))
+                }}
                 placeholder="Ex: 30/60/90 Dias"
               />
               <FormField
@@ -124,7 +130,10 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
                 error={fieldErrors.qtdParcelas}
                 type="number"
                 value={form.qtdParcelas}
-                onChange={(v) => setForm({ ...form, qtdParcelas: v })}
+                onChange={(v) => {
+                  setForm({ ...form, qtdParcelas: v })
+                  if (fieldErrors.qtdParcelas) setFieldErrors(prev => ({ ...prev, qtdParcelas: '' }))
+                }}
                 placeholder="Ex: 3"
               />
               <FormField
@@ -132,13 +141,16 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
                 required
                 error={fieldErrors.diasParcelas}
                 value={form.diasParcelas}
-                onChange={(v) => setForm({ ...form, diasParcelas: v })}
+                onChange={(v) => {
+                  setForm({ ...form, diasParcelas: v })
+                  if (fieldErrors.diasParcelas) setFieldErrors(prev => ({ ...prev, diasParcelas: '' }))
+                }}
                 placeholder="Ex: 30/60/90"
               />
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <SuccessFeedbackModal

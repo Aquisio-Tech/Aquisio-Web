@@ -5,6 +5,7 @@ import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { DepartamentosService } from '../../../../services/apiServices'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface DepartamentoOptionItem {
   id: string | number
@@ -110,7 +111,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
       })
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -152,8 +155,12 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', paddingTop: '6px' }}>
               <FormField
                 label="Matrícula"
+                error={fieldErrors.matricula}
                 value={form.matricula}
-                onChange={(v) => setForm({ ...form, matricula: v })}
+                onChange={(v) => {
+                  setForm({ ...form, matricula: v })
+                  if (fieldErrors.matricula) setFieldErrors(prev => ({ ...prev, matricula: '' }))
+                }}
                 placeholder="Gerada automaticamente"
               />
               <FormField label="Status" value="Ativo" disabled />
@@ -162,15 +169,21 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
                 required
                 error={fieldErrors.nome}
                 value={form.nome}
-                onChange={(v) => setForm({ ...form, nome: v })}
+                onChange={(v) => {
+                  setForm({ ...form, nome: v })
+                  if (fieldErrors.nome) setFieldErrors(prev => ({ ...prev, nome: '' }))
+                }}
                 placeholder="Ex: João da Silva"
               />
               <FormField
                 label="E-mail"
                 required
-                error={fieldErrors.email || (error.includes('E-mail') ? error : undefined)}
+                error={fieldErrors.email}
                 value={form.email}
-                onChange={(v) => setForm({ ...form, email: v })}
+                onChange={(v) => {
+                  setForm({ ...form, email: v })
+                  if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }))
+                }}
                 placeholder="joao@empresa.com"
               />
             </div>
@@ -181,19 +194,26 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
               <FormField
                 label="Departamento"
                 required
-                error={fieldErrors.departamentoId}
+                error={fieldErrors.departamentoId || fieldErrors.departamento}
                 type="lookup"
                 value={form.departamentoNome}
-                onChange={(v) => setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+                onChange={(v) => {
+                  setForm((prev) => ({ ...prev, departamentoNome: v, departamentoId: '' }))
+                  if (fieldErrors.departamentoId || fieldErrors.departamento) {
+                    setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
+                  }
+                }}
                 placeholder="Buscar departamento..."
                 lookupEntity="departamentos"
                 onLookup={() => {
                   onOpenLookup?.('departamentos', (id, display) => {
                     setForm((prev) => ({ ...prev, departamentoId: id, departamentoNome: display }))
+                    setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
                   })
                 }}
                 onLookupMatch={(id) => {
                   setForm((prev) => ({ ...prev, departamentoId: id }))
+                  setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
                 }}
               />
               <FormField
@@ -202,16 +222,17 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
                 error={fieldErrors.perfil}
                 type="select"
                 value={form.perfil}
-                onChange={(v) => setForm({ ...form, perfil: v })}
+                onChange={(v) => {
+                  setForm({ ...form, perfil: v })
+                  if (fieldErrors.perfil) setFieldErrors(prev => ({ ...prev, perfil: '' }))
+                }}
                 options={perfilOptions}
               />
             </div>
           </AccordionSection>
         </div>
 
-        {error && !error.includes('E-mail') && (
-          <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>
-        )}
+        <FormAlert message={error} />
       </Modal>
 
       <SuccessFeedbackModal

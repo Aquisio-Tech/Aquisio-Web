@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import CustomSelect from '../../../../components/CustomSelect'
 
 interface BaseProps {
   label: string
@@ -85,7 +86,14 @@ export function CampoTexto({
       {multilinha ? (
         <textarea {...comum} rows={3} className="sp-textarea" onChange={(e) => onChange(e.target.value)} />
       ) : (
-        <div className={`sp-input${disabled ? ' sp-input--disabled' : ''}${readOnly ? ' sp-input--readonly' : ''}`}>
+        <div
+          className={`sp-input${disabled ? ' sp-input--disabled' : ''}${readOnly ? ' sp-input--readonly' : ''}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              e.currentTarget.querySelector('input')?.focus()
+            }
+          }}
+        >
           <input
             {...comum}
             type={type}
@@ -119,30 +127,22 @@ export function CampoSelecao({
   id: idInformado,
   className = '',
   opcoes,
-  placeholder = 'Selecione',
+  placeholder = 'Selecione...',
 }: CampoSelecaoProps) {
   const { id, descricaoId } = useIds(idInformado)
 
   return (
     <div className={`sp-field${erro ? ' sp-field--error' : ''} ${className}`.trim()}>
       <Rotulo id={id} label={label} obrigatorio={obrigatorio} />
-      <select
+      <CustomSelect
         id={id}
-        className="sp-select"
         value={value}
+        onChange={onChange}
+        options={opcoes}
         disabled={disabled || readOnly}
-        required={obrigatorio}
-        aria-invalid={erro ? true : undefined}
-        aria-describedby={erro || ajuda ? descricaoId : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">{placeholder}</option>
-        {opcoes.map((opcao) => (
-          <option key={opcao.value} value={opcao.value}>
-            {opcao.label}
-          </option>
-        ))}
-      </select>
+        placeholder={placeholder}
+        className={erro ? 'custom-select--error' : ''}
+      />
       <Descricao id={descricaoId} erro={erro} ajuda={ajuda} />
     </div>
   )

@@ -5,6 +5,7 @@ import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { maskBrl } from '../../../../utils/masks'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 
 interface CadastroModalProps {
   isOpen: boolean
@@ -78,7 +79,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
       })
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -132,24 +135,36 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                 required
                 error={fieldErrors.descricao}
                 value={form.descricao}
-                onChange={(v) => setForm({ ...form, descricao: v })}
+                onChange={(v) => {
+                  setForm({ ...form, descricao: v })
+                  if (fieldErrors.descricao) setFieldErrors(prev => ({ ...prev, descricao: '' }))
+                }}
                 placeholder="Ex: Notebook Dell"
               />
               <FormField
                 label="Categoria"
                 required
-                error={fieldErrors.categoriaNome}
+                error={fieldErrors.categoriaNome || fieldErrors.categoriaId || fieldErrors.categoria}
                 type="lookup"
                 value={form.categoriaNome}
-                onChange={(v) => setForm({ ...form, categoriaNome: v, categoriaId: '' })}
+                onChange={(v) => {
+                  setForm({ ...form, categoriaNome: v, categoriaId: '' })
+                  if (fieldErrors.categoriaNome || fieldErrors.categoriaId || fieldErrors.categoria) {
+                    setFieldErrors(prev => ({ ...prev, categoriaNome: '', categoriaId: '', categoria: '' }))
+                  }
+                }}
                 placeholder="Buscar categoria..."
                 lookupEntity="categorias"
                 onLookup={() => {
                   onOpenLookup('categorias', (id, display) => {
                     setForm(prev => ({ ...prev, categoriaNome: display, categoriaId: id }))
+                    setFieldErrors(prev => ({ ...prev, categoriaNome: '', categoriaId: '', categoria: '' }))
                   })
                 }}
-                onLookupMatch={(id, display) => setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome, categoriaId: id || prev.categoriaId }))}
+                onLookupMatch={(id, display) => {
+                  setForm(prev => ({ ...prev, categoriaNome: display || prev.categoriaNome, categoriaId: id || prev.categoriaId }))
+                  setFieldErrors(prev => ({ ...prev, categoriaNome: '', categoriaId: '', categoria: '' }))
+                }}
               />
             </div>
           </AccordionSection>
@@ -159,18 +174,27 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
               <FormField
                 label="Unidade de Medida"
                 required
-                error={fieldErrors.unidadeNome}
+                error={fieldErrors.unidadeNome || fieldErrors.unidadeId || fieldErrors.unidade}
                 type="lookup"
                 value={form.unidadeNome}
-                onChange={(v) => setForm({ ...form, unidadeNome: v, unidadeId: '' })}
+                onChange={(v) => {
+                  setForm({ ...form, unidadeNome: v, unidadeId: '' })
+                  if (fieldErrors.unidadeNome || fieldErrors.unidadeId || fieldErrors.unidade) {
+                    setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
+                  }
+                }}
                 placeholder="Buscar unidade..."
                 lookupEntity="unidadesMedida"
                 onLookup={() => {
                   onOpenLookup('unidadesMedida', (id, display) => {
                     setForm(prev => ({ ...prev, unidadeNome: display, unidadeId: id }))
+                    setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
                   })
                 }}
-                onLookupMatch={(id, display) => setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome, unidadeId: id || prev.unidadeId }))}
+                onLookupMatch={(id, display) => {
+                  setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome, unidadeId: id || prev.unidadeId }))
+                  setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
+                }}
               />
               <FormField
                 label="NCM"
@@ -187,7 +211,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
             </div>
           </AccordionSection>
         </div>
-        {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
+        <FormAlert message={error} />
       </Modal>
 
       <SuccessFeedbackModal

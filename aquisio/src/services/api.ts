@@ -14,6 +14,7 @@ export class ApiError extends Error {
     message: string,
     public readonly status?: number,
     public readonly kind: 'http' | 'network' | 'response' = 'response',
+    public readonly errors?: Record<string, string[] | string>,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -147,10 +148,13 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
 
   if (!response.ok) {
     const errorData = await readResponseBody(response)
-    const errorObject = errorData && typeof errorData === 'object' ? errorData as { errors?: Record<string, unknown[]> } : null
-    const hasValidationErrors = Boolean(errorObject?.errors && Object.keys(errorObject.errors).length > 0)
-    const responseMessage = errorObject && typeof (errorObject as { message?: unknown }).message === 'string'
-      ? (errorObject as { message: string }).message
+    const errorObject = errorData && typeof errorData === 'object' ? errorData as Record<string, any> : null
+    const errorsDict = errorObject?.errors && typeof errorObject.errors === 'object'
+      ? (errorObject.errors as Record<string, string[] | string>)
+      : undefined
+    const hasValidationErrors = Boolean(errorsDict && Object.keys(errorsDict).length > 0)
+    const responseMessage = typeof errorObject?.message === 'string'
+      ? errorObject.message
       : null
     const message = responseMessage
       ?? (hasValidationErrors
@@ -158,7 +162,7 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
         : response.status >= 500
           ? 'O serviço está temporariamente indisponível.'
           : 'Não foi possível concluir a operação.')
-    throw new ApiError(message, response.status, 'http')
+    throw new ApiError(message, response.status, 'http', errorsDict)
   }
 
   return (await readResponseBody(response)) as T

@@ -46,6 +46,7 @@ export type LookupModalProps = {
   onSelectMulti?: (items: { id: string; display: string; data?: any }[]) => void
   isMultiSelect?: boolean
   initialSelectedItems?: { id: string; display: string; data?: any }[]
+  initialFilterValues?: Record<string, string>
   
   // Entity identifier (e.g. 'produtos', 'departamentos', 'fornecedores', 'usuarios', etc.)
   entity?: string

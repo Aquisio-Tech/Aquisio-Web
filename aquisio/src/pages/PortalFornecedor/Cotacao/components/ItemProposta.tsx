@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import StatusPill from '../../../../components/StatusPill'
-import { calcularItem, formatBRL, formatDecimalBR, parseDecimalBR, situacaoItem, validarItem } from '../proposta'
-import type { CondicaoPagamentoOption, FormaDestaqueTributos, PropostaItem } from '../types'
+import { calcularItem, formatBRL, formatDecimalBR, parseDecimalBR, situacaoItem, validarItem, itemVazio } from '../proposta'
+import type { CondicaoPagamentoOption, FormaDestaqueTributos, PropostaItem, SituacaoItem } from '../types'
 import CampoNumero from './CampoNumero'
 import { CampoSelecao, CampoTexto } from './Campos'
 
@@ -16,10 +16,11 @@ interface ItemPropostaProps {
   bloqueado: boolean
 }
 
-const SITUACAO = {
-  pendente: { label: 'Pendente', type: 'warning' as const },
-  pronto: { label: 'Preenchido', type: 'success' as const },
-  nao_fornece: { label: 'Não fornecido', type: 'neutral' as const },
+const SITUACAO: Record<SituacaoItem, { label: string; type: 'warning' | 'success' | 'neutral' }> = {
+  pendente: { label: 'Pendente', type: 'warning' },
+  pronto: { label: 'Preenchido', type: 'success' },
+  nao_fornece: { label: 'Não fornecido', type: 'neutral' },
+  nao_cotado: { label: 'Não cotado', type: 'neutral' },
 }
 
 function resumoTributos(item: PropostaItem): string {
@@ -131,6 +132,11 @@ export default function ItemProposta({
             Não tenho este item
           </button>
         </div>
+        {item.disponivel && itemVazio(item) && (
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
+            Deixe em branco se não desejar cotar
+          </span>
+        )}
       </div>
 
       {item.disponivel ? (
@@ -212,12 +218,6 @@ export default function ItemProposta({
 
             {mostrarExtras && (
               <div id={extrasId} className="sp-extras__body">
-                <p className="sp-extras__hint">
-                  {formaDestaque === 'inclusos'
-                    ? 'ICMS, PIS e COFINS estão inclusos no preço unitário e servem só como informação. O IPI é somado ao total.'
-                    : 'Todos os tributos informados são somados ao preço unitário.'}{' '}
-                  Você pode mudar isso em Condições gerais.
-                </p>
                 <div className="sp-item__grid sp-item__grid--tight">
                   <CampoNumero label="ICMS" tipo="percentual" sufixo="%" value={item.aliquotaIcms} onChange={set('aliquotaIcms')} readOnly={bloqueado} />
                   <CampoNumero label="IPI" tipo="percentual" sufixo="%" value={item.aliquotaIpi} onChange={set('aliquotaIpi')} readOnly={bloqueado} />
@@ -259,19 +259,7 @@ export default function ItemProposta({
             </span>
           </footer>
         </>
-      ) : (
-        <div className="sp-item__skip">
-          <p>Este item fica fora do total da proposta.</p>
-          <CampoTexto
-            label="Quer explicar? (opcional)"
-            placeholder="Ex.: sem estoque até dezembro, posso oferecer similar"
-            value={item.observacao}
-            onChange={set('observacao')}
-            maxLength={1000}
-            readOnly={bloqueado}
-          />
-        </div>
-      )}
+      ) : null}
     </article>
   )
 }

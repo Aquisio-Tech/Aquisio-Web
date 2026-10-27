@@ -20,11 +20,9 @@
   min-width: 0;
   overflow: auto;
   padding: 24px;
-  background-color: var(--color-background);
-  background-image: 
-    linear-gradient(var(--color-border-subtle) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-border-subtle) 1px, transparent 1px);
-  background-size: 30px 30px;
+  background-color: var(--color-background, #f8fafc);
+  background-image: var(--grid-pattern);
+  background-size: var(--grid-size, 30px 30px);
 }
 
 @media (max-width: 768px) {

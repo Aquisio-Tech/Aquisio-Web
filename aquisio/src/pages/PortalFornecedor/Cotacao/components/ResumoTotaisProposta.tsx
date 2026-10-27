@@ -73,7 +73,7 @@ export default function ResumoTotaisProposta({
             <span className="sp-num">{progresso.prontos}</span> com preço
           </li>
           <li className="is-skip">
-            <span className="sp-num">{progresso.naoFornecidos}</span> não fornecido{progresso.naoFornecidos === 1 ? '' : 's'}
+            <span className="sp-num">{progresso.naoFornecidos}</span> não cotado{progresso.naoFornecidos === 1 ? '' : 's'}
           </li>
           <li className={progresso.pendentes ? 'is-warn' : ''}>
             <span className="sp-num">{progresso.pendentes}</span> pendente{progresso.pendentes === 1 ? '' : 's'}

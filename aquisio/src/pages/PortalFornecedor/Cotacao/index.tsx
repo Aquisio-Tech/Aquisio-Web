@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import GlobalLoader from '../../../components/GlobalLoader'
+import CustomSelect from '../../../components/CustomSelect'
+import TopHeader from '../../../components/TopHeader'
 import { API_URL } from '../../../services/api'
 import Logo from '../../../assets/iconeLogo.svg'
 import Alerta from '../../../assets/iconeAlerta.svg'
@@ -24,6 +26,7 @@ import {
   toNumber,
   validarGerais,
   validarItem,
+  itemVazio,
   type RascunhoProposta,
 } from './proposta'
 import type {
@@ -194,7 +197,7 @@ export default function PortalCotacao() {
     return {
       total: itens.length,
       prontos: situacoes.filter((s) => s === 'pronto').length,
-      naoFornecidos: situacoes.filter((s) => s === 'nao_fornece').length,
+      naoFornecidos: situacoes.filter((s) => s === 'nao_fornece' || s === 'nao_cotado').length,
       pendentes: situacoes.filter((s) => s === 'pendente').length,
     }
   }, [itens])
@@ -250,9 +253,10 @@ export default function PortalCotacao() {
     const itensComErro = itens.filter((item) => Object.keys(validarItem(item)).length > 0)
     const errosForm = validarGerais(formGeral)
     const temErroGeral = Object.keys(errosForm).length > 0
+    const itensOfertados = itens.filter((i) => i.disponivel && !itemVazio(i))
 
-    if (!itens.some((i) => i.disponivel)) {
-      toast.error('Marque pelo menos um item que você vai fornecer.')
+    if (itensOfertados.length === 0) {
+      toast.error('Preencha os dados de pelo menos um item que você deseja cotar.')
       return
     }
     if (itensComErro.length || temErroGeral) {
@@ -318,17 +322,11 @@ export default function PortalCotacao() {
   }
 
   const topo = (
-    <header className="sp-top">
-      <div className="sp-top__inner">
-        <span className="sp-top__brand">
-          <img src={Logo} alt="" className="sp-top__logo" />
-          <span className="sp-top__word">AQUISIO</span>
-        </span>
-        <span className="sp-top__divider" aria-hidden="true" />
-        <span className="sp-top__name">Portal do fornecedor</span>
-        {info && <span className="sp-top__ref sp-num">{info.cotacaoNumero}</span>}
-      </div>
-    </header>
+    <TopHeader
+      variant="auth"
+      systemName="Portal do Fornecedor"
+      extraRight={info ? <span className="top-header__ref">Cotação nº {info.cotacaoNumero}</span> : undefined}
+    />
   )
 
   if (carregando) {
@@ -438,14 +436,16 @@ export default function PortalCotacao() {
                       Mesma condição para todos
                     </label>
                     <div className="sp-bulk__row">
-                      <select id="sp-condicao-todos" className="sp-select" value={condicaoTodos} onChange={(e) => setCondicaoTodos(e.target.value)}>
-                        <option value="">Selecione</option>
-                        {condicoes.map((c) => (
-                          <option key={c.id} value={String(c.id)}>
-                            {c.descricao || c.codigo}
-                          </option>
-                        ))}
-                      </select>
+                      <CustomSelect
+                        id="sp-condicao-todos"
+                        value={condicaoTodos}
+                        onChange={(v) => setCondicaoTodos(v)}
+                        options={condicoes.map((c) => ({
+                          value: String(c.id),
+                          label: c.descricao || c.codigo,
+                        }))}
+                        placeholder="Selecione..."
+                      />
                       <button type="button" className="sp-btn sp-btn--secondary" onClick={aplicarCondicaoTodos} disabled={!condicaoTodos}>
                         Aplicar
                       </button>

@@ -203,12 +203,14 @@ export default function JanelaDocumento({
 
   const temCabecalho = Boolean(situacao || fatos.length || numeros.length || acoes)
 
+  const tituloFormatado = codigo && codigo !== 'Rascunho' ? `${tipo} - ${codigo}`.trim() : tipo
+
   return (
     <>
       <Modal
         isOpen={aberto}
         onClose={fecharCamada}
-        title={`${tipo} ${codigo}`.trim()}
+        title={tituloFormatado}
         icon={icone}
         onHistory={onHistorico}
         className={compacta ? 'doc-janela doc-janela--compacta' : 'doc-janela'}

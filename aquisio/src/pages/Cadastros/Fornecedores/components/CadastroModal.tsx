@@ -8,6 +8,7 @@ import { lookupCnpj } from '../../../../services/cnpjService'
 import { maskCpfCnpj, maskTelefone, maskCep, onlyDigits } from '../../../../utils/masks'
 import AccordionSection from '../../../../components/AccordionSection'
 import SuccessFeedbackModal from '../../../../components/FeedbackModal'
+import { extractFormErrors, FormAlert } from '../../../../utils/formErrors'
 import './fornecedorForms.css'
 
 interface CadastroModalProps {
@@ -132,7 +133,9 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
       await onSave(form)
       setFeedbackOpen(true)
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar')
+      const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
+      setFieldErrors(parsedFields)
+      setError(generalError || '')
     } finally {
       setLoading(false)
     }
@@ -185,15 +188,27 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
 
             <div style={{ display: 'flex', gap: '8px' }}>
               <FormField style={{ flex: '0 0 80px' }} label="Doc." type="select" value={form.documentoTipo} onChange={(v) => setForm({ ...form, documentoTipo: v })} options={[{value: 'CNPJ', label: 'CNPJ'}, {value: 'CPF', label: 'CPF'}]} />
-              <FormField style={{ flex: 1 }} label="Documento" required error={fieldErrors.documento} value={form.documento} onChange={(v) => setForm({ ...form, documento: maskCpfCnpj(v, form.documentoTipo as 'CPF' | 'CNPJ') })} onBlur={handleCnpjBlur} placeholder={form.documentoTipo === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'} inputMode="numeric" />
+              <FormField style={{ flex: 1 }} label="Documento" required error={fieldErrors.documento || fieldErrors.cnpj || fieldErrors.cpf} value={form.documento} onChange={(v) => {
+                setForm({ ...form, documento: maskCpfCnpj(v, form.documentoTipo as 'CPF' | 'CNPJ') })
+                if (fieldErrors.documento || fieldErrors.cnpj || fieldErrors.cpf) setFieldErrors(prev => ({ ...prev, documento: '', cnpj: '', cpf: '' }))
+              }} onBlur={handleCnpjBlur} placeholder={form.documentoTipo === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'} inputMode="numeric" />
             </div>
-            <FormField label="Razão Social" required error={fieldErrors.razaoSocial} value={form.razaoSocial} onChange={(v) => setForm({ ...form, razaoSocial: v })} />
+            <FormField label="Razão Social" required error={fieldErrors.razaoSocial} value={form.razaoSocial} onChange={(v) => {
+              setForm({ ...form, razaoSocial: v })
+              if (fieldErrors.razaoSocial) setFieldErrors(prev => ({ ...prev, razaoSocial: '' }))
+            }} />
             
             <FormField label="Nome Fantasia" value={form.nomeFantasia} onChange={(v) => setForm({ ...form, nomeFantasia: v })} />
             <FormField label="Inscrição Estadual" value={form.inscricaoEstadual} onChange={(v) => setForm({ ...form, inscricaoEstadual: v })} />
             
-            <FormField label="E-mail" required error={fieldErrors.email} value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="contato@empresa.com" />
-            <FormField label="Telefone" required error={fieldErrors.telefone} value={form.telefone} onChange={(v) => setForm({ ...form, telefone: maskTelefone(v) })} placeholder="(00) 0000-0000" inputMode="tel" />
+            <FormField label="E-mail" required error={fieldErrors.email} value={form.email} onChange={(v) => {
+              setForm({ ...form, email: v })
+              if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }))
+            }} placeholder="contato@empresa.com" />
+            <FormField label="Telefone" required error={fieldErrors.telefone} value={form.telefone} onChange={(v) => {
+              setForm({ ...form, telefone: maskTelefone(v) })
+              if (fieldErrors.telefone) setFieldErrors(prev => ({ ...prev, telefone: '' }))
+            }} placeholder="(00) 0000-0000" inputMode="tel" />
             <div style={{ gridColumn: '1 / -1' }}>
               <FormField label="Nome do Responsável (Atendimento)" value={form.responsavelNome} onChange={(v) => setForm({ ...form, responsavelNome: v })} />
             </div>
@@ -237,7 +252,12 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
         </AccordionSection>
         </div>
 
-        {(error || cnpjError || cepError || cnpjLoading || cepLoading) && <div aria-live="polite" role={error || cnpjError || cepError ? 'alert' : 'status'} style={{ color: error || cnpjError || cepError ? '#ef4444' : '#64748b', marginTop: '16px', fontSize: '14px' }}>{error || cnpjError || cepError || (cnpjLoading ? 'Consultando CNPJ...' : 'Consultando CEP...')}</div>}
+        {(cnpjError || cepError || cnpjLoading || cepLoading) && (
+          <div aria-live="polite" role={cnpjError || cepError ? 'alert' : 'status'} style={{ color: cnpjError || cepError ? '#ef4444' : '#64748b', marginTop: '10px', fontSize: '13px' }}>
+            {cnpjError || cepError || (cnpjLoading ? 'Consultando CNPJ...' : 'Consultando CEP...')}
+          </div>
+        )}
+        <FormAlert message={error} />
       </Modal>
 
       <SuccessFeedbackModal

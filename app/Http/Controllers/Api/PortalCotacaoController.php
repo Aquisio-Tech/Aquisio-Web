@@ -149,8 +149,11 @@ class PortalCotacaoController extends Controller
             ->map(fn ($item) => [
                 'id' => $item->id,
                 'produto_nome' => $item->produto->nome ?? '—',
+                'produto_codigo' => $item->produto->codigo ?? '',
+                'unidade' => $item->unidade ?? 'UN',
                 'quantidade_solicitada' => (float) $item->quantidade_solicitada,
                 'prazo_entrega_sugerido' => $item->prazo_entrega_sugerido,
+                'condicao_pagamento_sugerida_id' => $item->condicao_pagamento_sugerida_id,
             ])
             ->values();
 
@@ -166,14 +169,19 @@ class PortalCotacaoController extends Controller
                     'prazo_entrega' => $proposta->prazo_entrega,
                     'garantia' => $proposta->garantia,
                     'observacao' => $proposta->observacao,
+                    'condicao_pagamento_ofertada_id' => $proposta->condicao_pagamento_ofertada_id,
                 ],
             ]);
 
         $condicoes = DB::table('condicao_pagamento')
-            ->where('empresa_id', $convite->cotacao->empresa_id)
+            ->where(function ($query) use ($convite) {
+                $query->where('empresa_id', $convite->cotacao->empresa_id)
+                    ->orWhereNull('empresa_id');
+            })
             ->where('status', true)
             ->whereNull('deletado_em')
             ->select(['id', 'codigo', 'descricao'])
+            ->orderBy('id')
             ->get();
 
         return response()->json([
@@ -233,14 +241,26 @@ class PortalCotacaoController extends Controller
             'itens.*.prazo_entrega' => ['nullable', 'integer', 'min:0'],
             'itens.*.garantia' => ['nullable', 'string', 'max:255'],
             'itens.*.observacao' => ['nullable', 'string', 'max:1000'],
+            'itens.*.condicao_pagamento_ofertada_id' => ['nullable', 'integer', 'exists:condicao_pagamento,id'],
         ]);
 
         $empresaId = $convite->cotacao->empresa_id;
-        foreach ([
-            'condicao_pagamento_ofertada_id' => 'condicao_pagamento',
-            'transportadora_id' => 'transportadora',
-        ] as $field => $table) {
-            if (isset($validated[$field]) && ! DB::table($table)->where('id', $validated[$field])->where('empresa_id', $empresaId)->exists()) {
+        if (isset($validated['condicao_pagamento_ofertada_id'])) {
+            $valido = DB::table('condicao_pagamento')
+                ->where('id', $validated['condicao_pagamento_ofertada_id'])
+                ->where(fn ($q) => $q->where('empresa_id', $empresaId)->orWhereNull('empresa_id'))
+                ->exists();
+            if (! $valido) {
+                return response()->json(['message' => 'O registro informado não pertence à empresa da cotação.'], 422);
+            }
+        }
+
+        if (isset($validated['transportadora_id'])) {
+            $valido = DB::table('transportadora')
+                ->where('id', $validated['transportadora_id'])
+                ->where('empresa_id', $empresaId)
+                ->exists();
+            if (! $valido) {
                 return response()->json(['message' => 'O registro informado não pertence à empresa da cotação.'], 422);
             }
         }
@@ -274,6 +294,7 @@ class PortalCotacaoController extends Controller
                     ? (float) $item['valor_impostos']
                     : round($qtd * $preco * (($aliqIcms + $aliqIpi) / 100), 2);
                 $vFrete = (float) ($item['valor_frete'] ?? 0);
+                $condicaoItemId = $item['condicao_pagamento_ofertada_id'] ?? $validated['condicao_pagamento_ofertada_id'] ?? null;
 
                 CotacaoProposta::updateOrCreate(
                     [
@@ -292,7 +313,7 @@ class PortalCotacaoController extends Controller
                         'prazo_entrega' => $item['prazo_entrega'] ?? null,
                         'garantia' => $item['garantia'] ?? null,
                         'observacao' => $item['observacao'] ?? null,
-                        'condicao_pagamento_ofertada_id' => $validated['condicao_pagamento_ofertada_id'] ?? null,
+                        'condicao_pagamento_ofertada_id' => $condicaoItemId,
                     ]
                 );
 
@@ -311,7 +332,7 @@ class PortalCotacaoController extends Controller
                     'prazo_entrega' => $item['prazo_entrega'] ?? null,
                     'garantia' => $item['garantia'] ?? null,
                     'observacao' => $item['observacao'] ?? null,
-                    'condicao_pagamento_ofertada_id' => $validated['condicao_pagamento_ofertada_id'] ?? null,
+                    'condicao_pagamento_ofertada_id' => $condicaoItemId,
                     'data_arquivamento' => now(),
                 ]);
             }
