@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import IconeOrdensCompra from '../../../../../assets/iconeOrdensCompra.svg'
+import ConfirmDialog from '../../../../../components/ConfirmDialog'
 import HistoryModal from '../../../../../components/HistoryModal'
 import AccordionSection from '../../../../../components/AccordionSection'
 import JanelaDocumento, {
@@ -23,6 +24,9 @@ import {
   TIPO_STATUS_OC,
   calcularItem,
   carregarOrdem,
+  enviarOrdemAoFornecedor,
+  exportarOrdemPdf,
+  registrarAceiteFornecedor,
   salvarItensOrdem,
   type ItemOrdem as Item,
   type OrdemDetalhe,
@@ -53,6 +57,7 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
   const [ordem, setOrdem] = useState<OrdemDetalhe | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [historico, setHistorico] = useState(false)
+  const [recusando, setRecusando] = useState<'confirmar' | 'enviando' | null>(null)
 
   const carregar = useCallback(async (id: string, baseLista?: OrdemCompra | null) => {
     setErro(null)
@@ -333,11 +338,66 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
             : []
         }
         acoes={
-          ordem &&
-          editavel && (
-            <button type="button" className="btn-secondary" onClick={() => edicao.abrirPainel({ tipo: 'capa' })}>
-              Editar dados
-            </button>
+          ordem && (
+            <>
+              {ordem.status === 'enviado' && ordem.aceiteFornecedor !== true && (
+                <button
+                  type="button"
+                  className="btn-secondary doc-perigo"
+                  onClick={() => setRecusando('confirmar')}
+                >
+                  Recusar pelo fornecedor
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => exportarOrdemPdf(ordem)}
+              >
+                Exportar PDF
+              </button>
+              {editavel && (
+                <button type="button" className="btn-secondary" onClick={() => edicao.abrirPainel({ tipo: 'capa' })}>
+                  Editar dados
+                </button>
+              )}
+              {ordem.status === 'autorizado' && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={async () => {
+                    const tid = toast.loading('Enviando ordem de compra ao fornecedor...')
+                    try {
+                      await enviarOrdemAoFornecedor(ordem.id)
+                      toast.success('Ordem de compra enviada ao fornecedor.', { id: tid })
+                      await recarregar()
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : 'Falha ao enviar ordem.', { id: tid })
+                    }
+                  }}
+                >
+                  Enviar ao fornecedor
+                </button>
+              )}
+              {ordem.status === 'enviado' && ordem.aceiteFornecedor !== true && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={async () => {
+                    const tid = toast.loading('Confirmando aceite do fornecedor...')
+                    try {
+                      await registrarAceiteFornecedor(ordem.id, true)
+                      toast.success('Aceite do fornecedor registrado.', { id: tid })
+                      await recarregar()
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : 'Falha ao registrar aceite.', { id: tid })
+                    }
+                  }}
+                >
+                  Confirmar aceite
+                </button>
+              )}
+            </>
           )
         }
         abas={[]}
@@ -350,6 +410,30 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
         {conteudo}
       </JanelaDocumento>
       {busca.elemento}
+      {ordem && (
+        <ConfirmDialog
+          isOpen={recusando !== null}
+          title={`Registrar recusa da ${ordem.codigo}?`}
+          message="Ao confirmar a recusa do fornecedor, a ordem de compra será cancelada e os itens retornarão para nova negociação."
+          confirmLabel="Confirmar recusa"
+          cancelLabel="Voltar"
+          isDestructive
+          isLoading={recusando === 'enviando'}
+          onConfirm={async () => {
+            setRecusando('enviando')
+            try {
+              await registrarAceiteFornecedor(ordem.id, false)
+              toast.success('Recusa registrada e ordem cancelada.')
+              setRecusando(null)
+              await recarregar()
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : 'Falha ao registrar recusa.')
+              setRecusando(null)
+            }
+          }}
+          onCancel={() => setRecusando(null)}
+        />
+      )}
       {historico && ordem && (
         <HistoryModal isOpen onClose={() => setHistorico(false)} title={`Histórico da ${ordem.codigo}`} entity="OrdensCompra" entityId={ordem.id} />
       )}

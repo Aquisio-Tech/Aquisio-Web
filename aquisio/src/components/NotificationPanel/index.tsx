@@ -56,6 +56,19 @@ function getNotificationAction(n: Notification): { path: string; label: string }
   if (cat === 'nota' || title.includes('nota') || title.includes('nf') || body.includes('nota') || body.includes('nf')) {
     return { path: '/notas-fiscais', label: 'Acessar Notas de Entrada' }
   }
+  if (
+    title.includes('colaborador') ||
+    title.includes('usuário') ||
+    title.includes('usuario') ||
+    body.includes('colaborador') ||
+    body.includes('usuário') ||
+    body.includes('usuario')
+  ) {
+    return { path: '/cadastros/usuarios', label: 'Acessar Usuários' }
+  }
+  if (title.includes('estabelecimento') || title.includes('empresa') || body.includes('estabelecimento') || body.includes('empresa')) {
+    return { path: '/cadastros/empresas', label: 'Acessar Empresas e Unidades' }
+  }
   if (title.includes('departamento') || body.includes('departamento')) {
     return { path: '/cadastros/departamentos', label: 'Acessar Departamentos' }
   }
@@ -65,8 +78,14 @@ function getNotificationAction(n: Notification): { path: string; label: string }
   if (title.includes('produto') || body.includes('produto')) {
     return { path: '/cadastros/produtos', label: 'Acessar Produtos' }
   }
-  if (title.includes('usuário') || title.includes('usuario') || body.includes('usuário') || body.includes('usuario')) {
-    return { path: '/cadastros/usuarios', label: 'Acessar Usuários' }
+  if (title.includes('categoria') || body.includes('categoria')) {
+    return { path: '/cadastros/categorias', label: 'Acessar Categorias' }
+  }
+  if (title.includes('unidade') || body.includes('unidade')) {
+    return { path: '/cadastros/unidades-medida', label: 'Acessar Unidades de Medida' }
+  }
+  if (title.includes('condição') || title.includes('condicao') || body.includes('condição') || body.includes('condicao')) {
+    return { path: '/cadastros/condicoes-pagamento', label: 'Acessar Condições de Pagamento' }
   }
   return { path: '/inicio', label: 'Acessar Painel Inicial' }
 }

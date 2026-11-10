@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PerfilUsuario;
+use App\Mail\BoasVindasUsuarioMail;
 use App\Models\ClienteSaas;
 use App\Models\Departamento;
 use App\Models\Estabelecimento;
@@ -14,12 +15,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class UsuarioController extends BaseApiController
 {
+    private ?string $lastPlainPassword = null;
+
     protected function model(): string
     {
         return Usuario::class;
@@ -87,7 +93,16 @@ class UsuarioController extends BaseApiController
     protected function findOrFailById($id): Model
     {
         $actor = request()->user();
-        $query = $this->newQuery()->where($this->lookupColumn(), $id);
+        $empresaId = app(EmpresaContext::class)->empresaId();
+        $query = $actor?->hasPerfil(PerfilUsuario::Superadmin->value)
+            ? Usuario::query()->where(function (Builder $userQuery) use ($empresaId): void {
+                $userQuery->where('usuario.empresa_id', $empresaId)
+                    ->orWhere(function (Builder $rootQuery): void {
+                        $rootQuery->where('usuario.perfil', PerfilUsuario::Superadmin->value)
+                            ->whereRaw("LOWER(TRIM(usuario.email)) IN ('root@scopi.com', 'root@aquisio.com')");
+                    });
+            })->where($this->lookupColumn(), $id)
+            : $this->newQuery()->where($this->lookupColumn(), $id);
 
         if ($actor?->perfil === PerfilUsuario::Gerente->value
             && ! in_array('usuarios.manage', $actor->permissoes, true)) {
@@ -109,7 +124,7 @@ class UsuarioController extends BaseApiController
             'departamento_id' => ['required', 'integer', 'exists:departamento,id'],
             'nome' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', Rule::unique('usuario', 'email')->whereNull('deletado_em')],
-            'senha' => array_merge(['required'], $this->senhaRule()),
+            'senha' => array_merge(['sometimes', 'nullable'], $this->senhaRule()),
             'contato' => ['sometimes', 'nullable', 'string', 'max:30'],
             'perfil' => ['sometimes', Rule::enum(PerfilUsuario::class)],
             'status' => ['sometimes', 'boolean'],
@@ -176,6 +191,13 @@ class UsuarioController extends BaseApiController
         if (array_key_exists('senha', $data) && ($data['senha'] === null || $data['senha'] === '')) {
             unset($data['senha']);
         }
+        if (! $isUpdate && empty($data['senha'])) {
+            $data['senha'] = 'Aq#'.Str::random(7).'9a';
+        }
+        if (! $isUpdate && empty($data['matricula'])) {
+            $nextNum = (int) Usuario::withTrashed()->max('id') + 1;
+            $data['matricula'] = 'USR'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
+        }
 
         return $data;
     }
@@ -183,6 +205,7 @@ class UsuarioController extends BaseApiController
     protected function persistData(array $data): array
     {
         if (isset($data['senha']) && is_string($data['senha'])) {
+            $this->lastPlainPassword = $data['senha'];
             $data['senha'] = Hash::make($data['senha']);
         }
 
@@ -205,6 +228,16 @@ class UsuarioController extends BaseApiController
         $this->syncEstabelecimento($record, $request);
         if ($record instanceof Usuario) {
             $this->notifyDepartmentManager($record, 'cadastrado');
+            if ($this->lastPlainPassword && filled($record->email)) {
+                try {
+                    Mail::to($record->email)->send(new BoasVindasUsuarioMail($record, $this->lastPlainPassword));
+                } catch (\Throwable $e) {
+                    Log::warning('Falha ao enviar e-mail de boas-vindas ao usuário.', [
+                        'usuario_id' => $record->id,
+                        'exception' => $e::class,
+                    ]);
+                }
+            }
         }
         parent::afterStore($record, $request);
     }
@@ -228,8 +261,26 @@ class UsuarioController extends BaseApiController
         $this->syncEstabelecimento($record, $request);
         if ($record instanceof Usuario) {
             $this->notifyDepartmentManager($record, 'atualizado');
+            $this->notifyUserAccountUpdated($record);
         }
         parent::afterUpdate($record, $request);
+    }
+
+    private function notifyUserAccountUpdated(Usuario $usuario): void
+    {
+        $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId()
+            ?? $usuario->estabelecimentos()->wherePivot('status', true)->value('estabelecimento.id');
+
+        $statusLabel = $usuario->status ? 'Ativo' : 'Inativo';
+        Notificacao::create([
+            'usuario_destinatario_id' => $usuario->id,
+            'estabelecimento_id' => $estabelecimentoId,
+            'assunto' => 'Atualização no seu cadastro de usuário',
+            'mensagem' => "Seus dados de acesso foram atualizados (Perfil: {$usuario->perfil}, Status: {$statusLabel}).",
+            'categoria' => 'sistema',
+            'lida' => false,
+            'data' => now(),
+        ]);
     }
 
     private function notifyDepartmentManager(Usuario $usuario, string $acao = 'vinculado'): void
@@ -243,6 +294,9 @@ class UsuarioController extends BaseApiController
             return;
         }
 
+        $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId()
+            ?? $usuario->estabelecimentos()->wherePivot('status', true)->value('estabelecimento.id');
+
         $gerentes = Usuario::query()
             ->where('departamento_id', $departamento->id)
             ->where('perfil', PerfilUsuario::Gerente->value)
@@ -252,6 +306,7 @@ class UsuarioController extends BaseApiController
         foreach ($gerentes as $gerente) {
             Notificacao::create([
                 'usuario_destinatario_id' => $gerente->id,
+                'estabelecimento_id' => $estabelecimentoId,
                 'assunto' => "Colaborador {$acao} no departamento",
                 'mensagem' => "O colaborador {$usuario->nome} ({$usuario->matricula}) foi {$acao} ao departamento {$departamento->nome}.",
                 'categoria' => 'sistema',

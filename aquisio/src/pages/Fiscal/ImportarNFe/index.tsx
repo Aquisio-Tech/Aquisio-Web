@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PageHeader from '../../../components/PageHeader'
 import IconeInserir from '../../../assets/iconeInserir.svg'
+import IconeExclamacao from '../../../assets/iconeExclamacao.svg'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import FormField from '../../../components/FormField'
 import LookupModal from '../../../components/LookupModal'
@@ -152,11 +153,14 @@ function ImportarNFe() {
         )}
 
         {divergencias.length > 0 && (
-          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', border: '1px solid var(--color-warning-border, #f59e0b)', borderRadius: 'var(--radius-control)', background: 'var(--color-warning-surface, #fffbeb)', color: 'var(--color-text)', fontSize: '13px' }}>
-            <strong>Divergências contra a OC vinculada:</strong>
-            <ul style={{ margin: '8px 0 0', paddingLeft: '18px' }}>
-              {divergencias.map((d, i) => <li key={i}>{d}</li>)}
-            </ul>
+          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', border: '1px solid var(--color-warning-border, #f59e0b)', borderRadius: 'var(--radius-control)', background: 'var(--color-warning-surface, #fffbeb)', color: 'var(--color-text)', fontSize: '13px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            <img src={IconeExclamacao} alt="" aria-hidden="true" style={{ width: '18px', height: '18px', marginTop: '2px', flexShrink: 0 }} />
+            <div>
+              <strong>Divergências contra a OC vinculada:</strong>
+              <ul style={{ margin: '8px 0 0', paddingLeft: '18px' }}>
+                {divergencias.map((d, i) => <li key={i}>{d}</li>)}
+              </ul>
+            </div>
           </div>
         )}
 

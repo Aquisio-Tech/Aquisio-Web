@@ -724,6 +724,17 @@ class CotacaoController extends BaseApiController
                 'status' => 'concluido',
                 'data_encerramento' => $cotacao->data_encerramento ?? now(),
             ]);
+
+            $fornecedorVencedor = Fornecedor::find($fornecedorId);
+            Notificacao::create([
+                'usuario_destinatario_id' => $cotacao->comprador_responsavel_id,
+                'estabelecimento_id' => $cotacao->estabelecimento_id,
+                'assunto' => "Vencedor definido na cotação #{$cotacao->numero}",
+                'mensagem' => 'A proposta de '.($fornecedorVencedor?->razao_social ?? "Fornecedor #{$fornecedorId}")." foi selecionada como vencedora da cotação #{$cotacao->numero}.",
+                'categoria' => 'cotacao',
+                'lida' => false,
+                'data' => now(),
+            ]);
         });
 
         return response()->json([
@@ -873,15 +884,13 @@ class CotacaoController extends BaseApiController
         }
 
         Notificacao::create([
-            'empresa_id' => $cotacao->empresa_id,
+            'usuario_destinatario_id' => auth()->id() ?? $cotacao->comprador_responsavel_id,
             'estabelecimento_id' => $cotacao->estabelecimento_id,
-            'usuario_id' => auth()->id() ?? $cotacao->comprador_responsavel_id,
-            'tipo' => 'info',
-            'titulo' => 'Convite Enviado',
+            'assunto' => "Convite enviado na cotação #{$cotacao->numero}",
             'mensagem' => "Convite de cotação #{$cotacao->numero} enviado com sucesso para {$fornecedor?->razao_social}.",
-            'entidade_tipo' => 'cotacao',
-            'entidade_id' => $cotacao->id,
+            'categoria' => 'cotacao',
             'lida' => false,
+            'data' => now(),
         ]);
 
         return response()->json([

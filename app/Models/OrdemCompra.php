@@ -48,6 +48,13 @@ class OrdemCompra extends Model
 
     const DELETED_AT = 'deletado_em';
 
+    public function getCodigoAttribute(): string
+    {
+        $ano = $this->data_emissao ? $this->data_emissao->format('Y') : ($this->criado_em ? $this->criado_em->format('Y') : date('Y'));
+
+        return 'OC-'.$ano.'-'.str_pad((string) $this->numero, 3, '0', STR_PAD_LEFT);
+    }
+
     public function casts(): array
     {
         return [
@@ -64,6 +71,16 @@ class OrdemCompra extends Model
         ];
     }
 
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id', 'id');
+    }
+
+    public function estabelecimento()
+    {
+        return $this->belongsTo(Estabelecimento::class, 'estabelecimento_id', 'id');
+    }
+
     public function cotacao()
     {
         return $this->belongsTo(Cotacao::class, 'cotacao_id', 'id');
@@ -74,6 +91,11 @@ class OrdemCompra extends Model
         return $this->belongsTo(SolicitacaoProduto::class, 'solicitacao_produto_id', 'id');
     }
 
+    public function solicitacao()
+    {
+        return $this->solicitacaoProduto();
+    }
+
     public function fornecedor()
     {
         return $this->belongsTo(Fornecedor::class, 'fornecedor_id', 'id');
@@ -82,6 +104,11 @@ class OrdemCompra extends Model
     public function compradorResponsavel()
     {
         return $this->belongsTo(Usuario::class, 'comprador_responsavel_id', 'id');
+    }
+
+    public function comprador()
+    {
+        return $this->compradorResponsavel();
     }
 
     public function aprovador()

@@ -163,7 +163,7 @@ class UsuarioApiTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('email');
 
-        $this->assertSame('root@aquisio.com', $root->fresh()->email);
+        $this->assertSame($root->email, $root->fresh()->email);
     }
 
     public function test_pode_atualizar_usuario(): void

@@ -3,9 +3,12 @@
 namespace App\Observers;
 
 use App\Enums\PerfilUsuario;
+use App\Mail\OrdemCompraEmitidaMail;
 use App\Models\OrdemCompra;
 use App\Services\NotificacaoService;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Notifica aprovadores e compradores sobre a evolução das ordens de compra.
@@ -33,13 +36,39 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
 
     public function updated(OrdemCompra $ordem): void
     {
+        $numero = $this->numero($ordem);
+        $comprador = [$ordem->comprador_responsavel_id];
+        $estabelecimentoId = $ordem->estabelecimento_id;
+
+        if ($ordem->wasChanged('aceite_fornecedor') && $ordem->aceite_fornecedor !== null) {
+            $aceite = (bool) $ordem->aceite_fornecedor;
+            $this->notificacoes->notificar(
+                $comprador,
+                $aceite ? 'ordem' : 'alerta',
+                $aceite
+                    ? "Aceite confirmado na ordem de compra {$numero}"
+                    : "Ordem de compra {$numero} recusada pelo fornecedor",
+                $aceite
+                    ? "{$this->fornecedor($ordem)} confirmou o aceite da ordem de compra {$numero} ({$this->valor($ordem)})."
+                    : "{$this->fornecedor($ordem)} recusou o atendimento da ordem de compra {$numero}.",
+                $estabelecimentoId,
+            );
+        }
+
         if (! $ordem->wasChanged('status')) {
             return;
         }
 
-        $numero = $this->numero($ordem);
-        $comprador = [$ordem->comprador_responsavel_id];
-        $estabelecimentoId = $ordem->estabelecimento_id;
+        if (in_array($ordem->status, ['autorizado', 'enviado'], true)) {
+            $ordem->loadMissing('fornecedor');
+            if ($ordem->fornecedor && filled($ordem->fornecedor->email)) {
+                try {
+                    Mail::to($ordem->fornecedor->email)->send(new OrdemCompraEmitidaMail($ordem));
+                } catch (\Throwable $e) {
+                    Log::warning("Falha ao enviar e-mail da ordem de compra {$numero} para {$ordem->fornecedor->email}: ".$e->getMessage());
+                }
+            }
+        }
 
         match ($ordem->status) {
             'autorizado' => $this->notificacoes->notificar(
@@ -55,6 +84,14 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
                 'ordem',
                 "Ordem de compra {$numero} enviada ao fornecedor",
                 "A ordem de compra {$numero} foi enviada para {$this->fornecedor($ordem)}. Aguarde a nota fiscal de entrada.",
+                $estabelecimentoId,
+                excluirAutor: true,
+            ),
+            'parcialmente_atendido' => $this->notificacoes->notificar(
+                $comprador,
+                'ordem',
+                "Ordem de compra {$numero} parcialmente atendida",
+                "Parte dos itens da ordem de compra {$numero} foi recebida e vinculada em nota fiscal.",
                 $estabelecimentoId,
                 excluirAutor: true,
             ),

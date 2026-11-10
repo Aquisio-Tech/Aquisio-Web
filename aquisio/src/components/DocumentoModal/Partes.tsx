@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import IconeExclamacao from '../../assets/iconeExclamacao.svg'
 
 /* Peças pequenas usadas pelos painéis de capa, itens e item. */
 
@@ -83,9 +84,14 @@ export function AvisoDocumento({
 }) {
   return (
     <div className={`doc-aviso doc-aviso--${tipo}`} role={tipo === 'erro' ? 'alert' : 'status'}>
-      <div>
-        {titulo && <strong>{titulo} </strong>}
-        {children}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {(tipo === 'aviso' || tipo === 'erro') && (
+          <img src={IconeExclamacao} alt="" aria-hidden="true" style={{ width: '16px', height: '16px', flexShrink: 0 }} />
+        )}
+        <div>
+          {titulo && <strong>{titulo} </strong>}
+          {children}
+        </div>
       </div>
       {acao}
     </div>

@@ -19,6 +19,8 @@ class CotacaoFornecedorMail extends Mailable
 
     public Fornecedor $fornecedor;
 
+    public string $token;
+
     public string $portalUrl;
 
     public Collection $itens;
@@ -29,15 +31,27 @@ class CotacaoFornecedorMail extends Mailable
     {
         $this->cotacao = $cotacao;
         $this->fornecedor = $fornecedor;
-        $this->portalUrl = rtrim((string) config('app.frontend_url'), '/').'/portal/cotacao/'.$token;
-        $this->cotacao->loadMissing(['compradorResponsavel', 'empresa', 'itens.produto']);
+
+        $baseUrl = request()->hasHeader('host')
+            ? rtrim(request()->getSchemeAndHttpHost(), '/')
+            : rtrim((string) (config('app.frontend_url') ?: config('app.url', 'http://localhost:8090')), '/');
+        if (str_starts_with($token, 'http://') || str_starts_with($token, 'https://')) {
+            $this->portalUrl = $token;
+            $pathParts = explode('/', parse_url($token, PHP_URL_PATH) ?? '');
+            $this->token = end($pathParts) ?: $token;
+        } else {
+            $this->token = $token;
+            $this->portalUrl = "{$baseUrl}/portal/cotacao/{$token}";
+        }
+
+        $this->cotacao->loadMissing(['compradorResponsavel', 'empresa', 'estabelecimento', 'itens.produto.unidadeMedida']);
         $this->comprador = $this->cotacao->compradorResponsavel;
         $this->itens = $this->cotacao->itens;
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Convite para cotação nº '.$this->cotacao->numero);
+        return new Envelope(subject: 'Convite para Cotação #'.$this->cotacao->numero.' - AQUISIO');
     }
 
     public function content(): Content

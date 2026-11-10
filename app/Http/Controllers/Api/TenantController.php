@@ -8,6 +8,7 @@ use App\Models\ClienteSaas;
 use App\Models\Empresa;
 use App\Models\Estabelecimento;
 use App\Models\HistoricoAlteracao;
+use App\Models\Notificacao;
 use App\Rules\ValidCnpj;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -276,6 +277,21 @@ final class TenantController extends BaseApiController
         $this->writeAudit($request, 'estabelecimento', $record->id, $wasActive && $record->status === false ? 'inativacao' : 'edicao', $record->getOriginal(), $record->fresh()->toArray());
         if ($wasActive && $record->status === false) {
             event(new EstabelecimentoInativado($record->fresh()));
+        } elseif (! $wasActive && $record->status === true) {
+            $record->usuarios()
+                ->where('usuario.empresa_id', $record->empresa_id)
+                ->wherePivot('status', true)
+                ->each(function ($usuario) use ($record): void {
+                    Notificacao::create([
+                        'usuario_destinatario_id' => $usuario->id,
+                        'estabelecimento_id' => $record->id,
+                        'assunto' => 'Estabelecimento reativado',
+                        'mensagem' => "O estabelecimento {$record->nome} foi reativado e está disponível novamente.",
+                        'categoria' => 'sistema',
+                        'lida' => false,
+                        'data' => now(),
+                    ]);
+                });
         }
 
         return response()->json(['data' => $record->refresh()]);

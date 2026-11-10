@@ -8,11 +8,19 @@ import { ROTULO_STATUS_OC, criarOrdem, salvarCapaOrdem, type DadosCapaOrdem, typ
 /* ───────────────────────────── Aba "Dados da ordem" ───────────────────────────── */
 
 export function DadosOrdem({ ordem }: { ordem: OrdemDetalhe; onEditar?: () => void }) {
+  const aceite =
+    ordem.aceiteFornecedor === true
+      ? 'Confirmado pelo fornecedor'
+      : ordem.aceiteFornecedor === false
+        ? 'Recusado pelo fornecedor'
+        : 'Pendente de confirmação'
+
   return (
     <CamposLeitura
       campos={[
         { rotulo: 'Número', valor: ordem.codigo, numerico: true },
         { rotulo: 'Situação', valor: ROTULO_STATUS_OC[ordem.status] },
+        { rotulo: 'Aceite do fornecedor', valor: aceite },
         { rotulo: 'Emissão', valor: dataBR(ordem.dataEmissao), numerico: true },
         { rotulo: 'Fornecedor', valor: ordem.fornecedorNome },
         { rotulo: 'Cotação de origem', valor: ordem.cotacaoCodigo || 'Compra direta, sem cotação' },

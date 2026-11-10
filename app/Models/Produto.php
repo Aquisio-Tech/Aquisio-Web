@@ -50,4 +50,16 @@ class Produto extends Model
     {
         return $this->hasMany(ProdutoUnidade::class);
     }
+
+    public function unidadeMedida()
+    {
+        return $this->hasOneThrough(
+            UnidadeMedida::class,
+            ProdutoUnidade::class,
+            'produto_id',
+            'id',
+            'id',
+            'unidade_medida_id',
+        );
+    }
 }

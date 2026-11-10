@@ -46,6 +46,11 @@ class SolicitacaoProduto extends Model
         return $this->belongsTo(Departamento::class, 'departamento_solicitante_id', 'id');
     }
 
+    public function departamento()
+    {
+        return $this->departamentoSolicitante();
+    }
+
     public function usuarioSolicitante()
     {
         return $this->belongsTo(Usuario::class, 'usuario_solicitante_id', 'id');

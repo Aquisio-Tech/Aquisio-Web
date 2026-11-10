@@ -131,6 +131,25 @@ class DemonstracaoAquisioSeeder extends Seeder
             $matriz->id => ['departamento_id' => $depFinanceiro->id, 'perfil' => PerfilUsuario::Contabilidade->value, 'principal' => true, 'status' => true],
         ]);
 
+        $usuarioTeste = Usuario::firstOrNew(['email' => 'testes.aquisio@gmail.com']);
+        $usuarioTeste->fill([
+            'matricula' => 'USR006',
+            'departamento_id' => $depCompras->id,
+            'empresa_id' => $empresa->id,
+            'nome' => 'Usuário Testes Aquisio',
+            'email' => 'testes.aquisio@gmail.com',
+            'contato' => '(11) 98765-4326',
+            'perfil' => PerfilUsuario::Administrador->value,
+            'status' => true,
+        ]);
+        if (! $usuarioTeste->exists) {
+            $usuarioTeste->senha = $defaultPassword;
+        }
+        $usuarioTeste->save();
+        $usuarioTeste->estabelecimentos()->syncWithoutDetaching([
+            $matriz->id => ['departamento_id' => $depCompras->id, 'perfil' => PerfilUsuario::Administrador->value, 'principal' => true, 'status' => true],
+        ]);
+
         // 4. Categorias, Unidades e Produtos
         $catInformatica = Categoria::where('nome', 'Informática e Tecnologia')->first() ?? Categoria::first();
         $catEscritorio = Categoria::where('nome', 'Material de Escritório')->first() ?? Categoria::first();

@@ -6,9 +6,11 @@ import ActionBar from '../../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../../components/DataTable'
 import LookupModal from '../../../../components/LookupModal'
 import IconeOrdensCompra from '../../../../assets/iconeOrdensCompra.svg'
+import IconePDF from '../../../../assets/iconePDF.svg'
 import { OrdensCompraService, type OrdemCompra as OrdemCompraApi } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import OrdemDocumento, { type AberturaOrdem } from './documento/OrdemDocumento'
+import { carregarOrdem, exportarOrdemPdf } from './documento/ordemAdapter'
 import { exportarCsv } from '../../../../utils/exportarCsv'
 
 // Os valores batem com os rótulos da coluna Status (antes eram "Emitida", "Aprovada"... e o filtro nunca encontrava nada).
@@ -140,7 +142,16 @@ function OrdensCompraListagem() {
         headers={CABECALHO}
         rows={filtered}
         onEdit={(id) => abrir('editar', id)}
-        actions={[{ icon: IconeOrdensCompra, title: 'Itens da ordem', onClick: (id) => abrir('itens', id) }]}
+        actions={[
+          { icon: IconeOrdensCompra, title: 'Itens da ordem', onClick: (id) => abrir('itens', id) },
+          {
+            icon: IconePDF,
+            title: 'Exportar PDF da OC',
+            onClick: (id) => {
+              void carregarOrdem(id).then(exportarOrdemPdf)
+            },
+          },
+        ]}
       />
 
       <OrdemDocumento abertura={abertura} onFechar={() => setAbertura(null)} onAlterado={() => void loadData()} />

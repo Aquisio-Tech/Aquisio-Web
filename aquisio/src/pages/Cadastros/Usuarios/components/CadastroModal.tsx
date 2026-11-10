@@ -24,8 +24,8 @@ interface CadastroModalProps {
 
 function generateRandomPassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-  let res = 'Aq#'
-  for (let i = 0; i < 7; i++) {
+  let res = 'Aq#9z'
+  for (let i = 0; i < 9; i++) {
     res += chars.charAt(Math.floor(Math.random() * chars.length))
   }
   return res

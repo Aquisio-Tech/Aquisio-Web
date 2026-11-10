@@ -69,9 +69,19 @@ class Cotacao extends Model
         return $this->belongsTo(Usuario::class, 'comprador_responsavel_id', 'id');
     }
 
+    public function comprador()
+    {
+        return $this->compradorResponsavel();
+    }
+
     public function empresa()
     {
         return $this->belongsTo(Empresa::class, 'empresa_id', 'id');
+    }
+
+    public function estabelecimento()
+    {
+        return $this->belongsTo(Estabelecimento::class, 'estabelecimento_id', 'id');
     }
 
     public function itens()
