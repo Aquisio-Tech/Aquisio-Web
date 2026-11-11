@@ -88,6 +88,50 @@ class AuthTest extends TestCase
         $response->assertOk()->assertJsonMissing(['token', 'token_type']);
     }
 
+    public function test_login_mobile_com_legacy_bearer_habilitado_emite_token_e_permite_buscar_contextos(): void
+    {
+        config(['auth.legacy_bearer_enabled' => true]);
+
+        $usuario = $this->criarUsuario([
+            'email' => 'mobile.login@aquisio.com',
+            'senha' => Hash::make('MinhaSenha@123'),
+            'empresa_id' => $this->empresa->id,
+            'perfil' => 'gerente',
+        ]);
+        $usuario->estabelecimentos()->syncWithoutDetaching([
+            $this->estabelecimento->id => [
+                'departamento_id' => $usuario->departamento_id,
+                'perfil' => 'gerente',
+                'principal' => true,
+                'status' => true,
+            ],
+        ]);
+
+        $response = $this->withHeader('X-Aquisio-Auth', 'token')->postJson(route('auth.login'), [
+            'email' => $usuario->email,
+            'senha' => 'MinhaSenha@123',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonStructure([
+                'message',
+                'usuario' => ['id', 'nome', 'email', 'perfil', 'departamento'],
+                'permissions',
+                'token',
+                'token_type',
+            ]);
+
+        $token = $response->json('token');
+        $this->assertNotEmpty($token);
+
+        $contextosResponse = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson(route('auth.contextos'));
+
+        $contextosResponse->assertOk()
+            ->assertJsonPath('contexto.empresa_id', $this->empresa->id)
+            ->assertJsonPath('contexto.estabelecimento_id', $this->estabelecimento->id);
+    }
+
     public function test_login_stateful_sem_csrf_e_rejeitado(): void
     {
         $middleware = app('router')->getRoutes()->getByName('auth.login')->middleware();

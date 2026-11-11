@@ -40,6 +40,12 @@ class SolicitacaoProdutoController extends BaseApiController
                     ->select('u.nome')
                     ->whereColumn('u.id', 'solicitacao_produto.usuario_solicitante_id'),
                 'solicitante_nome'
+            )
+            ->selectSub(
+                DB::table('usuario as g')
+                    ->select('g.nome')
+                    ->whereColumn('g.id', 'solicitacao_produto.gerente_responsavel_id'),
+                'autorizado_por'
             );
 
         $user = auth()->user();
@@ -228,6 +234,8 @@ class SolicitacaoProdutoController extends BaseApiController
                 'spi.produto_id',
                 'p.codigo as produto_codigo',
                 'p.nome as produto_nome',
+                'p.categoria_id',
+                'p.status',
                 'um.sigla as unidade_sigla',
                 'cat.nome as categoria_nome',
                 'spi.quantidade',
@@ -236,6 +244,36 @@ class SolicitacaoProdutoController extends BaseApiController
             ->get();
 
         $record->setRelation('itens', $itens);
+
+        if ($record->getAttribute('departamento_nome') === null && $record->getAttribute('departamento_solicitante_id') !== null) {
+            $record->setAttribute(
+                'departamento_nome',
+                DB::table('departamento')->where('id', $record->getAttribute('departamento_solicitante_id'))->value('nome')
+            );
+        }
+
+        if ($record->getAttribute('solicitante_nome') === null && $record->getAttribute('usuario_solicitante_id') !== null) {
+            $record->setAttribute(
+                'solicitante_nome',
+                DB::table('usuario')->where('id', $record->getAttribute('usuario_solicitante_id'))->value('nome')
+            );
+        }
+
+        if ($record->getAttribute('autorizado_por') === null && $record->getAttribute('gerente_responsavel_id') !== null) {
+            $record->setAttribute(
+                'autorizado_por',
+                DB::table('usuario')->where('id', $record->getAttribute('gerente_responsavel_id'))->value('nome')
+            );
+        }
+
+        return $record;
+    }
+
+    protected function serialize(mixed $record): mixed
+    {
+        if ($record instanceof Model && ! $record->relationLoaded('itens')) {
+            return $this->loadRelations($record);
+        }
 
         return $record;
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Produto;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 
 class ProdutoController extends BaseApiController
@@ -20,7 +21,12 @@ class ProdutoController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
-        return $this->newQuery()->with('categoria');
+        return $this->newQuery()->with(['categoria', 'unidades.unidadeMedida']);
+    }
+
+    protected function loadRelations(Model $record): Model
+    {
+        return $record->load(['categoria', 'unidades.unidadeMedida']);
     }
 
     protected function storeRules(): array

@@ -113,13 +113,18 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
             Route::apiResource('departamentos', DepartamentoController::class)->only(['store', 'update', 'destroy']);
         });
 
-        // Cadastros Base e Suprimentos: Administrador, Cadastrador, Comprador, Gerente, Contabilidade
+        // Cadastros Base e Suprimentos: leitura permitida para seleção/lookups; alterações restritas aos perfis gestores
+        Route::apiResource('categorias', CategoriaController::class)->only(['index', 'show']);
+        Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class)->only(['index', 'show']);
+        Route::apiResource('fornecedores', FornecedorController::class)->only(['index', 'show']);
+        Route::apiResource('produtos', ProdutoController::class)->only(['index', 'show']);
+        Route::apiResource('unidades-medida', UnidadeMedidaController::class)->only(['index', 'show']);
         Route::middleware(['perfil:administrador,cadastrador,comprador,gerente,contabilidade'])->group(function () {
-            Route::apiResource('categorias', CategoriaController::class);
-            Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class);
-            Route::apiResource('fornecedores', FornecedorController::class);
-            Route::apiResource('produtos', ProdutoController::class);
-            Route::apiResource('unidades-medida', UnidadeMedidaController::class);
+            Route::apiResource('categorias', CategoriaController::class)->only(['store', 'update', 'destroy']);
+            Route::apiResource('condicoes-pagamento', CondicaoPagamentoController::class)->only(['store', 'update', 'destroy']);
+            Route::apiResource('fornecedores', FornecedorController::class)->only(['store', 'update', 'destroy']);
+            Route::apiResource('produtos', ProdutoController::class)->only(['store', 'update', 'destroy']);
+            Route::apiResource('unidades-medida', UnidadeMedidaController::class)->only(['store', 'update', 'destroy']);
         });
 
         // Compras (Cotações e Ordens de Compra): Administrador, Comprador, Gerente e Contabilidade

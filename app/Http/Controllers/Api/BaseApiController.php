@@ -57,7 +57,7 @@ abstract class BaseApiController extends Controller
             $columns = match ($table) {
                 'usuario' => ['nome', 'email', 'matricula'],
                 'fornecedor' => ['razao_social', 'nome_fantasia', 'cnpj', 'cpf'],
-                'produto' => ['codigo', 'nome', 'ncm'],
+                'produto' => ['codigo', 'nome', 'descricao', 'ncm'],
                 'categoria' => ['nome'],
                 'departamento' => ['codigo', 'nome'],
                 'nota_fiscal' => ['chave_acesso', 'numero', 'serie'],
@@ -80,6 +80,10 @@ abstract class BaseApiController extends Controller
 
         if (($status = request()->query('status')) !== null && $status !== '') {
             $query->where($table.'.status', filter_var($status, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $status);
+        }
+
+        if ($table === 'produto' && ($categoriaId = request()->query('categoria_id')) !== null && $categoriaId !== '') {
+            $query->where($table.'.categoria_id', (int) $categoriaId);
         }
 
         foreach (['from' => '>=', 'to' => '<='] as $suffix => $operator) {

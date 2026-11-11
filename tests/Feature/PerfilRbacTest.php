@@ -236,4 +236,33 @@ class PerfilRbacTest extends TestCase
         $this->assertContains('usuarios.manage', $permissions);
         $this->assertContains('dashboard.view', $permissions);
     }
+
+    public function test_usuario_comum_consegue_consultar_produtos_e_categorias_mas_nao_cadastrar(): void
+    {
+        $usuarioComum = $this->criarUsuarioComPerfil('usuario');
+        Sanctum::actingAs($usuarioComum);
+
+        $headers = [
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ];
+
+        $this->withHeaders($headers)
+            ->getJson(route('produtos.index'))
+            ->assertOk()
+            ->assertJsonStructure(['data']);
+
+        $this->withHeaders($headers)
+            ->getJson(route('categorias.index'))
+            ->assertOk()
+            ->assertJsonStructure(['data']);
+
+        $this->withHeaders($headers)
+            ->postJson(route('produtos.store'), [
+                'codigo' => 'P-9999',
+                'nome' => 'Produto Não Permitido',
+                'categoria_id' => 1,
+            ])
+            ->assertForbidden();
+    }
 }
