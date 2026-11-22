@@ -1,8 +1,8 @@
-AQUISIO — BEM-VINDO(A)
+AQUISIO — {{ ($isPasswordReset ?? false) ? 'NOVA SENHA PROVISÓRIA' : 'BEM-VINDO(A)' }}
 
 Olá, {{ $usuario->nome }}.
 
-Seu cadastro no AQUISIO foi concluído.
+{{ ($isPasswordReset ?? false) ? 'Uma nova senha provisória de acesso foi gerada para sua conta no AQUISIO.' : 'Seu cadastro no AQUISIO foi concluído.' }}
 
 1. DADOS DO USUÁRIO
 - Nome completo: {{ $usuario->nome }}

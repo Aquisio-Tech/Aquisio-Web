@@ -149,6 +149,7 @@ class UsuarioController extends BaseApiController
 
     protected function prepareData(array $data, bool $isUpdate = false): array
     {
+        $this->lastPlainPassword = null;
         $actor = request()->user();
         $requestedProfile = $data['perfil'] ?? null;
         $target = $isUpdate
@@ -192,11 +193,11 @@ class UsuarioController extends BaseApiController
             unset($data['senha']);
         }
         if (! $isUpdate && empty($data['senha'])) {
-            $data['senha'] = 'Aq#'.Str::random(7).'9a';
+            $data['senha'] = 'Aq#9'.Str::random(7).'a!';
         }
         if (! $isUpdate && empty($data['matricula'])) {
             $nextNum = (int) Usuario::withTrashed()->max('id') + 1;
-            $data['matricula'] = 'USR'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
+            $data['matricula'] = 'US-'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
         }
 
         return $data;
@@ -262,6 +263,16 @@ class UsuarioController extends BaseApiController
         if ($record instanceof Usuario) {
             $this->notifyDepartmentManager($record, 'atualizado');
             $this->notifyUserAccountUpdated($record);
+            if ($this->lastPlainPassword && filled($record->email)) {
+                try {
+                    Mail::to($record->email)->send(new BoasVindasUsuarioMail($record, $this->lastPlainPassword, true));
+                } catch (\Throwable $e) {
+                    Log::warning('Falha ao enviar e-mail de nova senha provisória ao usuário.', [
+                        'usuario_id' => $record->id,
+                        'exception' => $e::class,
+                    ]);
+                }
+            }
         }
         parent::afterUpdate($record, $request);
     }

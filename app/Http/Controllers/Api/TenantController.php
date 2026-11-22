@@ -165,12 +165,17 @@ final class TenantController extends BaseApiController
     public function estabelecimentos(Request $request): JsonResponse
     {
         $context = app(EmpresaContext::class);
-        $query = in_array($request->user()->perfil, ['superadmin', 'administrador'], true)
+        $isManager = in_array($request->user()->perfil, ['superadmin', 'administrador'], true);
+        $query = $isManager
             ? Estabelecimento::query()->where('empresa_id', $context->empresaId())
             : $request->user()->estabelecimentos()->where('empresa_id', $context->empresaId())->where('usuario_estabelecimento.status', true);
 
+        if (! ($isManager && $request->boolean('incluir_inativos'))) {
+            $query->where('status', true);
+        }
+
         return response()->json([
-            'data' => $query->where('status', true)->orderBy('matriz', 'desc')->orderBy('nome')->get(),
+            'data' => $query->orderBy('matriz', 'desc')->orderBy('nome')->get(),
         ]);
     }
 

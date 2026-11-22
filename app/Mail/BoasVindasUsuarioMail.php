@@ -18,8 +18,11 @@ class BoasVindasUsuarioMail extends Mailable
     public function __construct(
         public Usuario $usuario,
         public string $senhaProvisoria,
+        public bool $isPasswordReset = false,
     ) {
-        $this->usuario->loadMissing(['departamento', 'empresa']);
+        if ($this->usuario->exists) {
+            $this->usuario->loadMissing(['departamento', 'empresa']);
+        }
         $baseUrl = request()->hasHeader('host')
             ? rtrim(request()->getSchemeAndHttpHost(), '/')
             : rtrim((string) (config('app.frontend_url') ?: config('app.url', 'http://localhost:8090')), '/');
@@ -29,7 +32,9 @@ class BoasVindasUsuarioMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Bem-vindo ao AQUISIO — Credenciais de Primeiro Acesso',
+            subject: $this->isPasswordReset
+                ? 'AQUISIO — Nova Senha Provisória de Acesso'
+                : 'Bem-vindo ao AQUISIO — Credenciais de Primeiro Acesso',
         );
     }
 

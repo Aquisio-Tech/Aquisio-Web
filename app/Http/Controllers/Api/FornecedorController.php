@@ -37,7 +37,10 @@ class FornecedorController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
-        $relations = ['categorias:id,nome,reservada'];
+        $relations = [
+            'categorias:id,nome,reservada',
+            'matriz:id,razao_social,nome_fantasia,cnpj,cpf,fornecedor_matriz_id',
+        ];
         if (Schema::hasColumns('endereco', ['enderecavel_id', 'enderecavel_type'])) {
             $relations[] = 'endereco';
         }

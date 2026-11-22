@@ -43,7 +43,13 @@
             <tr>
                 <td style="padding: 18px 24px 16px; background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                     <h1 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.3;">Olá, {{ $usuario->nome }}</h1>
-                    <p style="margin: 0; font-size: 13px; color: #64748b; line-height: 1.5;">Seu cadastro foi concluído. Confira seus dados de lotação e sua senha provisória de acesso.</p>
+                    <p style="margin: 0; font-size: 13px; color: #64748b; line-height: 1.5;">
+                        @if ($isPasswordReset ?? false)
+                            Uma nova senha provisória de acesso foi gerada para sua conta. Confira seus dados e utilize a credencial abaixo para acessar o sistema.
+                        @else
+                            Seu cadastro foi concluído. Confira seus dados de lotação e sua senha provisória de acesso.
+                        @endif
+                    </p>
                 </td>
             </tr>
 

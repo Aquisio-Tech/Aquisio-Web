@@ -46,9 +46,9 @@ Route::prefix('auth')->middleware('web')->group(function () {
     // OWASP: token de reset NUNCA via GET (vaza em logs/proxy/histórico).
     // Validação wyłącznie via POST com token no body JSON.
     Route::post('validar-token', [AuthController::class, 'validarToken'])
-        ->middleware('throttle:5,1')->name('auth.validar-token');
+        ->middleware('throttle:30,1')->name('auth.validar-token');
     Route::post('redefinir-senha', [AuthController::class, 'redefinirSenha'])
-        ->middleware('throttle:5,1')->name('auth.redefinir-senha');
+        ->middleware('throttle:15,1')->name('auth.redefinir-senha');
 });
 
 // Pedido de demonstração da página inicial (público, sem login)
@@ -133,6 +133,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
             Route::post('cotacoes/{id}/gerar-ordem-compra', [CotacaoController::class, 'gerarOrdemCompra'])->name('cotacoes.gerar-ordem-compra');
             Route::post('cotacoes/{id}/fornecedores/{fornecedorId}/reenviar-convite', [CotacaoController::class, 'reenviarConvite'])->name('cotacoes.fornecedores.reenviar-convite');
             Route::apiResource('cotacoes', CotacaoController::class);
+            Route::get('ordens-compra/{id}/pdf', [OrdemCompraController::class, 'pdf'])->name('ordens-compra.pdf.api');
             Route::apiResource('ordens-compra', OrdemCompraController::class);
         });
 

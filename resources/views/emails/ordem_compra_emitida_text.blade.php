@@ -11,7 +11,7 @@
         ? (float) $ordem->valor_total
         : ($somaProdutos + $somaImpostos + (float) $ordem->valor_frete);
 @endphp
-AQUISIO — ORDEM DE COMPRA OC-{{ str_pad((string) ($ordem->numero ?: $ordem->id), 4, '0', STR_PAD_LEFT) }} ({{ $ordem->status === 'enviado' ? 'Enviada ao fornecedor' : 'Autorizada' }})
+AQUISIO — ORDEM DE COMPRA {{ $codigoOrdem }} ({{ $ordem->status === 'enviado' ? 'Enviada ao fornecedor' : 'Autorizada' }})
 
 Prezado(a) {{ $ordem->fornecedor?->nome_fantasia ?: $ordem->fornecedor?->razao_social }},
 
@@ -40,6 +40,9 @@ Informamos a emissão da ordem de compra abaixo.
 - Impostos: {{ $moeda($somaImpostos) }}
 - Frete: {{ $moeda($ordem->valor_frete) }}
 - Total da ordem: {{ $moeda($somaTotal) }}
+
+4. DOCUMENTO EM PDF
+Acesse o PDF oficial da Ordem de Compra: {{ $pdfUrl }}
 
 AQUISIO · Gestão de Compras e Cotações
 

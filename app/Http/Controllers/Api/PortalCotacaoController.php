@@ -48,10 +48,14 @@ class PortalCotacaoController extends Controller
             return ['status' => 'nao_encontrado', 'convite' => null];
         }
 
-        if ($convite->deletado_em || in_array($convite->status_convite, ['revogado', 'cancelado', 'expirado'], true)
+        if ($convite->deletado_em || in_array($convite->status_convite, ['revogado', 'cancelado', 'expirado'], true)) {
+            return ['status' => 'invalido', 'convite' => null];
+        }
+
+        if (! $convite->cotacao
             || in_array($convite->cotacao->status, ['fechado', 'concluido', 'cancelado'], true)
             || ($convite->cotacao->data_encerramento && $convite->cotacao->data_encerramento->isPast())) {
-            return null;
+            return ['status' => 'expirado', 'convite' => $convite];
         }
 
         if (! hash_equals($convite->token_acesso_hash, $hash)) {

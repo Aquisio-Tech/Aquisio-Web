@@ -11,10 +11,12 @@ use App\Models\OrdemCompraItem;
 use App\Models\Produto;
 use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
+use App\Services\OrdemCompraPdfService;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +36,15 @@ class OrdemCompraController extends BaseApiController
     protected function indexQuery(): Builder
     {
         return $this->newQuery()->with(['fornecedor', 'compradorResponsavel', 'aprovador', 'itens.produto']);
+    }
+
+    public function pdf(int|string $id, OrdemCompraPdfService $pdfService): Response
+    {
+        /** @var OrdemCompra $record */
+        $record = $this->findOrFailById($id);
+        $this->authorizeAction('view', $record);
+
+        return $pdfService->toHttpResponse($record, inline: false);
     }
 
     protected function storeRules(): array

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="x-apple-disable-message-reformatting">
-    <title>Ordem de Compra - OC-{{ str_pad((string) ($ordem->numero ?: $ordem->id), 4, '0', STR_PAD_LEFT) }}</title>
+    <title>Ordem de Compra - {{ $codigoOrdem }}</title>
     <style>
         body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
         table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
@@ -27,7 +27,6 @@
 </head>
 <body style="margin: 0; padding: 24px 12px; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
     @php
-        $codigoOrdem = 'OC-' . str_pad((string) ($ordem->numero ?: $ordem->id), 4, '0', STR_PAD_LEFT);
         $itensAtivos = $ordem->itens->where('status', '!=', 'cancelado');
         $somaProdutos = (float) $ordem->valor_produtos > 0
             ? (float) $ordem->valor_produtos
@@ -207,6 +206,17 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top: 1px solid #e2e8f0; margin-top: 18px;">
+                        <tr>
+                            <td align="left" style="padding-top: 16px; font-size: 12px; color: #64748b;">
+                                Consulte o documento completo da ordem de compra em formato PDF.
+                            </td>
+                            <td align="right" style="padding-top: 16px;">
+                                <a href="{{ $pdfUrl }}" target="_blank" class="btn-mobile" style="display: inline-block; background-color: #1e40af; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 13px; padding: 10px 22px; border-radius: 4px; text-align: center; white-space: nowrap;">Visualizar / Baixar PDF da Ordem</a>
+                            </td>
+                        </tr>
+                    </table>
                 </td>
             </tr>
 
