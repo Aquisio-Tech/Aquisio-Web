@@ -33,8 +33,11 @@ export default function CustomSelect({ id, value, onChange, options, disabled, c
   const normalizedValue = String(value ?? '').trim().toLowerCase()
   const selectedOption = options.find((o) => {
     const oVal = String(o.value).trim().toLowerCase()
+    if (normalizedValue === '') {
+      return oVal === ''
+    }
     const oLabel = String(o.label).trim().toLowerCase()
-    return Boolean(normalizedValue) && (oVal === normalizedValue || oLabel === normalizedValue)
+    return oVal === normalizedValue || oLabel === normalizedValue
   })
   const displayLabel = selectedOption ? selectedOption.label : placeholder
 

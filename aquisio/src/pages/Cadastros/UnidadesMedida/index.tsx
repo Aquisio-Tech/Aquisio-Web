@@ -19,7 +19,7 @@ const STATUS_OPTIONS = [
 ]
 
 function UnidadesMedida() {
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({ status: 'ativo' })
   const [dbRows, setDbRows] = useState<UnidadeMedida[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -101,7 +101,7 @@ function UnidadesMedida() {
   return (
     <div className="page-container">
       <PageHeader title="Unidades de Medida" />
-      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <FilterPanel fields={filterFields} defaultValues={{ status: 'ativo' }} onChange={setFilters} onClear={() => setFilters({ status: 'ativo' })} />
       <ActionBar
         onReload={loadData}
         primaryLabel="Cadastrar Unidade"

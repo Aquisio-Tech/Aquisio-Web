@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
-import IconeInserir from '../../../assets/iconeInserir.svg'
+import ActionBar from '../../../components/ActionBar'
+import AccordionSection from '../../../components/AccordionSection'
+import IconeImportacao from '../../../assets/iconeImportacao.svg'
 import IconeExclamacao from '../../../assets/iconeExclamacao.svg'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import FormField from '../../../components/FormField'
 import LookupModal from '../../../components/LookupModal'
-import { useNavigate } from 'react-router-dom'
-import { useSession } from '../../../hooks/useSession'
+import { formatSystemCode } from '../../../components/LookupModal/entityRegistry'
 import ConfirmDialog from '../../../components/ConfirmDialog'
 import SuccessFeedbackModal from '../../../components/FeedbackModal'
+import { FornecedoresService } from '../../../services/apiServices'
 import { lerXmlNFe, importarXmlNFe, type NFeExtraida } from '../../../services/nfeService'
-import { maskCnpj } from '../../../utils/masks'
+import { useSession } from '../../../hooks/useSession'
+import { maskCnpj, onlyDigits } from '../../../utils/masks'
 
 /** "2026-11-04T09:12:00-03:00" → "04/11/2026" (a data vem crua do XML). */
 function dataEmissaoBR(valor: string): string {
@@ -23,11 +27,12 @@ function ImportarNFe() {
   const { user } = useSession()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   const [xmlTexto, setXmlTexto] = useState<string | null>(null)
   const [xmlData, setXmlData] = useState<NFeExtraida | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
 
-  const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: ((id: string, display: string) => void) | null }>({ open: false, entity: '', cb: null })
+  const [lookupState, setLookupState] = useState<{ open: boolean; entity: string; cb: ((id: string, display: string) => void) | null }>({ open: false, entity: '', cb: null })
 
   const [fornecedorId, setFornecedorId] = useState('')
   const [fornecedorNome, setFornecedorNome] = useState('')
@@ -36,8 +41,21 @@ function ImportarNFe() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [divergencias, setDivergencias] = useState<string[]>([])
   const [feedbackOpen, setFeedbackOpen] = useState(false)
-
   const [notaGravadaId, setNotaGravadaId] = useState<string | null>(null)
+
+  const resetForm = () => {
+    setSelectedFile(null)
+    setXmlTexto(null)
+    setXmlData(null)
+    setParseError(null)
+    setFornecedorId('')
+    setFornecedorNome('')
+    setOrdemCompraId('')
+    setOrdemCompraVinculada('')
+    setDivergencias([])
+    setNotaGravadaId(null)
+    setConfirmOpen(false)
+  }
 
   const handleFileSelect = () => {
     const input = document.createElement('input')
@@ -46,23 +64,41 @@ function ImportarNFe() {
     input.onchange = (e: Event) => {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (file) {
-        setSelectedFile(file)
-        processFile(file)
+        void processFile(file)
       }
     }
     input.click()
   }
 
-  // Parse REAL do XML (FileReader + DOMParser, anti-XXE) — sem setTimeout mock.
   const processFile = async (file: File) => {
+    setSelectedFile(file)
     setIsProcessing(true)
     setParseError(null)
     setXmlData(null)
     setXmlTexto(null)
+    setFornecedorId('')
+    setFornecedorNome('')
+    setDivergencias([])
+
     try {
       const { xml, dados } = await lerXmlNFe(file)
       setXmlTexto(xml)
       setXmlData(dados)
+
+      // Tenta vincular automaticamente o fornecedor cujo CNPJ corresponde ao emitente do XML
+      const cnpjAlvo = onlyDigits(dados.cnpj_emitente)
+      if (cnpjAlvo) {
+        try {
+          const fornecedores = await FornecedoresService.list()
+          const encontrado = fornecedores.find((f) => onlyDigits(f.cnpj || '') === cnpjAlvo)
+          if (encontrado) {
+            setFornecedorId(String(encontrado.id))
+            setFornecedorNome(`${formatSystemCode('fornecedores', encontrado)} - ${encontrado.razao_social}`)
+          }
+        } catch {
+          // Segue permitindo escolha manual via lookup
+        }
+      }
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Falha ao ler o XML.')
     } finally {
@@ -70,24 +106,45 @@ function ImportarNFe() {
     }
   }
 
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setIsDragging(false)
+    const file = event.dataTransfer.files?.[0]
+    if (file) {
+      void processFile(file)
+    }
+  }
+
   const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
     setLookupState({ open: true, entity, cb })
   }
 
-  const handleConfirmImport = async () => {
-    if (!xmlTexto || !xmlData) return
+  const handleRequestImport = () => {
+    setParseError(null)
+    if (!xmlTexto || !xmlData) {
+      setParseError('Selecione um arquivo XML válido antes de importar.')
+      return
+    }
     if (!fornecedorId) {
-      setParseError('Selecione o fornecedor (lookup) antes de gravar a NF-e.')
+      setParseError('Selecione o fornecedor emitente antes de confirmar a importação da NF-e.')
+      return
+    }
+    setConfirmOpen(true)
+  }
+
+  const handleConfirmImport = async () => {
+    if (!xmlTexto || !xmlData || !fornecedorId) {
+      setConfirmOpen(false)
       return
     }
     if (!user) {
+      setConfirmOpen(false)
       setParseError('Sessão expirada. Autentique-se novamente.')
       return
     }
     try {
       setIsProcessing(true)
       setParseError(null)
-      // Envia o XML real ao backend: parse + validação + conciliação com OC.
       const res = await importarXmlNFe({
         xml: xmlTexto,
         fornecedor_id: Number(fornecedorId),
@@ -99,22 +156,27 @@ function ImportarNFe() {
       setNotaGravadaId(res.data?.id ? String(res.data.id) : null)
       setFeedbackOpen(true)
     } catch (e) {
+      setConfirmOpen(false)
       setParseError(e instanceof Error ? e.message : 'Falha ao importar a NF-e.')
     } finally {
       setIsProcessing(false)
     }
   }
 
-  // Prepara itens reais da NFe para o DataTable
-  const itemRows: DataTableRow[] = xmlData ? xmlData.itens.map((item, idx) => ({
-    id: String(item.numero || idx + 1),
-    cells: [
-      item.descricao,
-      String(item.quantidade),
-      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.preco_unitario),
-      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.subtotal)
-    ]
-  })) : []
+  const itemRows: DataTableRow[] = xmlData
+    ? xmlData.itens.map((item, idx) => ({
+        id: String(item.numero || idx + 1),
+        cells: [
+          String(item.numero || idx + 1),
+          item.descricao,
+          item.ncm || '—',
+          item.cfop || '—',
+          new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(item.quantidade),
+          new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.preco_unitario),
+          new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.subtotal),
+        ],
+      }))
+    : []
 
   const valorTotalBR = xmlData
     ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(xmlData.valor_total)
@@ -125,104 +187,157 @@ function ImportarNFe() {
       <PageHeader
         title="Importação de NF-e"
         description="Importação via arquivo XML com validação automática contra as ordens de compra."
-        primaryAction={{
-          icon: IconeInserir,
-          label: 'Selecionar Arquivo XML',
-          onClick: handleFileSelect,
-        }}
       />
 
-      <div style={{ marginTop: '20px', background: 'var(--color-surface)', padding: '24px', borderRadius: 'var(--radius-panel)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-panel)' }}>
-        {!selectedFile && !xmlData && (
-          <div style={{ textAlign: 'center', padding: '64px', color: 'var(--color-text-muted)', border: '2px dashed var(--color-border)', borderRadius: 'var(--radius-control)' }}>
-            Nenhum arquivo selecionado.<br /><br />
-            Clique em "Selecionar Arquivo XML" no canto superior direito para começar. Limite de 2 MB.
-          </div>
-        )}
+      <ActionBar
+        primaryLabel="Selecionar Arquivo XML"
+        primaryIcon={IconeImportacao}
+        onPrimary={handleFileSelect}
+        onReload={() => {
+          if (selectedFile) {
+            void processFile(selectedFile)
+          } else {
+            resetForm()
+          }
+        }}
+        count={xmlData ? itemRows.length : undefined}
+      />
 
-        {isProcessing && !xmlData && (
-          <div role="status" style={{ textAlign: 'center', padding: '64px', color: 'var(--color-primary)', fontWeight: 600 }}>
-            Lendo e processando arquivo XML... Aguarde...
-          </div>
-        )}
+      {parseError && (
+        <div role="alert" style={{ marginBottom: '12px', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px' }}>
+          {parseError}
+        </div>
+      )}
 
-        {parseError && (
-          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px' }}>
-            {parseError}
-          </div>
-        )}
-
-        {divergencias.length > 0 && (
-          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', border: '1px solid var(--color-warning-border, #f59e0b)', borderRadius: 'var(--radius-control)', background: 'var(--color-warning-surface, #fffbeb)', color: 'var(--color-text)', fontSize: '13px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-            <img src={IconeExclamacao} alt="" aria-hidden="true" style={{ width: '18px', height: '18px', marginTop: '2px', flexShrink: 0 }} />
-            <div>
-              <strong>Divergências contra a OC vinculada:</strong>
-              <ul style={{ margin: '8px 0 0', paddingLeft: '18px' }}>
-                {divergencias.map((d, i) => <li key={i}>{d}</li>)}
-              </ul>
-            </div>
-          </div>
-        )}
-
-        {xmlData && (
+      {divergencias.length > 0 && (
+        <div role="alert" style={{ marginBottom: '12px', padding: '12px 16px', border: '1px solid var(--color-warning-border, #f59e0b)', borderRadius: 'var(--radius-control)', background: 'var(--color-warning-surface, #fffbeb)', color: 'var(--color-text)', fontSize: '13px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+          <img src={IconeExclamacao} alt="" aria-hidden="true" style={{ width: '18px', height: '18px', marginTop: '2px', flexShrink: 0 }} />
           <div>
-            <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
-              Dados Extraídos do XML
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-              <FormField label="Chave de Acesso" value={xmlData.chave_acesso} onChange={() => { }} disabled />
-              <FormField label="Número NF-e" value={xmlData.numero} onChange={() => { }} disabled />
-              <FormField label="Série" value={xmlData.serie} onChange={() => { }} disabled />
-              <FormField label="CNPJ Emitente" value={maskCnpj(xmlData.cnpj_emitente)} onChange={() => { }} disabled />
-              <FormField label="Data de Emissão" value={dataEmissaoBR(xmlData.data_emissao)} onChange={() => { }} disabled />
-              <FormField label="Valor Total" value={valorTotalBR} onChange={() => { }} disabled />
-            </div>
+            <strong>Divergências contra a OC vinculada:</strong>
+            <ul style={{ margin: '8px 0 0', paddingLeft: '18px' }}>
+              {divergencias.map((d, i) => <li key={i}>{d}</li>)}
+            </ul>
+          </div>
+        </div>
+      )}
 
-            <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
-              Conciliação de Documentos
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+      {!xmlData && !isProcessing && (
+        <div
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          style={{
+            background: isDragging ? 'var(--color-info-surface, #eff6ff)' : 'var(--color-surface)',
+            padding: '56px 24px',
+            borderRadius: 'var(--radius-panel)',
+            border: `2px dashed ${isDragging ? 'var(--color-primary)' : 'var(--color-border)'}`,
+            textAlign: 'center',
+            color: 'var(--color-text-muted)',
+            boxShadow: 'var(--shadow-panel)',
+            transition: 'border-color 0.15s ease, background-color 0.15s ease',
+          }}
+        >
+          <p style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: 600, color: 'var(--color-text)' }}>
+            {selectedFile ? `Arquivo selecionado: ${selectedFile.name}` : 'Arraste o arquivo XML da NF-e aqui ou selecione no botão acima.'}
+          </p>
+          <p style={{ margin: '0 0 16px 0', fontSize: '13px' }}>
+            Formato aceito: XML padrão NF-e (tag <code>infNFe</code>, limite de 2 MB).
+          </p>
+          <button type="button" className="btn-secondary" onClick={handleFileSelect}>
+            Procurar arquivo .xml
+          </button>
+        </div>
+      )}
+
+      {isProcessing && !xmlData && (
+        <div role="status" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-panel)', padding: '56px', textAlign: 'center', color: 'var(--color-primary)', fontWeight: 600 }}>
+          Lendo e validando arquivo XML... Aguarde...
+        </div>
+      )}
+
+      {xmlData && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <AccordionSection title="1. Dados Extraídos do XML" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', paddingTop: '6px' }}>
+              <FormField label="Chave de Acesso" value={xmlData.chave_acesso} onChange={() => {}} disabled />
+              <FormField label="Número NF-e" value={xmlData.numero} onChange={() => {}} disabled />
+              <FormField label="Série" value={xmlData.serie} onChange={() => {}} disabled />
+              <FormField label="CNPJ Emitente" value={maskCnpj(xmlData.cnpj_emitente)} onChange={() => {}} disabled />
+              <FormField label="Data de Emissão" value={dataEmissaoBR(xmlData.data_emissao)} onChange={() => {}} disabled />
+              <FormField label="Valor Total" value={valorTotalBR} onChange={() => {}} disabled />
+            </div>
+          </AccordionSection>
+
+          <AccordionSection title="2. Conciliação de Documentos" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', paddingTop: '6px' }}>
               <FormField
-                label="Fornecedor (obrigatório)"
+                label="Fornecedor"
+                required
                 type="lookup"
+                lookupEntity="fornecedores"
                 value={fornecedorNome}
                 placeholder="Buscar fornecedor..."
+                onChange={(v) => {
+                  setFornecedorNome(v)
+                  if (!v.trim()) setFornecedorId('')
+                }}
                 onLookup={() => {
                   handleOpenLookup('fornecedores', (id, display) => {
                     setFornecedorId(id)
                     setFornecedorNome(display)
+                    if (parseError) setParseError(null)
                   })
                 }}
-                onLookupMatch={(id, display) => { setFornecedorId(id); setFornecedorNome(display || fornecedorNome); }}
+                onLookupMatch={(id, display) => {
+                  setFornecedorId(id)
+                  setFornecedorNome(display || fornecedorNome)
+                  if (parseError) setParseError(null)
+                }}
               />
               <FormField
-                label="Vincular a uma Ordem de Compra (Opcional)"
+                label="Vincular à Ordem de Compra (opcional)"
                 type="lookup"
+                lookupEntity="ordens"
                 value={ordemCompraVinculada}
-                placeholder="Buscar OC pendente..."
+                placeholder="Buscar OC..."
+                onChange={(v) => {
+                  setOrdemCompraVinculada(v)
+                  if (!v.trim()) setOrdemCompraId('')
+                }}
                 onLookup={() => {
                   handleOpenLookup('ordens', (id, display) => {
                     setOrdemCompraId(id)
                     setOrdemCompraVinculada(display)
                   })
                 }}
+                onLookupMatch={(id, display) => {
+                  setOrdemCompraId(id)
+                  setOrdemCompraVinculada(display || ordemCompraVinculada)
+                }}
               />
             </div>
+          </AccordionSection>
 
-            <h3 style={{ margin: '0 0 16px 0', fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
-              Itens Identificados
-            </h3>
-            <DataTable headers={['Descrição', 'Quantidade', 'Valor Unit.', 'Subtotal']} rows={itemRows} onEdit={() => { }} />
-
-            <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'flex-end', gap: '16px' }}>
-              <button className="btn-secondary" onClick={() => { setXmlData(null); setXmlTexto(null); setSelectedFile(null); }}>Cancelar</button>
-              <button className="btn-primary" onClick={() => setConfirmOpen(true)}>Confirmar Importação e Gravar NF-e</button>
+          <AccordionSection title="3. Itens Identificados no XML" defaultOpen={true} badge={`${itemRows.length} item(ns)`}>
+            <div style={{ paddingTop: '6px' }}>
+              <DataTable
+                headers={['Item', 'Descrição', 'NCM', 'CFOP', 'Quantidade', 'Valor Unit.', 'Subtotal']}
+                rows={itemRows}
+              />
             </div>
-          </div>
-        )}
-      </div>
+          </AccordionSection>
 
-      {/* Global Lookup */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '8px' }}>
+            <button type="button" className="btn-secondary" onClick={resetForm} disabled={isProcessing}>
+              Cancelar
+            </button>
+            <button type="button" className="btn-primary" onClick={handleRequestImport} disabled={isProcessing}>
+              {isProcessing ? 'Importando...' : 'Importar NF-e'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {lookupState.open && (
         <LookupModal
           isOpen={lookupState.open}
@@ -231,40 +346,36 @@ function ImportarNFe() {
             lookupState.cb?.(id, display)
             setLookupState({ ...lookupState, open: false })
           }}
-          entity={lookupState.entity as string}
+          entity={lookupState.entity}
         />
       )}
 
-      {/* Confirm Import */}
       <ConfirmDialog
         isOpen={confirmOpen}
-        title="Confirmar Importação"
-        message={`Deseja gravar a NF-e ${xmlData?.numero} (chave ${xmlData?.chave_acesso.slice(0, 12)}...) no sistema?`}
-        confirmLabel="Gravar"
+        title="Confirmar Importação de NF-e"
+        message={`Deseja importar a NF-e nº ${xmlData?.numero ?? ''} (chave ${xmlData?.chave_acesso.slice(0, 12) ?? ''}...) para o fornecedor "${fornecedorNome}"?`}
+        confirmLabel="Importar"
         isLoading={isProcessing}
-        onConfirm={handleConfirmImport}
+        onConfirm={() => void handleConfirmImport()}
         onCancel={() => setConfirmOpen(false)}
       />
 
-      {/* Success Feedback Modal */}
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
         onClose={() => {
           setFeedbackOpen(false)
-          // Abre a nota gravada direto nos itens: o próximo passo é lançar contra a ordem de compra.
           navigate('/notas-fiscais', { state: notaGravadaId ? { abrirNota: notaGravadaId } : null })
         }}
-        title="NF-e importada"
+        title="NF-e Importada com Sucesso!"
         message={`A nota nº ${xmlData?.numero} de "${fornecedorNome}" foi gravada. Agora lance os itens contra a ordem de compra.`}
         details={[
           { label: 'Número NF', value: String(xmlData?.numero || '—') },
           { label: 'Fornecedor', value: fornecedorNome },
           { label: 'Valor Total', value: valorTotalBR },
-          ...(ordemCompraVinculada ? [{ label: 'Ordem de Compra', value: ordemCompraVinculada }] : [])
+          ...(ordemCompraVinculada ? [{ label: 'Ordem de Compra', value: ordemCompraVinculada }] : []),
         ]}
         durationSeconds={4}
       />
-
     </div>
   )
 }

@@ -19,7 +19,7 @@ const STATUS_OPTIONS = [
 ]
 
 function CondicoesPagamento() {
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({ status: 'ativo' })
   const [dbRows, setDbRows] = useState<CondicaoPagamento[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -99,7 +99,7 @@ function CondicoesPagamento() {
   return (
     <div className="page-container">
       <PageHeader title="Condições de Pagamento" />
-      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <FilterPanel fields={filterFields} defaultValues={{ status: 'ativo' }} onChange={setFilters} onClear={() => setFilters({ status: 'ativo' })} />
       <ActionBar
         onReload={loadData}
         primaryLabel="Cadastrar Condição"

@@ -91,7 +91,7 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
         icon={IconeUnidade}
         title="Cadastro de Unidade de Medida"
         onPrimary={handleSubmit}
-        primaryLabel="Salvar"
+        primaryLabel="Cadastrar"
         secondaryLabel="Fechar"
         onSecondary={handleClose}
         isLoading={loading}

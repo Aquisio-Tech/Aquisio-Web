@@ -199,6 +199,30 @@
 	filter: var(--icon-primary);
 }
 
+.login-form .password-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 24px;
+	width: 24px;
+	height: 24px;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+}
+
+.login-form .password-toggle:hover {
+	background: transparent;
+}
+
+.login-form .password-toggle:focus-visible {
+	outline: 2px solid var(--color-primary, #1e40af);
+	outline-offset: 2px;
+	border-radius: 3px;
+}
+
 /* ─── Inline field errors ─── */
 .field-error {
 	display: flex;

@@ -5,13 +5,11 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry'
-import HistoryModal from '../../../components/HistoryModal'
+import IconeSolicitacoes from '../../../assets/iconeSolicitacoes.svg'
 import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, mapSolicitacaoFormToPayload, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
-import EdicaoModal from './components/EdicaoModal'
-import VisualizacaoModal from './components/VisualizacaoModal'
-import SolicitacaoItensTabelaModal from './components/SolicitacaoItensTabelaModal'
+import SolicitacaoDocumento, { type AberturaSolicitacao } from './documento/SolicitacaoDocumento'
 import { exportarCsv } from '../../../utils/exportarCsv'
 
 const CABECALHO = ['Número', 'Departamento', 'Solicitante', 'Itens', 'Data', 'Status']
@@ -19,6 +17,7 @@ const CABECALHO = ['Número', 'Departamento', 'Solicitante', 'Itens', 'Data', 'S
 const STATUS_OPTIONS = [
   { value: 'aberto', label: 'Aberto' },
   { value: 'autorizado', label: 'Autorizado' },
+  { value: 'em cotação', label: 'Em Cotação' },
   { value: 'concluído', label: 'Concluído' },
   { value: 'cancelado', label: 'Cancelado' },
 ]
@@ -49,12 +48,7 @@ function SolicitacoesListagem() {
   // Modals state
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
   const [cadastroOpen, setCadastroOpen] = useState(false)
-  const [edicaoOpen, setEdicaoOpen] = useState(false)
-  const [viewOpen, setViewOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [itensModalOpen, setItensModalOpen] = useState(false)
-  const [selectedSolForItens, setSelectedSolForItens] = useState<Solicitacao | null>(null)
-  const [selectedSol, setSelectedSol] = useState<Solicitacao | null>(null)
+  const [abertura, setAbertura] = useState<AberturaSolicitacao | null>(null)
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL-2026-001' },
@@ -73,46 +67,8 @@ function SolicitacoesListagem() {
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
 
-  const handleView = async (s: Solicitacao) => {
-    try {
-      const full = await SolicitacoesService.getById(s.id)
-      setSelectedSol(mapSolicitacaoToView(full))
-    } catch {
-      setSelectedSol(s)
-    }
-    setViewOpen(true)
-  }
-
-  const handleEdit = async (id: string) => {
-    try {
-      const full = await SolicitacoesService.getById(id)
-      setSelectedSol(mapSolicitacaoToView(full))
-    } catch {
-      const s = dbRows.find(row => row.id === id)
-      if (s) setSelectedSol(s)
-    }
-    setEdicaoOpen(true)
-  }
-
-  const handleShowHistory = () => {
-    setViewOpen(false)
-    setHistoryOpen(true)
-  }
-
-  const handleOpenItens = (id: string) => {
-    const sol = dbRows.find(row => row.id === id)
-    if (sol) {
-      setSelectedSolForItens(sol)
-      setItensModalOpen(true)
-    }
-  }
-
-  const handleSaveItensForSol = async (updatedItems: any[]) => {
-    if (!selectedSolForItens) return
-    await SolicitacoesService.update(selectedSolForItens.id, {
-      itens: updatedItems,
-    })
-    await loadData()
+  const abrir = (acao: 'ver' | 'editar' | 'itens', id: string) => {
+    setAbertura({ acao, id })
   }
 
   const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
@@ -123,7 +79,7 @@ function SolicitacoesListagem() {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows.map(sol => {
       let variant: any = 'neutral'
       if (sol.status === 'Aberto') variant = 'warning'
-      if (sol.status === 'Autorizado') variant = 'info'
+      if (sol.status === 'Autorizado' || sol.status === 'Em Cotação') variant = 'info'
       if (sol.status === 'Concluído') variant = 'success'
       if (sol.status === 'Cancelado') variant = 'error'
 
@@ -132,10 +88,10 @@ function SolicitacoesListagem() {
       return {
         id: sol.id,
         cells: [
-          { type: 'link', label: sol.codigo, onClick: () => handleView(sol) },
+          { type: 'link', label: sol.codigo, onClick: () => abrir('ver', sol.id) },
           sol.departamento,
           sol.solicitante,
-          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => handleOpenItens(sol.id) },
+          { type: 'link', label: `${itensCount} item(ns)`, onClick: () => abrir('itens', sol.id) },
           sol.data,
           { type: 'status', label: sol.status, variant }
         ]
@@ -184,7 +140,14 @@ function SolicitacoesListagem() {
         </div>
       )}
 
-      <DataTable headers={['Número', 'Departamento', 'Solicitante', 'Itens', 'Data', 'Status']} rows={filtered} onEdit={handleEdit} />
+      <DataTable
+        headers={CABECALHO}
+        rows={filtered}
+        onEdit={(id) => abrir('editar', id)}
+        actions={[
+          { icon: IconeSolicitacoes, title: 'Itens da solicitação', onClick: (id) => abrir('itens', id) },
+        ]}
+      />
 
       {/* Global Lookup */}
       {lookupState.open && (
@@ -210,49 +173,11 @@ function SolicitacoesListagem() {
         }}
       />
 
-      {/* Edicao Modal */}
-      <EdicaoModal
-        isOpen={edicaoOpen}
-        onClose={() => setEdicaoOpen(false)}
-        solicitacao={selectedSol}
-        onOpenLookup={handleOpenLookup}
-        onHistory={() => { setEdicaoOpen(false); setHistoryOpen(true) }}
-        onSave={async (id, data) => {
-          await SolicitacoesService.update(id, mapSolicitacaoFormToPayload(data))
-          loadData()
-        }}
+      <SolicitacaoDocumento
+        abertura={abertura}
+        onFechar={() => setAbertura(null)}
+        onAlterado={() => void loadData()}
       />
-
-      {/* View Modal */}
-      <VisualizacaoModal
-        isOpen={viewOpen}
-        onClose={() => setViewOpen(false)}
-        solicitacao={selectedSol}
-        onShowHistory={handleShowHistory}
-      />
-
-      {/* Itens da Solicitação Modal */}
-      {itensModalOpen && selectedSolForItens && (
-        <SolicitacaoItensTabelaModal
-          isOpen={itensModalOpen}
-          onClose={() => { setItensModalOpen(false); setSelectedSolForItens(null) }}
-          itens={selectedSolForItens.itens || []}
-          onSaveItem={handleSaveItensForSol}
-          onOpenLookup={handleOpenLookup}
-          onHistory={() => { setSelectedSol(selectedSolForItens); setHistoryOpen(true); }}
-        />
-      )}
-
-      {/* History Modal */}
-      {historyOpen && selectedSol && (
-        <HistoryModal
-          isOpen={historyOpen}
-          onClose={() => setHistoryOpen(false)}
-          title={`Histórico da Solicitação - ${selectedSol.codigo}`}
-          entity="Solicitacoes"
-          entityId={selectedSol.id}
-        />
-      )}
     </div>
   )
 }

@@ -9,11 +9,6 @@ import AutorizacaoModal from './components/AutorizacaoModal'
 import { OrdensCompraService } from '../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../services/viewMappers'
 
-const STATUS_OPTIONS = [
-  { value: 'aberto', label: 'Aberto' },
-  { value: 'autorizado', label: 'Autorizado' },
-]
-
 function ComprasAutorizacoes() {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [dbRows, setDbRows] = useState<OrdemCompra[]>([])
@@ -57,7 +52,6 @@ function ComprasAutorizacoes() {
         setLookupOpen(true)
       },
     },
-    { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
     { type: 'date', key: 'de', label: 'Data Inicial' },
     { type: 'date', key: 'ate', label: 'Data Final' },
   ]
@@ -142,11 +136,9 @@ function ComprasAutorizacoes() {
 
   const filtered = useMemo(() => {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows
-      .filter((oc) => oc.status.toLowerCase() === 'aberto' || oc.status.toLowerCase() === 'autorizado')
+      .filter((oc) => oc.status.toLowerCase() === 'aberto')
       .map((oc) => {
-        let variant: any = 'neutral'
-        if (oc.status.toLowerCase() === 'aberto') variant = 'warning'
-        if (oc.status.toLowerCase() === 'autorizado') variant = 'info'
+        const variant: any = 'warning'
 
         return {
           id: oc.id,
@@ -163,11 +155,9 @@ function ComprasAutorizacoes() {
     return allRowsAsDataTableRow.filter((row) => {
       const num = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const forn = String(row.cells[1])
-      const status = typeof row.cells[4] === 'object' && row.cells[4] !== null && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4] ?? '')
 
       if (filters.numero && !num.toLowerCase().includes(filters.numero.toLowerCase())) return false
       if (filters.fornecedor && !forn.toLowerCase().includes(filters.fornecedor.toLowerCase())) return false
-      if (filters.status && !status.toLowerCase().includes(filters.status.toLowerCase())) return false
       return true
     })
   }, [filters, dbRows])

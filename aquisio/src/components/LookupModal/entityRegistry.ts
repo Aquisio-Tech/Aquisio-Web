@@ -64,18 +64,10 @@ export function formatSystemCode(
     case 'usuarios':
     case 'compradores': {
       const mat = String(item.matricula || item.codigo || '').trim()
-      // Normaliza variações legadas ou de teste: us1, us-1, us-01, us001 -> US-001
-      if (/^us-?\d+$/i.test(mat)) {
-        const digits = mat.replace(/\D/g, '')
-        return `US-${digits.padStart(3, '0')}`
+      if (mat) {
+        return mat
       }
-      if (!mat || /^\d+$/.test(mat)) {
-        return `US-${padded3}`
-      }
-      if (/^us-/i.test(mat)) {
-        return mat.toUpperCase()
-      }
-      return mat
+      return `US-${padded3}`
     }
 
     case 'fornecedores':

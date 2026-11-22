@@ -144,7 +144,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
         icon={IconeUsuario}
         title="Cadastro de Usuário"
         onPrimary={handleSubmit}
-        primaryLabel="Salvar"
+        primaryLabel="Cadastrar"
         secondaryLabel="Fechar"
         onSecondary={handleClose}
         isLoading={loading}

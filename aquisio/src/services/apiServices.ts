@@ -78,8 +78,35 @@ export type Fornecedor = {
   id: number
   razao_social: string
   nome_fantasia?: string | null
+  tipo_documento?: string | null
   cnpj?: string | null
   cpf?: string | null
+  inscricao_estadual?: string | null
+  nome_responsavel?: string | null
+  fornecedor_matriz_id?: number | null
+  matriz?: {
+    id: number
+    razao_social: string
+    nome_fantasia?: string | null
+    cnpj?: string | null
+    cpf?: string | null
+  } | null
+  categorias?: Array<{
+    id: number
+    nome?: string
+    descricao?: string
+    reservada?: boolean
+  }>
+  endereco?: {
+    pais?: string | null
+    estado?: string | null
+    cidade?: string | null
+    cep?: string | null
+    logradouro?: string | null
+    numero?: string | null
+    complemento?: string | null
+    bairro?: string | null
+  } | null
   email?: string | null
   telefone?: string | null
   status: boolean

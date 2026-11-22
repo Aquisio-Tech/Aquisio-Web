@@ -19,9 +19,26 @@ const passwordRules = [
   { label: 'Um caractere especial', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
 ]
 
+const RESET_TOKEN_STORAGE_KEY = 'aquisio_reset_token'
+
 function RedefinirSenha() {
   const [searchParams] = useSearchParams()
-  const [token] = useState(() => searchParams.get('token') || '')
+  const [token] = useState(() => {
+    const urlToken = searchParams.get('token')?.trim() || ''
+    if (urlToken) {
+      try {
+        window.sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, urlToken)
+      } catch {
+        // Ignora caso sessionStorage esteja indisponível
+      }
+      return urlToken
+    }
+    try {
+      return window.sessionStorage.getItem(RESET_TOKEN_STORAGE_KEY)?.trim() || ''
+    } catch {
+      return ''
+    }
+  })
   const [status, setStatus] = useState<ResetStatus>('loading')
   const [invalidMessage, setInvalidMessage] = useState('')
   const [apiError, setApiError] = useState('')
@@ -32,11 +49,8 @@ function RedefinirSenha() {
   const [hasSubmitted, setHasSubmitted] = useState(false)
 
   useEffect(() => {
-    // Remove the one-time secret from the address bar/history before any UI or
-    // third-party resource can observe it. Keep it only in React memory.
-    if (token) {
-      // Capture once, then remove the secret from the address bar and history.
-      // The token remains only in React memory for this reset transaction.
+    // Mantém o token em memória/sessionStorage antes de limpar a barra de endereço.
+    if (token && window.location.search.includes('token=')) {
       window.history.replaceState(null, '', '/redefinir-senha')
     }
     if (!token) {
@@ -45,19 +59,31 @@ function RedefinirSenha() {
       return
     }
 
+    let cancelled = false
     authService.validarToken(token)
       .then((res) => {
+        if (cancelled) return
         if (res.valido) {
           setStatus('form')
         } else {
+          try {
+            window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY)
+          } catch {
+            // noop
+          }
           setStatus('invalid')
           setInvalidMessage(res.motivo || 'Este link expirou ou foi substituído por uma solicitação mais recente.')
         }
       })
       .catch(() => {
+        if (cancelled) return
         setStatus('invalid')
         setInvalidMessage('Não foi possível verificar a validade do link. Tente novamente.')
       })
+
+    return () => {
+      cancelled = true
+    }
   }, [token])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -72,6 +98,11 @@ function RedefinirSenha() {
       setLoading(true)
       setApiError('')
       await authService.redefinirSenha(token, password, confirmation)
+      try {
+        window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY)
+      } catch {
+        // noop
+      }
       setStatus('success')
     } catch (err: any) {
       setApiError(err.message || 'Erro ao redefinir sua senha.')

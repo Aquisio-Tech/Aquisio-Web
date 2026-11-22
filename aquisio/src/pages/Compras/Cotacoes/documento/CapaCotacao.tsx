@@ -132,7 +132,7 @@ function CapaFormulario({ modo, doc, podeEscolherComprador, abrirBusca, marcarSu
   )
   // Lookup: código no campo, nome embaixo (padrão do DESIGN.md).
   const [compradorRotulo, setCompradorRotulo] = useState(() => {
-    if (doc && !criando) return doc.compradorId ? `${formatSystemCode('compradores', { id: doc.compradorId })} - ${doc.compradorNome}` : ''
+    if (doc && !criando) return doc.compradorId ? `${formatSystemCode('compradores', { id: doc.compradorId, matricula: doc.compradorMatricula })} - ${doc.compradorNome}` : ''
     const usuario = authService.getUsuario()
     return podeEscolherComprador && usuario ? `${formatSystemCode('compradores', usuario as unknown as Record<string, unknown>)} - ${usuario.nome}` : ''
   })

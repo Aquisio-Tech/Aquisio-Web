@@ -22,7 +22,7 @@ const STATUS_OPTIONS = [
 ]
 
 function Fornecedores() {
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({ status: 'ativo' })
   const [dbRows, setDbRows] = useState<Fornecedor[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -139,7 +139,7 @@ function Fornecedores() {
   return (
     <div className="page-container">
       <PageHeader title="Fornecedores" />
-      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <FilterPanel fields={filterFields} defaultValues={{ status: 'ativo' }} onChange={setFilters} onClear={() => setFilters({ status: 'ativo' })} />
       <ActionBar
         onReload={loadData}
         primaryLabel="Cadastrar Fornecedor"

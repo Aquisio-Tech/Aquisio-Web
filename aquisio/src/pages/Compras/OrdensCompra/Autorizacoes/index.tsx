@@ -50,7 +50,6 @@ function OrdensCompraAutorizacoes() {
         setLookupState({ open: true, entity: 'fornecedores', cb })
       },
     },
-    { type: 'select', key: 'status', label: 'Status', options: [{ value: 'aberto', label: 'Aberto' }, { value: 'autorizado', label: 'Autorizado' }] },
     { type: 'date', key: 'de', label: 'Data Inicial' },
     { type: 'date', key: 'ate', label: 'Data Final' },
   ]

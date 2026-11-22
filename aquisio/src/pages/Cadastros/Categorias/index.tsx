@@ -20,7 +20,7 @@ const STATUS_OPTIONS = [
 ]
 
 function Categorias() {
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({ status: 'ativo' })
   const [dbRows, setDbRows] = useState<Categoria[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -92,7 +92,7 @@ function Categorias() {
     return allRowsAsDataTableRow.filter((row) => {
       const cod = typeof row.cells[0] === 'object' && row.cells[0] !== null && 'label' in row.cells[0] ? row.cells[0].label : String(row.cells[0] ?? '')
       const nome = String(row.cells[1])
-      const status = typeof row.cells[4] === 'object' && row.cells[4] !== null && 'label' in row.cells[4] ? row.cells[4].label : String(row.cells[4] ?? '')
+      const status = typeof row.cells[3] === 'object' && row.cells[3] !== null && 'label' in row.cells[3] ? row.cells[3].label : String(row.cells[3] ?? '')
 
       if (filters.codigo && !cod.toLowerCase().includes(filters.codigo.toLowerCase())) return false
       if (filters.nome && !nome.toLowerCase().includes(filters.nome.toLowerCase())) return false
@@ -104,7 +104,7 @@ function Categorias() {
   return (
     <div className="page-container">
       <PageHeader title="Categorias" />
-      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <FilterPanel fields={filterFields} defaultValues={{ status: 'ativo' }} onChange={setFilters} onClear={() => setFilters({ status: 'ativo' })} />
       <ActionBar
         onReload={loadData}
         primaryLabel="Cadastrar Categoria"

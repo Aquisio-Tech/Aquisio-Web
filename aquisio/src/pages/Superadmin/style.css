@@ -43,10 +43,12 @@
 .config-row input { min-height: 38px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); padding: 0 10px; }
 .table-panel { padding-bottom: 0; }
 .table-scroll { overflow-x: auto; margin: 0 -18px; }
-table { width: 100%; border-collapse: collapse; min-width: 650px; }
-th { background: var(--color-muted-surface); color: var(--color-text-muted); text-align: left; font-size: 12px; padding: 11px 14px; }
-td { padding: 11px 14px; border-top: 1px solid var(--color-border); vertical-align: middle; }
-td strong,td small { display: block; } td small { color: var(--color-text-muted); margin-top: 3px; }
+.admin-field { display: grid; gap: 5px; }
+.admin-field label { font-weight: 600; color: var(--color-text-muted); font-size: 13px; }
+.superadmin-page table { width: 100%; border-collapse: collapse; min-width: 650px; }
+.superadmin-page th { background: var(--color-muted-surface); color: var(--color-text-muted); text-align: left; font-size: 12px; padding: 11px 14px; }
+.superadmin-page td { padding: 11px 14px; border-top: 1px solid var(--color-border); vertical-align: middle; }
+.superadmin-page td strong, .superadmin-page td small { display: block; } .superadmin-page td small { color: var(--color-text-muted); margin-top: 3px; }
 .transfer-steps { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin: 18px 0; }
 .transfer-steps span { background: var(--color-muted-surface); padding: 9px; font-size: 12px; color: var(--color-text-muted); }
 .transfer-steps .done { background: #eff6ff; color: var(--color-primary); font-weight: 700; }

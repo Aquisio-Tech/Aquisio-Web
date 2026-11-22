@@ -276,14 +276,6 @@ export default function EdicaoModal({
                 }} options={perfilOptions}
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', gridColumn: '1 / -1' }}>
-                <FormField
-                  label="Segurança de Acesso"
-                  value="Senha individual criptografada"
-                  onChange={() => {}}
-                  disabled
-                  type="text"
-                  autoComplete="off"
-                />
                 <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setResetConfirmOpen(true)} style={{ width: 'fit-content' }}>
                   Gerar Nova Senha Aleatória
                 </button>
@@ -317,8 +309,8 @@ export default function EdicaoModal({
           try {
             setLoading(true)
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-            let newPass = 'Aq#'
-            for (let i = 0; i < 7; i++) {
+            let newPass = 'Aq#9'
+            for (let i = 0; i < 9; i++) {
               newPass += chars.charAt(Math.floor(Math.random() * chars.length))
             }
             await UsuariosService.update(usuario.id, { senha: newPass })

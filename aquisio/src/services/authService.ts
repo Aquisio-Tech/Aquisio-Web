@@ -113,9 +113,15 @@ export const authService = {
         body: JSON.stringify({ token }),
       })
       const data = await safeJson(response)
+      if (response.status === 429) {
+        return {
+          valido: false,
+          motivo: 'Muitas tentativas em sequência. Aguarde alguns segundos e recarregue a página.',
+        }
+      }
       return {
         valido: Boolean(data.valido),
-        motivo: data.motivo,
+        motivo: data.motivo || data.message,
       }
     } catch {
       return { valido: false, motivo: 'Erro ao validar token.' }
@@ -141,7 +147,10 @@ export const authService = {
 
     const data = await safeJson(response)
     if (!response.ok) {
-      throw new Error('Não foi possível redefinir a senha. Verifique o link e tente novamente.')
+      const validationErrors = data?.errors && typeof data.errors === 'object'
+        ? Object.values(data.errors as Record<string, unknown[]>).flat().find((msg): msg is string => typeof msg === 'string' && msg.trim().length > 0)
+        : undefined
+      throw new Error(validationErrors || data?.message || 'Não foi possível redefinir a senha. Verifique o link e tente novamente.')
     }
 
     return data

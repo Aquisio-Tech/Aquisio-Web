@@ -96,7 +96,7 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
         icon={IconeCondPagamento}
         title="Cadastro de Condição de Pagamento"
         onPrimary={handleSubmit}
-        primaryLabel="Salvar"
+        primaryLabel="Cadastrar"
         secondaryLabel="Fechar"
         onSecondary={handleClose}
         isLoading={loading}

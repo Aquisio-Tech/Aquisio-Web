@@ -352,7 +352,12 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => exportarOrdemPdf(ordem)}
+                onClick={() => {
+                  const tid = toast.loading('Gerando PDF da ordem...')
+                  void exportarOrdemPdf(ordem)
+                    .then(() => toast.success('PDF gerado com sucesso.', { id: tid }))
+                    .catch((e) => toast.error(e instanceof Error ? e.message : 'Falha ao gerar PDF.', { id: tid }))
+                }}
               >
                 Exportar PDF
               </button>

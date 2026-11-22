@@ -32,7 +32,7 @@ export const NAVIGATION: NavSection[] = [
     collapsible: true,
     items: [
       { label: 'Usuários', path: '/cadastros/usuarios', permission: 'usuarios.view' },
-      { label: 'Empresas / Estabelecimentos', path: '/cadastros/empresas', permission: 'superadmin.view' },
+      { label: 'Empresas / Estabelecimentos', path: '/cadastros/empresas', permission: 'usuarios.manage' },
       { label: 'Departamentos', path: '/cadastros/departamentos', permission: 'departamentos.view' },
       { label: 'Fornecedores', path: '/cadastros/fornecedores', permission: 'fornecedores.view' },
       { label: 'Produtos', path: '/cadastros/produtos', permission: 'produtos.view' },

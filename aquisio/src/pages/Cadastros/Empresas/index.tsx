@@ -1,121 +1,1104 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import IconeEmpresa from '../../../assets/iconeEmpresa.svg'
 import PageHeader from '../../../components/PageHeader'
+import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
+import ActionBar from '../../../components/ActionBar'
+import DataTable, { DataTableRow } from '../../../components/DataTable'
+import Modal from '../../../components/Modal'
+import AccordionSection from '../../../components/AccordionSection'
+import FormField from '../../../components/FormField'
+import ConfirmDialog from '../../../components/ConfirmDialog'
+import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { tenantService, type Empresa, type Estabelecimento } from '../../../services/tenantService'
-import './style.css'
-import { maskCnpj, onlyDigits } from '../../../utils/masks'
-import { useCnpjLookup } from '../../../hooks/useCnpjLookup'
+import { saasCustomerService, type SaasCustomer } from '../../../services/saasCustomerService'
 import { useTenant } from '../../../context/TenantContext'
+import { usePermissions } from '../../../hooks/usePermissions'
+import { useCnpjLookup } from '../../../hooks/useCnpjLookup'
+import { maskCnpj, onlyDigits } from '../../../utils/masks'
+import { exportarCsv } from '../../../utils/exportarCsv'
+import { extractFormErrors, FormAlert } from '../../../utils/formErrors'
+import './style.css'
 
-const emptyCompany = { razao_social: '', nome_fantasia: '', cnpj: '', status: true }
-const emptyBranch = { codigo: '', nome: '', cnpj: '', matriz: false, status: true }
+type ActiveTab = 'unidades' | 'empresas'
+
+type FlatUnit = Estabelecimento & {
+  empresaNome: string
+}
+
+const STATUS_OPTIONS = [
+  { value: 'ativo', label: 'Ativo' },
+  { value: 'inativo', label: 'Inativo' },
+]
+
+const TIPO_UNIDADE_OPTIONS = [
+  { value: 'matriz', label: 'Matriz' },
+  { value: 'filial', label: 'Filial' },
+]
+
+const UNIT_HEADERS = ['Empresa', 'Código', 'Unidade / Estabelecimento', 'CNPJ', 'Tipo', 'Status']
+const COMPANY_HEADERS = ['Razão Social', 'Nome Fantasia', 'CNPJ', 'Unidades', 'Status']
 
 function Empresas() {
-  const [empresas, setEmpresas] = useState<Empresa[]>([])
-  const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [branch, setBranch] = useState(emptyBranch)
-  const [company, setCompany] = useState(emptyCompany)
-  const [companyOpen, setCompanyOpen] = useState(false)
-  const [editingCompany, setEditingCompany] = useState<Empresa | null>(null)
-  const [editingBranch, setEditingBranch] = useState<Estabelecimento | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [formError, setFormError] = useState('')
-  const companyLookup = useCnpjLookup((data) => setCompany((current) => ({ ...current, razao_social: current.razao_social || data.razao_social || '', nome_fantasia: current.nome_fantasia || data.nome_fantasia || '' })))
-  const branchLookup = useCnpjLookup((data) => setBranch((current) => ({ ...current, nome: current.nome || data.nome_fantasia || '' })))
+  const { role } = usePermissions()
+  const isSuperadmin = role === 'superadmin'
   const { reload: reloadTenantContext } = useTenant()
 
-  const selected = useMemo(() => empresas.find((empresa) => empresa.id === selectedId) ?? empresas[0], [empresas, selectedId])
+  const [activeTab, setActiveTab] = useState<ActiveTab>('unidades')
+  const [empresas, setEmpresas] = useState<Empresa[]>([])
+  const [clientesSaas, setClientesSaas] = useState<SaasCustomer[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [modalError, setModalError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const [unitFilters, setUnitFilters] = useState<Record<string, string>>({ status: 'ativo' })
+  const [companyFilters, setCompanyFilters] = useState<Record<string, string>>({ status: 'ativo' })
+
+  // Modais de Unidade (Matriz / Filial)
+  const [unitCreateOpen, setUnitCreateOpen] = useState(false)
+  const [unitEditOpen, setUnitEditOpen] = useState(false)
+  const [unitViewOpen, setUnitViewOpen] = useState(false)
+  const [selectedUnit, setSelectedUnit] = useState<FlatUnit | null>(null)
+  const [unitForm, setUnitForm] = useState({
+    empresaId: '',
+    codigo: '',
+    nome: '',
+    cnpj: '',
+    tipo: 'filial' as 'matriz' | 'filial',
+    status: 'Ativo' as 'Ativo' | 'Inativo',
+  })
+
+  // Modais de Empresa
+  const [companyCreateOpen, setCompanyCreateOpen] = useState(false)
+  const [companyEditOpen, setCompanyEditOpen] = useState(false)
+  const [companyViewOpen, setCompanyViewOpen] = useState(false)
+  const [selectedCompany, setSelectedCompany] = useState<Empresa | null>(null)
+  const [companyForm, setCompanyForm] = useState({
+    clienteSaasId: '',
+    razaoSocial: '',
+    nomeFantasia: '',
+    cnpj: '',
+    codigoEstabelecimento: 'MATRIZ',
+    nomeEstabelecimento: '',
+    status: 'Ativo' as 'Ativo' | 'Inativo',
+  })
+
+  // Confirmations e Feedback
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean
+    title: string
+    message: string
+    confirmLabel: string
+    destructive: boolean
+    action: (() => Promise<void>) | null
+  }>({
+    open: false,
+    title: '',
+    message: '',
+    confirmLabel: 'Confirmar',
+    destructive: false,
+    action: null,
+  })
+  const [feedback, setFeedback] = useState<{ open: boolean; title: string; message: string }>({
+    open: false,
+    title: '',
+    message: '',
+  })
+
+  const companyLookup = useCnpjLookup((data) => {
+    setCompanyForm((current) => ({
+      ...current,
+      razaoSocial: current.razaoSocial || data.razao_social || '',
+      nomeFantasia: current.nomeFantasia || data.nome_fantasia || '',
+      nomeEstabelecimento: current.nomeEstabelecimento || data.nome_fantasia || data.razao_social || '',
+    }))
+  })
+
+  const unitLookup = useCnpjLookup((data) => {
+    setUnitForm((current) => ({
+      ...current,
+      nome: current.nome || data.nome_fantasia || data.razao_social || '',
+    }))
+  })
 
   async function load() {
     setLoading(true)
-    setError('')
+    setLoadError(null)
     try {
-      const data = await tenantService.listAdmin()
-      setEmpresas(data)
-      setSelectedId((current) => current ?? data[0]?.id ?? null)
+      if (isSuperadmin) {
+        const [companyData, customersData] = await Promise.all([
+          tenantService.listAdmin(),
+          saasCustomerService.list().catch(() => [] as SaasCustomer[]),
+        ])
+        setEmpresas(companyData)
+        setClientesSaas(customersData)
+      } else {
+        const { empresas: tenantCompanies } = await tenantService.list()
+        const hydrated = await Promise.all(
+          tenantCompanies.map(async (emp) => {
+            try {
+              const allBranches = await tenantService.listEstabelecimentosTenant(emp.id, true)
+              return { ...emp, estabelecimentos: allBranches }
+            } catch {
+              return emp
+            }
+          }),
+        )
+        setEmpresas(hydrated)
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar as empresas.')
+      setLoadError(cause instanceof Error ? cause.message : 'Não foi possível carregar empresas e estabelecimentos.')
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => { void load() }, [])
-
   useEffect(() => {
-    if (editingCompany) setCompany((current) => ({ ...current, cnpj: maskCnpj(current.cnpj) }))
-  }, [editingCompany])
+    void load()
+  }, [isSuperadmin])
 
-  useEffect(() => {
-    if (editingBranch) setBranch((current) => ({ ...current, cnpj: maskCnpj(current.cnpj) }))
-  }, [editingBranch])
+  const allUnits = useMemo<FlatUnit[]>(() => {
+    return empresas.flatMap((emp) =>
+      (emp.estabelecimentos ?? []).map((est) => ({
+        ...est,
+        empresaNome: emp.nome_fantasia || emp.razao_social,
+      })),
+    )
+  }, [empresas])
 
-  async function handleCompanySubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSaving(true)
-    setFormError('')
-    try {
-       if (editingCompany) await tenantService.updateEmpresa(editingCompany.id, { ...company, cnpj: onlyDigits(company.cnpj) })
-       else await tenantService.createEmpresa({ ...company, cnpj: onlyDigits(company.cnpj) })
-      setCompany(emptyCompany)
-      setEditingCompany(null)
-      setCompanyOpen(false)
-       await load()
-       await reloadTenantContext()
-    } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : 'Não foi possível cadastrar a empresa.')
-    } finally { setSaving(false) }
+  const empresaFilterOptions = useMemo(
+    () => empresas.map((emp) => ({ value: String(emp.id), label: emp.nome_fantasia || emp.razao_social })),
+    [empresas],
+  )
+
+  const unitFilterFields: FilterFieldDef[] = [
+    { type: 'select', key: 'empresa', label: 'Empresa', options: empresaFilterOptions },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: MATRIZ ou FIL-001' },
+    { type: 'text', key: 'nome', label: 'Unidade / Estabelecimento', placeholder: 'Buscar por nome...' },
+    { type: 'text', key: 'cnpj', label: 'CNPJ', placeholder: '00.000.000/0000-00' },
+    { type: 'select', key: 'tipo', label: 'Tipo', options: TIPO_UNIDADE_OPTIONS },
+    { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
+  ]
+
+  const companyFilterFields: FilterFieldDef[] = [
+    { type: 'text', key: 'razaoSocial', label: 'Razão Social / Fantasia', placeholder: 'Buscar por nome...' },
+    { type: 'text', key: 'cnpj', label: 'CNPJ', placeholder: '00.000.000/0000-00' },
+    { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
+  ]
+
+  const openUnitCreate = () => {
+    const defaultEmp = empresas[0]
+    setUnitForm({
+      empresaId: defaultEmp ? String(defaultEmp.id) : '',
+      codigo: '',
+      nome: '',
+      cnpj: '',
+      tipo: defaultEmp && defaultEmp.estabelecimentos.some((e) => e.matriz) ? 'filial' : 'matriz',
+      status: 'Ativo',
+    })
+    setModalError('')
+    setFieldErrors({})
+    setUnitCreateOpen(true)
   }
 
-  async function handleBranchSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selected) return
-    setSaving(true)
-    setFormError('')
-    try {
-       const payload = { ...branch, cnpj: onlyDigits(branch.cnpj) }
-      if (editingBranch) await tenantService.updateAdminEstabelecimento(selected.id, editingBranch.id, payload)
-      else await tenantService.createAdminEstabelecimento(selected.id, payload)
-      setBranch(emptyBranch)
-      setEditingBranch(null)
-       await load()
-       await reloadTenantContext()
-    } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'Não foi possível salvar o estabelecimento.')
-    } finally { setSaving(false) }
+  const openUnitView = (unit: FlatUnit) => {
+    setSelectedUnit(unit)
+    setUnitViewOpen(true)
   }
+
+  const openUnitEdit = (id: string) => {
+    const unit = allUnits.find((item) => String(item.id) === id)
+    if (!unit) return
+    setSelectedUnit(unit)
+    setUnitForm({
+      empresaId: String(unit.empresa_id),
+      codigo: unit.codigo,
+      nome: unit.nome,
+      cnpj: maskCnpj(unit.cnpj),
+      tipo: unit.matriz ? 'matriz' : 'filial',
+      status: unit.status ? 'Ativo' : 'Inativo',
+    })
+    setModalError('')
+    setFieldErrors({})
+    setUnitEditOpen(true)
+  }
+
+  const openCompanyCreate = () => {
+    setCompanyForm({
+      clienteSaasId: clientesSaas[0] ? String(clientesSaas[0].id) : '',
+      razaoSocial: '',
+      nomeFantasia: '',
+      cnpj: '',
+      codigoEstabelecimento: 'MATRIZ',
+      nomeEstabelecimento: '',
+      status: 'Ativo',
+    })
+    setModalError('')
+    setFieldErrors({})
+    setCompanyCreateOpen(true)
+  }
+
+  const openCompanyView = (emp: Empresa) => {
+    setSelectedCompany(emp)
+    setCompanyViewOpen(true)
+  }
+
+  const openCompanyEdit = (id: string) => {
+    const emp = empresas.find((item) => String(item.id) === id)
+    if (!emp) return
+    setSelectedCompany(emp)
+    setCompanyForm({
+      clienteSaasId: '',
+      razaoSocial: emp.razao_social,
+      nomeFantasia: emp.nome_fantasia ?? '',
+      cnpj: maskCnpj(emp.cnpj),
+      codigoEstabelecimento: 'MATRIZ',
+      nomeEstabelecimento: '',
+      status: emp.status !== false ? 'Ativo' : 'Inativo',
+    })
+    setModalError('')
+    setFieldErrors({})
+    setCompanyEditOpen(true)
+  }
+
+  const handleCreateUnit = async () => {
+    const errors: Record<string, string> = {}
+    if (!unitForm.empresaId) errors.empresaId = 'Campo obrigatório'
+    if (!unitForm.codigo.trim()) errors.codigo = 'Campo obrigatório'
+    if (!unitForm.nome.trim()) errors.nome = 'Campo obrigatório'
+    if (onlyDigits(unitForm.cnpj).length !== 14) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
+    try {
+      setSaving(true)
+      setModalError('')
+      const empresaId = Number(unitForm.empresaId)
+      const payload = {
+        codigo: unitForm.codigo.trim(),
+        nome: unitForm.nome.trim(),
+        cnpj: onlyDigits(unitForm.cnpj),
+        matriz: unitForm.tipo === 'matriz',
+        status: true,
+      }
+      if (isSuperadmin) {
+        await tenantService.createAdminEstabelecimento(empresaId, payload)
+      } else {
+        await tenantService.createEstabelecimento(payload, empresaId)
+      }
+      setUnitCreateOpen(false)
+      await load()
+      await reloadTenantContext()
+      setFeedback({
+        open: true,
+        title: 'Unidade Cadastrada com Sucesso!',
+        message: `A unidade "${payload.codigo} · ${payload.nome}" (${payload.matriz ? 'Matriz' : 'Filial'}) foi cadastrada com sucesso.`,
+      })
+    } catch (err: any) {
+      const { fieldErrors: parsed, generalError } = extractFormErrors(err)
+      setFieldErrors(parsed)
+      setModalError(generalError || err?.message || 'Não foi possível cadastrar a unidade.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleUpdateUnit = async (overrideStatus?: 'Ativo' | 'Inativo') => {
+    if (!selectedUnit) return
+    const targetStatus = overrideStatus ?? unitForm.status
+    const errors: Record<string, string> = {}
+    if (!unitForm.codigo.trim()) errors.codigo = 'Campo obrigatório'
+    if (!unitForm.nome.trim()) errors.nome = 'Campo obrigatório'
+    if (onlyDigits(unitForm.cnpj).length !== 14) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
+    try {
+      setSaving(true)
+      setModalError('')
+      const payload = {
+        codigo: unitForm.codigo.trim(),
+        nome: unitForm.nome.trim(),
+        cnpj: onlyDigits(unitForm.cnpj),
+        matriz: unitForm.tipo === 'matriz',
+        status: targetStatus === 'Ativo',
+      }
+      if (isSuperadmin) {
+        await tenantService.updateAdminEstabelecimento(selectedUnit.empresa_id, selectedUnit.id, payload)
+      } else {
+        await tenantService.updateEstabelecimentoTenant(selectedUnit.empresa_id, selectedUnit.id, payload)
+      }
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      setUnitEditOpen(false)
+      await load()
+      await reloadTenantContext()
+      setFeedback({
+        open: true,
+        title: 'Unidade Atualizada com Sucesso!',
+        message: overrideStatus
+          ? `A unidade "${payload.nome}" foi ${targetStatus === 'Ativo' ? 'reativada' : 'inativada'} com sucesso.`
+          : `Os dados da unidade "${payload.nome}" foram atualizados com sucesso.`,
+      })
+    } catch (err: any) {
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      const { fieldErrors: parsed, generalError } = extractFormErrors(err)
+      setFieldErrors(parsed)
+      setModalError(generalError || err?.message || 'Não foi possível atualizar a unidade.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDeleteUnit = async (unit: FlatUnit) => {
+    try {
+      setSaving(true)
+      setModalError('')
+      if (isSuperadmin) {
+        await tenantService.deleteAdminEstabelecimento(unit.empresa_id, unit.id)
+      } else {
+        await tenantService.deleteEstabelecimentoTenant(unit.empresa_id, unit.id)
+      }
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      setUnitEditOpen(false)
+      await load()
+      await reloadTenantContext()
+      setFeedback({
+        open: true,
+        title: 'Unidade Excluída!',
+        message: `A filial "${unit.nome}" foi removida com sucesso.`,
+      })
+    } catch (err: any) {
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      setModalError(err?.message || 'Não foi possível excluir a unidade.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleCreateCompany = async () => {
+    const errors: Record<string, string> = {}
+    if (isSuperadmin && !companyForm.clienteSaasId) errors.clienteSaasId = 'Campo obrigatório'
+    if (!companyForm.razaoSocial.trim()) errors.razaoSocial = 'Campo obrigatório'
+    if (onlyDigits(companyForm.cnpj).length !== 14) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
+    try {
+      setSaving(true)
+      setModalError('')
+      if (isSuperadmin) {
+        await tenantService.createEmpresaAdmin({
+          razao_social: companyForm.razaoSocial.trim(),
+          nome_fantasia: companyForm.nomeFantasia.trim() || null,
+          cnpj: onlyDigits(companyForm.cnpj),
+          cliente_saas_id: Number(companyForm.clienteSaasId),
+          status: true,
+        })
+      } else {
+        await tenantService.createEmpresa({
+          razao_social: companyForm.razaoSocial.trim(),
+          nome_fantasia: companyForm.nomeFantasia.trim() || undefined,
+          cnpj: onlyDigits(companyForm.cnpj),
+          codigo_estabelecimento: companyForm.codigoEstabelecimento.trim() || 'MATRIZ',
+          nome_estabelecimento: companyForm.nomeEstabelecimento.trim() || companyForm.nomeFantasia.trim() || companyForm.razaoSocial.trim(),
+        })
+      }
+      setCompanyCreateOpen(false)
+      await load()
+      await reloadTenantContext()
+      setFeedback({
+        open: true,
+        title: 'Empresa Cadastrada com Sucesso!',
+        message: `A empresa "${companyForm.nomeFantasia || companyForm.razaoSocial}" foi cadastrada com sucesso.`,
+      })
+    } catch (err: any) {
+      const { fieldErrors: parsed, generalError } = extractFormErrors(err)
+      setFieldErrors(parsed)
+      setModalError(generalError || err?.message || 'Não foi possível cadastrar a empresa.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleUpdateCompany = async (overrideStatus?: 'Ativo' | 'Inativo') => {
+    if (!selectedCompany) return
+    const targetStatus = overrideStatus ?? companyForm.status
+    const errors: Record<string, string> = {}
+    if (!companyForm.razaoSocial.trim()) errors.razaoSocial = 'Campo obrigatório'
+    if (onlyDigits(companyForm.cnpj).length !== 14) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
+
+    try {
+      setSaving(true)
+      setModalError('')
+      await tenantService.updateEmpresa(selectedCompany.id, {
+        razao_social: companyForm.razaoSocial.trim(),
+        nome_fantasia: companyForm.nomeFantasia.trim() || null,
+        cnpj: onlyDigits(companyForm.cnpj),
+        status: targetStatus === 'Ativo',
+      })
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      setCompanyEditOpen(false)
+      await load()
+      await reloadTenantContext()
+      setFeedback({
+        open: true,
+        title: 'Empresa Atualizada com Sucesso!',
+        message: overrideStatus
+          ? `A empresa "${companyForm.razaoSocial}" foi ${targetStatus === 'Ativo' ? 'reativada' : 'inativada'} com sucesso.`
+          : `Os dados da empresa "${companyForm.razaoSocial}" foram atualizados com sucesso.`,
+      })
+    } catch (err: any) {
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      const { fieldErrors: parsed, generalError } = extractFormErrors(err)
+      setFieldErrors(parsed)
+      setModalError(generalError || err?.message || 'Não foi possível atualizar a empresa.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDeleteCompany = async (emp: Empresa) => {
+    try {
+      setSaving(true)
+      setModalError('')
+      await tenantService.deleteEmpresa(emp.id)
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      setCompanyEditOpen(false)
+      await load()
+      await reloadTenantContext()
+      setFeedback({
+        open: true,
+        title: 'Empresa Excluída!',
+        message: `A empresa "${emp.nome_fantasia || emp.razao_social}" foi removida com sucesso.`,
+      })
+    } catch (err: any) {
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      setModalError(err?.message || 'Não foi possível excluir a empresa.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const filteredUnitRows = useMemo<DataTableRow[]>(() => {
+    return allUnits
+      .filter((unit) => {
+        if (unitFilters.empresa && String(unit.empresa_id) !== unitFilters.empresa) return false
+        if (unitFilters.codigo && !unit.codigo.toLowerCase().includes(unitFilters.codigo.toLowerCase())) return false
+        if (unitFilters.nome && !unit.nome.toLowerCase().includes(unitFilters.nome.toLowerCase())) return false
+        if (unitFilters.cnpj && !onlyDigits(unit.cnpj).includes(onlyDigits(unitFilters.cnpj))) return false
+        if (unitFilters.tipo) {
+          const tipoLabel = unit.matriz ? 'matriz' : 'filial'
+          if (tipoLabel !== unitFilters.tipo.toLowerCase()) return false
+        }
+        if (unitFilters.status) {
+          const statusLabel = unit.status ? 'ativo' : 'inativo'
+          if (statusLabel !== unitFilters.status.toLowerCase()) return false
+        }
+        return true
+      })
+      .map((unit) => ({
+        id: String(unit.id),
+        cells: [
+          unit.empresaNome,
+          { type: 'link', label: unit.codigo, onClick: () => openUnitView(unit) },
+          unit.nome,
+          maskCnpj(unit.cnpj),
+          { type: 'status', label: unit.matriz ? 'Matriz' : 'Filial', variant: unit.matriz ? 'info' : 'neutral' },
+          { type: 'status', label: unit.status ? 'Ativo' : 'Inativo', variant: unit.status ? 'success' : 'error' },
+        ],
+      }))
+  }, [allUnits, unitFilters])
+
+  const filteredCompanyRows = useMemo<DataTableRow[]>(() => {
+    return empresas
+      .filter((emp) => {
+        if (companyFilters.razaoSocial) {
+          const query = companyFilters.razaoSocial.toLowerCase()
+          const matchesRazao = emp.razao_social.toLowerCase().includes(query)
+          const matchesFantasia = (emp.nome_fantasia ?? '').toLowerCase().includes(query)
+          if (!matchesRazao && !matchesFantasia) return false
+        }
+        if (companyFilters.cnpj && !onlyDigits(emp.cnpj).includes(onlyDigits(companyFilters.cnpj))) return false
+        if (companyFilters.status) {
+          const statusLabel = emp.status !== false ? 'ativo' : 'inativo'
+          if (statusLabel !== companyFilters.status.toLowerCase()) return false
+        }
+        return true
+      })
+      .map((emp) => {
+        const matrizCount = emp.estabelecimentos.filter((e) => e.matriz).length
+        const filialCount = emp.estabelecimentos.filter((e) => !e.matriz).length
+        return {
+          id: String(emp.id),
+          cells: [
+            { type: 'link', label: emp.razao_social, onClick: () => openCompanyView(emp) },
+            emp.nome_fantasia || '—',
+            maskCnpj(emp.cnpj),
+            `${matrizCount} matriz · ${filialCount} filial(is)`,
+            { type: 'status', label: emp.status !== false ? 'Ativo' : 'Inativo', variant: emp.status !== false ? 'success' : 'error' },
+          ],
+        }
+      })
+  }, [empresas, companyFilters])
 
   return (
     <div className="page-container empresas-page">
-      <PageHeader title="Empresas e estabelecimentos" description="Organize os contextos operacionais e suas matrizes e filiais." />
-      {error && <div className="empresas-alert" role="alert">{error}<button type="button" className="btn-secondary" onClick={() => void load()}>Tentar novamente</button></div>}
-      <div className="empresas-layout">
-        <section className="empresas-panel" aria-labelledby="empresas-title">
-          <div className="empresas-panel__heading"><div><h2 id="empresas-title">Empresas</h2><p>Selecione uma empresa para consultar seus estabelecimentos.</p></div><button type="button" className="btn-primary" onClick={() => { setEditingCompany(null); setCompany(emptyCompany); setCompanyOpen(true) }}>Nova empresa</button></div>
-          {loading ? <p role="status" className="empresas-muted">Carregando contextos...</p> : empresas.length === 0 ? <p className="empresas-empty">Nenhuma empresa disponível.</p> : (
-            <div className="empresas-list" role="listbox" aria-label="Empresas">
-               {empresas.map((empresa) => <div className={`empresa-item ${empresa.id === selected?.id ? 'is-selected' : ''}`} key={empresa.id}><button type="button" role="option" aria-selected={empresa.id === selected?.id} onClick={() => setSelectedId(empresa.id)}><span>{empresa.nome_fantasia || empresa.razao_social}</span><small>{empresa.cnpj} · {empresa.estabelecimentos.filter((item) => item.status).length} estabelecimento(s) ativos</small></button><div><button type="button" className="btn-secondary" onClick={() => { setEditingCompany(empresa); setCompany({ razao_social: empresa.razao_social, nome_fantasia: empresa.nome_fantasia ?? '', cnpj: empresa.cnpj, status: empresa.status !== false }); setCompanyOpen(true) }}>Editar</button><button type="button" className="btn-secondary" onClick={async () => { if (window.confirm('Excluir esta empresa?')) { await tenantService.deleteEmpresa(empresa.id); await load() } }}>Excluir</button></div></div>)}
-            </div>
-          )}
-        </section>
-        <section className="empresas-panel estabelecimentos-panel" aria-labelledby="estabelecimentos-title">
-           <div className="empresas-panel__heading"><div><h2 id="estabelecimentos-title">Estabelecimentos</h2><p>{selected?.razao_social || 'Selecione uma empresa'}</p></div><span className="empresa-context-badge">{selected?.estabelecimentos.filter((item) => item.status).length ?? 0} ativos</span></div>
-           {selected && <div className="table-scroll"><table><caption className="sr-only">Estabelecimentos da empresa selecionada</caption><thead><tr><th scope="col">Código</th><th scope="col">Nome</th><th scope="col">CNPJ</th><th scope="col">Tipo</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead><tbody>{selected.estabelecimentos.map((item: Estabelecimento) => <tr key={item.id}><td className="tabular-nums">{item.codigo}</td><td><strong>{item.nome}</strong></td><td className="tabular-nums">{item.cnpj}</td><td>{item.matriz ? 'Matriz' : 'Filial'}</td><td><span className={`status-badge ${item.status ? 'is-active' : ''}`}>{item.status ? 'Ativo' : 'Inativo'}</span></td><td><button type="button" className="btn-secondary" onClick={() => { setEditingBranch(item); setBranch({ codigo: item.codigo, nome: item.nome, cnpj: item.cnpj, matriz: item.matriz, status: item.status }) }}>Editar</button>{!item.matriz && <button type="button" className="btn-secondary" onClick={async () => { if (window.confirm('Excluir este estabelecimento?')) { await tenantService.deleteAdminEstabelecimento(selected.id, item.id); await load() } }}>Excluir</button>}</td></tr>)}</tbody></table></div>}
-          {!selected && <p className="empresas-empty">Selecione uma empresa para ver os estabelecimentos.</p>}
-        </section>
+      <PageHeader
+        title="Empresas e Estabelecimentos"
+        description="Gerencie empresas, matrizes e filiais seguindo o padrão operacional do sistema."
+      />
+
+      <div className="empresas-tabs" role="tablist" aria-label="Visões de empresas e estabelecimentos">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'unidades'}
+          className={`empresas-tab${activeTab === 'unidades' ? ' empresas-tab--active' : ''}`}
+          onClick={() => setActiveTab('unidades')}
+        >
+          Unidades (Matriz e Filiais)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'empresas'}
+          className={`empresas-tab${activeTab === 'empresas' ? ' empresas-tab--active' : ''}`}
+          onClick={() => setActiveTab('empresas')}
+        >
+          Empresas ({empresas.length})
+        </button>
       </div>
-      <section className="empresas-panel branch-form-panel" aria-labelledby="new-branch-title">
-        <div className="empresas-panel__heading"><div><h2 id="new-branch-title">Novo estabelecimento</h2><p>Cadastre uma matriz ou filial no contexto selecionado.</p></div></div>
-         <form className="branch-form" onSubmit={handleBranchSave}>
-          <label>Código<input value={branch.codigo} onChange={(event) => setBranch({ ...branch, codigo: event.target.value })} placeholder="Ex.: FIL-001" /></label>
-          <label>Nome<input value={branch.nome} onChange={(event) => setBranch({ ...branch, nome: event.target.value })} placeholder="Nome da unidade" /></label>
-            <label>CNPJ<input value={branch.cnpj} onChange={(event) => setBranch({ ...branch, cnpj: maskCnpj(event.target.value) })} onBlur={() => void branchLookup.lookup(branch.cnpj)} placeholder="00.000.000/0000-00" inputMode="numeric" /><small role="status" aria-live="polite">{branchLookup.loading ? 'Consultando CNPJ…' : branchLookup.error || ''}</small></label>
-          <label className="branch-check"><input type="checkbox" checked={branch.matriz} onChange={(event) => setBranch({ ...branch, matriz: event.target.checked })} /> Esta unidade é a matriz</label>
-           <div className="branch-form__actions"><button className="btn-primary" type="submit" disabled={saving || !selected}>{saving ? 'Salvando...' : editingBranch ? 'Salvar estabelecimento' : 'Cadastrar estabelecimento'}</button>{editingBranch && <button type="button" className="btn-secondary" onClick={() => { setEditingBranch(null); setBranch(emptyBranch) }}>Cancelar</button>}</div>
-          {formError && <p className="form-error" role="alert">{formError}</p>}
-        </form>
-      </section>
-        {companyOpen && <div className="empresas-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-company-title"><form className="empresas-dialog" onSubmit={handleCompanySubmit}><h2 id="new-company-title">{editingCompany ? 'Editar empresa' : 'Nova empresa'}</h2><label>Razão social<input required value={company.razao_social} onChange={(event) => setCompany({ ...company, razao_social: event.target.value })} /></label><label>Nome fantasia<input value={company.nome_fantasia} onChange={(event) => setCompany({ ...company, nome_fantasia: event.target.value })} /></label><label>CNPJ<input required inputMode="numeric" value={company.cnpj} onChange={(event) => setCompany({ ...company, cnpj: maskCnpj(event.target.value) })} onBlur={() => void companyLookup.lookup(company.cnpj)} /><small role="status" aria-live="polite">{companyLookup.loading ? 'Consultando CNPJ…' : companyLookup.error || ''}</small></label><label><input type="checkbox" checked={company.status} onChange={(event) => setCompany({ ...company, status: event.target.checked })} /> Ativa</label><div><button type="button" className="btn-secondary" onClick={() => { setCompanyOpen(false); setEditingCompany(null); setCompany(emptyCompany) }}>Cancelar</button><button className="btn-primary" type="submit" disabled={saving}>Salvar</button></div></form></div>}
+
+      {activeTab === 'unidades' ? (
+        <>
+          <FilterPanel
+            key="filter-unidades"
+            fields={unitFilterFields}
+            defaultValues={{ status: 'ativo' }}
+            onChange={setUnitFilters}
+            onClear={() => setUnitFilters({ status: 'ativo' })}
+          />
+          <ActionBar
+            onReload={load}
+            primaryLabel="Cadastrar Unidade"
+            onPrimary={openUnitCreate}
+            secondaryLabel="Exportar"
+            onSecondary={() => exportarCsv('unidades-estabelecimentos.csv', UNIT_HEADERS, filteredUnitRows)}
+            count={filteredUnitRows.length}
+          />
+        </>
+      ) : (
+        <>
+          <FilterPanel
+            key="filter-empresas"
+            fields={companyFilterFields}
+            defaultValues={{ status: 'ativo' }}
+            onChange={setCompanyFilters}
+            onClear={() => setCompanyFilters({ status: 'ativo' })}
+          />
+          <ActionBar
+            onReload={load}
+            primaryLabel="Cadastrar Empresa"
+            onPrimary={openCompanyCreate}
+            secondaryLabel="Exportar"
+            onSecondary={() => exportarCsv('empresas.csv', COMPANY_HEADERS, filteredCompanyRows)}
+            count={filteredCompanyRows.length}
+          />
+        </>
+      )}
+
+      {loadError && (
+        <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary" onClick={load} disabled={loading}>
+            {loading ? 'Recarregando...' : 'Tentar novamente'}
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'unidades' ? (
+        <DataTable headers={UNIT_HEADERS} rows={filteredUnitRows} onEdit={openUnitEdit} />
+      ) : (
+        <DataTable
+          headers={COMPANY_HEADERS}
+          rows={filteredCompanyRows}
+          onEdit={isSuperadmin ? openCompanyEdit : undefined}
+        />
+      )}
+
+      {/* Modal: Cadastro de Unidade (Matriz / Filial) */}
+      <Modal
+        isOpen={unitCreateOpen}
+        onClose={() => setUnitCreateOpen(false)}
+        icon={IconeEmpresa}
+        title="Cadastro de Unidade / Estabelecimento"
+        onPrimary={handleCreateUnit}
+        primaryLabel="Cadastrar"
+        secondaryLabel="Fechar"
+        onSecondary={() => setUnitCreateOpen(false)}
+        isLoading={saving}
+        width="680px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Vínculo e Classificação" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField
+                label="Empresa"
+                required
+                type="select"
+                value={unitForm.empresaId}
+                error={fieldErrors.empresaId}
+                options={empresaFilterOptions}
+                onChange={(v) => {
+                  setUnitForm({ ...unitForm, empresaId: v })
+                  if (fieldErrors.empresaId) setFieldErrors((prev) => ({ ...prev, empresaId: '' }))
+                }}
+              />
+              <FormField
+                label="Tipo de Unidade"
+                required
+                type="select"
+                value={unitForm.tipo}
+                options={TIPO_UNIDADE_OPTIONS}
+                onChange={(v) => setUnitForm({ ...unitForm, tipo: v as 'matriz' | 'filial' })}
+              />
+            </div>
+          </AccordionSection>
+          <AccordionSection title="2. Dados do Estabelecimento" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField
+                label="Código"
+                required
+                error={fieldErrors.codigo}
+                value={unitForm.codigo}
+                placeholder={unitForm.tipo === 'matriz' ? 'Ex: MATRIZ' : 'Ex: FIL-001'}
+                onChange={(v) => {
+                  setUnitForm({ ...unitForm, codigo: v })
+                  if (fieldErrors.codigo) setFieldErrors((prev) => ({ ...prev, codigo: '' }))
+                }}
+              />
+              <FormField label="Status" value="Ativo" disabled />
+              <FormField
+                label="CNPJ"
+                required
+                error={fieldErrors.cnpj}
+                value={unitForm.cnpj}
+                placeholder="00.000.000/0000-00"
+                inputMode="numeric"
+                onChange={(v) => {
+                  setUnitForm({ ...unitForm, cnpj: maskCnpj(v) })
+                  if (fieldErrors.cnpj) setFieldErrors((prev) => ({ ...prev, cnpj: '' }))
+                }}
+                onBlur={() => void unitLookup.lookup(unitForm.cnpj)}
+              />
+              <FormField
+                label="Nome da Unidade"
+                required
+                error={fieldErrors.nome}
+                value={unitForm.nome}
+                placeholder="Ex: Matriz São Paulo"
+                onChange={(v) => {
+                  setUnitForm({ ...unitForm, nome: v })
+                  if (fieldErrors.nome) setFieldErrors((prev) => ({ ...prev, nome: '' }))
+                }}
+              />
+              {unitLookup.loading && (
+                <small role="status" style={{ gridColumn: '1 / -1', color: 'var(--color-text-muted)' }}>
+                  Consultando CNPJ…
+                </small>
+              )}
+              {unitLookup.error && (
+                <small role="status" style={{ gridColumn: '1 / -1', color: 'var(--color-text-muted)' }}>
+                  {unitLookup.error}
+                </small>
+              )}
+            </div>
+          </AccordionSection>
+        </div>
+        <FormAlert message={modalError} />
+      </Modal>
+
+      {/* Modal: Edição de Unidade */}
+      <Modal
+        isOpen={unitEditOpen && selectedUnit !== null}
+        onClose={() => setUnitEditOpen(false)}
+        icon={IconeEmpresa}
+        title={selectedUnit ? `Edição de Unidade - ${selectedUnit.codigo}` : 'Edição de Unidade'}
+        isLoading={saving}
+        width="680px"
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                className={`ui-modal__btn ${unitForm.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
+                onClick={() => {
+                  const activating = unitForm.status !== 'Ativo'
+                  setConfirmState({
+                    open: true,
+                    title: `${activating ? 'Reativar' : 'Inativar'} Unidade`,
+                    message: activating
+                      ? `Deseja reativar a unidade "${unitForm.nome}" para seleção operacional?`
+                      : `Deseja inativar a unidade "${unitForm.nome}"? Ela deixará de aparecer para seleção na barra superior.`,
+                    confirmLabel: activating ? 'Reativar' : 'Inativar',
+                    destructive: !activating,
+                    action: async () => {
+                      await handleUpdateUnit(activating ? 'Ativo' : 'Inativo')
+                    },
+                  })
+                }}
+              >
+                {unitForm.status === 'Ativo' ? 'Inativar' : 'Ativar'}
+              </button>
+              {selectedUnit && !selectedUnit.matriz && (
+                <button
+                  type="button"
+                  className="ui-modal__btn ui-modal__btn--danger"
+                  onClick={() => {
+                    setConfirmState({
+                      open: true,
+                      title: 'Excluir Filial',
+                      message: `Tem certeza que deseja excluir permanentemente a filial "${selectedUnit.nome}"?`,
+                      confirmLabel: 'Excluir',
+                      destructive: true,
+                      action: async () => {
+                        await handleDeleteUnit(selectedUnit)
+                      },
+                    })
+                  }}
+                >
+                  Excluir
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setUnitEditOpen(false)} disabled={saving}>
+                Fechar
+              </button>
+              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={() => void handleUpdateUnit()} disabled={saving}>
+                {saving ? 'Aguarde...' : 'Salvar'}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        {selectedUnit && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <AccordionSection title="1. Vínculo e Classificação" defaultOpen={true}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+                <FormField label="Empresa" value={selectedUnit.empresaNome} disabled />
+                <FormField
+                  label="Tipo de Unidade"
+                  type="select"
+                  value={unitForm.tipo}
+                  disabled={selectedUnit.matriz}
+                  options={TIPO_UNIDADE_OPTIONS}
+                  onChange={(v) => setUnitForm({ ...unitForm, tipo: v as 'matriz' | 'filial' })}
+                />
+              </div>
+            </AccordionSection>
+            <AccordionSection title="2. Dados do Estabelecimento" defaultOpen={true}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+                <FormField
+                  label="Código"
+                  required
+                  error={fieldErrors.codigo}
+                  value={unitForm.codigo}
+                  onChange={(v) => {
+                    setUnitForm({ ...unitForm, codigo: v })
+                    if (fieldErrors.codigo) setFieldErrors((prev) => ({ ...prev, codigo: '' }))
+                  }}
+                />
+                <FormField label="Status" value={unitForm.status} disabled />
+                <FormField
+                  label="CNPJ"
+                  required
+                  error={fieldErrors.cnpj}
+                  value={unitForm.cnpj}
+                  inputMode="numeric"
+                  onChange={(v) => {
+                    setUnitForm({ ...unitForm, cnpj: maskCnpj(v) })
+                    if (fieldErrors.cnpj) setFieldErrors((prev) => ({ ...prev, cnpj: '' }))
+                  }}
+                  onBlur={() => void unitLookup.lookup(unitForm.cnpj)}
+                />
+                <FormField
+                  label="Nome da Unidade"
+                  required
+                  error={fieldErrors.nome}
+                  value={unitForm.nome}
+                  onChange={(v) => {
+                    setUnitForm({ ...unitForm, nome: v })
+                    if (fieldErrors.nome) setFieldErrors((prev) => ({ ...prev, nome: '' }))
+                  }}
+                />
+              </div>
+            </AccordionSection>
+          </div>
+        )}
+        <FormAlert message={modalError} />
+      </Modal>
+
+      {/* Modal: Visualização de Unidade */}
+      <Modal
+        isOpen={unitViewOpen && selectedUnit !== null}
+        onClose={() => setUnitViewOpen(false)}
+        icon={IconeEmpresa}
+        title={selectedUnit ? `Visualização de Unidade - ${selectedUnit.codigo}` : 'Visualização de Unidade'}
+        onPrimary={() => setUnitViewOpen(false)}
+        primaryLabel="Fechar"
+        width="680px"
+      >
+        {selectedUnit && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <AccordionSection title="1. Vínculo e Classificação" defaultOpen={true}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+                <FormField label="Empresa" value={selectedUnit.empresaNome} disabled />
+                <FormField label="Tipo de Unidade" value={selectedUnit.matriz ? 'Matriz' : 'Filial'} disabled />
+              </div>
+            </AccordionSection>
+            <AccordionSection title="2. Dados do Estabelecimento" defaultOpen={true}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+                <FormField label="Código" value={selectedUnit.codigo} disabled />
+                <FormField label="Status" value={selectedUnit.status ? 'Ativo' : 'Inativo'} disabled />
+                <FormField label="CNPJ" value={maskCnpj(selectedUnit.cnpj)} disabled />
+                <FormField label="Nome da Unidade" value={selectedUnit.nome} disabled />
+              </div>
+            </AccordionSection>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal: Cadastro de Empresa */}
+      <Modal
+        isOpen={companyCreateOpen}
+        onClose={() => setCompanyCreateOpen(false)}
+        icon={IconeEmpresa}
+        title="Cadastro de Empresa"
+        onPrimary={handleCreateCompany}
+        primaryLabel="Cadastrar"
+        secondaryLabel="Fechar"
+        onSecondary={() => setCompanyCreateOpen(false)}
+        isLoading={saving}
+        width="680px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Identificação da Empresa" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              {isSuperadmin && (
+                <FormField
+                  style={{ gridColumn: '1 / -1' }}
+                  label="Cliente SaaS"
+                  required
+                  type="select"
+                  value={companyForm.clienteSaasId}
+                  error={fieldErrors.clienteSaasId}
+                  options={clientesSaas.map((c) => ({ value: String(c.id), label: c.nome_fantasia || c.razao_social }))}
+                  onChange={(v) => {
+                    setCompanyForm({ ...companyForm, clienteSaasId: v })
+                    if (fieldErrors.clienteSaasId) setFieldErrors((prev) => ({ ...prev, clienteSaasId: '' }))
+                  }}
+                />
+              )}
+              <FormField
+                label="CNPJ"
+                required
+                error={fieldErrors.cnpj}
+                value={companyForm.cnpj}
+                placeholder="00.000.000/0000-00"
+                inputMode="numeric"
+                onChange={(v) => {
+                  setCompanyForm({ ...companyForm, cnpj: maskCnpj(v) })
+                  if (fieldErrors.cnpj) setFieldErrors((prev) => ({ ...prev, cnpj: '' }))
+                }}
+                onBlur={() => void companyLookup.lookup(companyForm.cnpj)}
+              />
+              <FormField label="Status" value="Ativo" disabled />
+              <FormField
+                label="Razão Social"
+                required
+                error={fieldErrors.razaoSocial}
+                value={companyForm.razaoSocial}
+                onChange={(v) => {
+                  setCompanyForm({ ...companyForm, razaoSocial: v })
+                  if (fieldErrors.razaoSocial) setFieldErrors((prev) => ({ ...prev, razaoSocial: '' }))
+                }}
+              />
+              <FormField
+                label="Nome Fantasia"
+                value={companyForm.nomeFantasia}
+                onChange={(v) => setCompanyForm({ ...companyForm, nomeFantasia: v })}
+              />
+            </div>
+          </AccordionSection>
+          {!isSuperadmin && (
+            <AccordionSection title="2. Estabelecimento Matriz Inicial" defaultOpen={true}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+                <FormField
+                  label="Código da Matriz"
+                  value={companyForm.codigoEstabelecimento}
+                  onChange={(v) => setCompanyForm({ ...companyForm, codigoEstabelecimento: v })}
+                />
+                <FormField
+                  label="Nome da Matriz"
+                  value={companyForm.nomeEstabelecimento}
+                  placeholder="Opcional (padrão: Nome Fantasia)"
+                  onChange={(v) => setCompanyForm({ ...companyForm, nomeEstabelecimento: v })}
+                />
+              </div>
+            </AccordionSection>
+          )}
+        </div>
+        <FormAlert message={modalError} />
+      </Modal>
+
+      {/* Modal: Edição de Empresa (Superadmin) */}
+      <Modal
+        isOpen={companyEditOpen && selectedCompany !== null}
+        onClose={() => setCompanyEditOpen(false)}
+        icon={IconeEmpresa}
+        title={selectedCompany ? `Edição de Empresa - ${selectedCompany.nome_fantasia || selectedCompany.razao_social}` : 'Edição de Empresa'}
+        isLoading={saving}
+        width="680px"
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                className={`ui-modal__btn ${companyForm.status === 'Ativo' ? 'ui-modal__btn--danger' : 'ui-modal__btn--primary'}`}
+                onClick={() => {
+                  const activating = companyForm.status !== 'Ativo'
+                  setConfirmState({
+                    open: true,
+                    title: `${activating ? 'Reativar' : 'Inativar'} Empresa`,
+                    message: activating
+                      ? `Deseja reativar a empresa "${companyForm.razaoSocial}"?`
+                      : `Deseja inativar a empresa "${companyForm.razaoSocial}"?`,
+                    confirmLabel: activating ? 'Reativar' : 'Inativar',
+                    destructive: !activating,
+                    action: async () => {
+                      await handleUpdateCompany(activating ? 'Ativo' : 'Inativo')
+                    },
+                  })
+                }}
+              >
+                {companyForm.status === 'Ativo' ? 'Inativar' : 'Ativar'}
+              </button>
+              {selectedCompany && (
+                <button
+                  type="button"
+                  className="ui-modal__btn ui-modal__btn--danger"
+                  onClick={() => {
+                    setConfirmState({
+                      open: true,
+                      title: 'Excluir Empresa',
+                      message: `Tem certeza que deseja excluir a empresa "${selectedCompany.nome_fantasia || selectedCompany.razao_social}"?`,
+                      confirmLabel: 'Excluir',
+                      destructive: true,
+                      action: async () => {
+                        await handleDeleteCompany(selectedCompany)
+                      },
+                    })
+                  }}
+                >
+                  Excluir
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setCompanyEditOpen(false)} disabled={saving}>
+                Fechar
+              </button>
+              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={() => void handleUpdateCompany()} disabled={saving}>
+                {saving ? 'Aguarde...' : 'Salvar'}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AccordionSection title="1. Identificação da Empresa" defaultOpen={true}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+              <FormField
+                label="CNPJ"
+                required
+                error={fieldErrors.cnpj}
+                value={companyForm.cnpj}
+                inputMode="numeric"
+                onChange={(v) => {
+                  setCompanyForm({ ...companyForm, cnpj: maskCnpj(v) })
+                  if (fieldErrors.cnpj) setFieldErrors((prev) => ({ ...prev, cnpj: '' }))
+                }}
+              />
+              <FormField label="Status" value={companyForm.status} disabled />
+              <FormField
+                label="Razão Social"
+                required
+                error={fieldErrors.razaoSocial}
+                value={companyForm.razaoSocial}
+                onChange={(v) => {
+                  setCompanyForm({ ...companyForm, razaoSocial: v })
+                  if (fieldErrors.razaoSocial) setFieldErrors((prev) => ({ ...prev, razaoSocial: '' }))
+                }}
+              />
+              <FormField
+                label="Nome Fantasia"
+                value={companyForm.nomeFantasia}
+                onChange={(v) => setCompanyForm({ ...companyForm, nomeFantasia: v })}
+              />
+            </div>
+          </AccordionSection>
+        </div>
+        <FormAlert message={modalError} />
+      </Modal>
+
+      {/* Modal: Visualização de Empresa */}
+      <Modal
+        isOpen={companyViewOpen && selectedCompany !== null}
+        onClose={() => setCompanyViewOpen(false)}
+        icon={IconeEmpresa}
+        title={selectedCompany ? `Visualização de Empresa - ${selectedCompany.nome_fantasia || selectedCompany.razao_social}` : 'Visualização de Empresa'}
+        onPrimary={() => setCompanyViewOpen(false)}
+        primaryLabel="Fechar"
+        width="680px"
+      >
+        {selectedCompany && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <AccordionSection title="1. Identificação da Empresa" defaultOpen={true}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
+                <FormField label="CNPJ" value={maskCnpj(selectedCompany.cnpj)} disabled />
+                <FormField label="Status" value={selectedCompany.status !== false ? 'Ativo' : 'Inativo'} disabled />
+                <FormField label="Razão Social" value={selectedCompany.razao_social} disabled />
+                <FormField label="Nome Fantasia" value={selectedCompany.nome_fantasia || '—'} disabled />
+              </div>
+            </AccordionSection>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        isDestructive={confirmState.destructive}
+        isLoading={saving}
+        onConfirm={() => {
+          if (confirmState.action) void confirmState.action()
+        }}
+        onCancel={() => setConfirmState((prev) => ({ ...prev, open: false }))}
+      />
+
+      <SuccessFeedbackModal
+        isOpen={feedback.open}
+        onClose={() => setFeedback((prev) => ({ ...prev, open: false }))}
+        title={feedback.title}
+        message={feedback.message}
+        durationSeconds={3}
+      />
     </div>
   )
 }

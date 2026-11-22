@@ -96,18 +96,66 @@ export const tenantService = {
     return { ...data, empresa: { ...empresa, estabelecimentos: [estabelecimento] }, estabelecimento } as OnboardingResponse
   },
 
-  async createEmpresa(input: Pick<Empresa, 'razao_social' | 'nome_fantasia' | 'cnpj'>): Promise<Empresa> {
-    const response = await apiRequest<{ data: Empresa }>('/empresas', { method: 'POST', body: JSON.stringify({ ...input, nome_estabelecimento: input.nome_fantasia || input.razao_social }) })
+  async createEmpresa(input: Pick<Empresa, 'razao_social' | 'nome_fantasia' | 'cnpj'> & { codigo_estabelecimento?: string; nome_estabelecimento?: string }): Promise<Empresa> {
+    const response = await apiRequest<{ data: Empresa }>('/empresas', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...input,
+        nome_estabelecimento: input.nome_estabelecimento || input.nome_fantasia || input.razao_social,
+      }),
+    })
+    return response.data
+  },
+
+  async createEmpresaAdmin(input: {
+    razao_social: string
+    nome_fantasia?: string | null
+    cnpj: string
+    status?: boolean
+    cliente_saas_id: number
+  }): Promise<Empresa> {
+    const response = await apiRequest<{ data: Empresa }>('/admin/empresas', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+    return response.data
+  },
+
+  async listEstabelecimentosTenant(empresaId: number, incluirInativos = true): Promise<Estabelecimento[]> {
+    const query = incluirInativos ? '?incluir_inativos=1' : ''
+    const response = await apiRequest<{ data: Estabelecimento[] }>(`/estabelecimentos${query}`, {
+      includeTenantContext: false,
+      headers: { 'X-Empresa-Id': String(empresaId) },
+    })
     return response.data
   },
 
   async createEstabelecimento(input: Omit<Estabelecimento, 'id' | 'empresa_id'>, empresaId: number): Promise<Estabelecimento> {
     const response = await apiRequest<{ data: Estabelecimento }>('/estabelecimentos', {
       method: 'POST',
+      includeTenantContext: false,
       headers: { 'X-Empresa-Id': String(empresaId) },
       body: JSON.stringify(input),
     })
     return response.data
+  },
+
+  async updateEstabelecimentoTenant(empresaId: number, id: number, input: Partial<Omit<Estabelecimento, 'id' | 'empresa_id'>>): Promise<Estabelecimento> {
+    const response = await apiRequest<{ data: Estabelecimento }>(`/estabelecimentos/${id}`, {
+      method: 'PUT',
+      includeTenantContext: false,
+      headers: { 'X-Empresa-Id': String(empresaId) },
+      body: JSON.stringify(input),
+    })
+    return response.data
+  },
+
+  async deleteEstabelecimentoTenant(empresaId: number, id: number): Promise<void> {
+    await apiRequest(`/estabelecimentos/${id}`, {
+      method: 'DELETE',
+      includeTenantContext: false,
+      headers: { 'X-Empresa-Id': String(empresaId) },
+    })
   },
 
   async listAdmin(): Promise<Empresa[]> {

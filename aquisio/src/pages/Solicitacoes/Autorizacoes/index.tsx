@@ -148,9 +148,9 @@ function SolicitacoesAutorizacoes() {
   }
 
   const filtered = useMemo(() => {
-    // Apenas status aberto e autorizado para mostrar na fila
+    // Apenas status aberto deve aparecer na fila de autorização
     const allRowsAsDataTableRow: DataTableRow[] = dbRows
-      .filter(sol => sol.status === 'Aberto' || sol.status === 'Autorizado')
+      .filter(sol => sol.status === 'Aberto')
       .map(sol => {
       let variant: any = 'neutral'
       if (sol.status === 'Aberto') variant = 'warning'

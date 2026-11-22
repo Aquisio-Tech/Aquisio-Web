@@ -9,6 +9,11 @@ import './style.css'
 
 export type { LookupRow, LookupModalProps, LookupFilterField }
 
+function defaultFilterValues(filters: LookupFilterField[]): Record<string, string> {
+  const statusField = filters.find((f) => f.key === 'status' && f.options?.some((opt) => opt.value === 'ativo'))
+  return statusField ? { status: 'ativo' } : {}
+}
+
 function createInitialFrame(
   entityProp?: string,
   titleProp?: string,
@@ -30,7 +35,7 @@ function createInitialFrame(
       filters: registeredConfig.filters,
       rows: [],
       query: '',
-      filterValues: initialFilterValuesProp ? { ...initialFilterValuesProp } : {},
+      filterValues: initialFilterValuesProp ? { ...initialFilterValuesProp } : defaultFilterValues(registeredConfig.filters),
     }
   }
 
@@ -191,7 +196,7 @@ function LookupModal({
       filters: childConfig.filters,
       rows: [],
       query: '',
-      filterValues: {},
+      filterValues: defaultFilterValues(childConfig.filters),
       targetParentFilterKey: filterDef.key,
       parentTitle: currentFrame.title,
     })
@@ -272,7 +277,7 @@ function LookupModal({
     setCurrentFrame((prev) => ({
       ...prev,
       query: '',
-      filterValues: {},
+      filterValues: defaultFilterValues(prev.filters),
     }))
   }
 

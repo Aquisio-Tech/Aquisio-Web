@@ -28,13 +28,17 @@ export type FilterPanelProps = {
   fields: FilterFieldDef[]
   onChange: (values: Record<string, string>) => void
   onClear?: () => void
+  defaultValues?: Record<string, string>
 }
 
-function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
+function FilterPanel({ fields, onChange, onClear, defaultValues }: FilterPanelProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [values, setValues] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {}
-    fields.forEach((field) => { const value = searchParams.get(field.key); if (value) initial[field.key] = value })
+    const initial: Record<string, string> = { ...defaultValues }
+    fields.forEach((field) => {
+      const value = searchParams.get(field.key)
+      if (value) initial[field.key] = value
+    })
     return initial
   })
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -53,9 +57,10 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
   }
 
   function handleClear() {
-    setValues({})
+    const resetValues = { ...defaultValues }
+    setValues(resetValues)
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    onChange({})
+    onChange(resetValues)
     const nextParams = new URLSearchParams(searchParams)
     fields.forEach((field) => nextParams.delete(field.key))
     nextParams.delete('page')
@@ -126,7 +131,11 @@ function FilterPanel({ fields, onChange, onClear }: FilterPanelProps) {
                   id={`filter-${f.key}`}
                   value={values[f.key] ?? ''}
                   onChange={(val) => handleChange(f.key, val)}
-                  options={[{ value: '', label: 'Todos' }, ...f.options]}
+                  options={
+                    f.options.some((opt) => String(opt.value) === '')
+                      ? f.options
+                      : [{ value: '', label: 'Todos' }, ...f.options]
+                  }
                 />
               </div>
             )}

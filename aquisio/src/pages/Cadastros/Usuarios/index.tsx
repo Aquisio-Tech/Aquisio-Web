@@ -36,7 +36,7 @@ function Usuarios() {
   const perfilOptions = role === 'superadmin'
     ? [{ value: 'superadmin', label: 'Superadmin' }, ...PERFIL_OPTIONS]
     : PERFIL_OPTIONS
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({ status: 'ativo' })
   const [dbRows, setDbRows] = useState<UsuarioView[]>([])
   const [deps, setDeps] = useState<DepartamentoView[]>([])
   const [loading, setLoading] = useState(true)
@@ -152,8 +152,9 @@ function Usuarios() {
 
       <FilterPanel
         fields={filterFields}
+        defaultValues={{ status: 'ativo' }}
         onChange={setFilters}
-        onClear={() => setFilters({})}
+        onClear={() => setFilters({ status: 'ativo' })}
       />
 
         <ActionBar

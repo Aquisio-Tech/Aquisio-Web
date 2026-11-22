@@ -21,7 +21,7 @@ const STATUS_OPTIONS = [
 ]
 
 function Produtos() {
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({ status: 'ativo' })
   const [dbRows, setDbRows] = useState<Produto[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -122,7 +122,7 @@ function Produtos() {
   return (
     <div className="page-container">
       <PageHeader title="Produtos / Serviços" />
-      <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
+      <FilterPanel fields={filterFields} defaultValues={{ status: 'ativo' }} onChange={setFilters} onClear={() => setFilters({ status: 'ativo' })} />
       <ActionBar
         onReload={loadData}
         primaryLabel="Cadastrar Produto"

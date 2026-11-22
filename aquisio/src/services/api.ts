@@ -2,7 +2,7 @@ import { DIRECT_ACCESS_ENABLED } from '../config/directAccess'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 const TENANT_STORAGE_KEY = 'aquisio_tenant_context'
-const DEFAULT_TIMEOUT_MS = 30_000
+const DEFAULT_TIMEOUT_MS = 60_000
 
 export type StoredTenantContext = {
   empresaId: number
@@ -92,13 +92,13 @@ export function getCsrfHeaders(): Record<string, string> {
   return token ? { 'X-XSRF-TOKEN': token } : {}
 }
 
-export async function apiRequest<T>(path: string, options?: ApiRequestOptions): Promise<T> {
+async function executeApiRequest(path: string, options: ApiRequestOptions | undefined, defaultAccept: string): Promise<Response> {
   const { includeTenantContext = true, ...requestOptions } = options ?? {}
   const headers = new Headers(requestOptions.headers)
   if (requestOptions.body && !(requestOptions.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  if (!headers.has('Accept')) headers.set('Accept', 'application/json')
+  if (!headers.has('Accept')) headers.set('Accept', defaultAccept)
   const method = (requestOptions.method ?? 'GET').toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     await ensureCsrfCookie()
@@ -120,6 +120,8 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
   try {
     response = await fetch(`${API_URL}${path}`, { credentials: 'include', ...requestOptions, headers, signal: controller.signal })
   } catch (error) {
+    clearTimeout(timeout)
+    callerSignal?.removeEventListener('abort', abortCaller)
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ApiError(`Tempo limite excedido ao acessar ${path}.`, undefined, 'network')
     }
@@ -127,6 +129,8 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
   }
 
   if (response.status === 401) {
+    clearTimeout(timeout)
+    callerSignal?.removeEventListener('abort', abortCaller)
     getStorage()?.removeItem('aquisio_usuario_autenticado')
     window.dispatchEvent(new Event('aquisio:auth-change'))
     const publicPaths = ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha']
@@ -165,7 +169,17 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
     throw new ApiError(message, response.status, 'http', errorsDict)
   }
 
+  return response
+}
+
+export async function apiRequest<T>(path: string, options?: ApiRequestOptions): Promise<T> {
+  const response = await executeApiRequest(path, options, 'application/json')
   return (await readResponseBody(response)) as T
+}
+
+export async function apiRequestBlob(path: string, options?: ApiRequestOptions): Promise<Blob> {
+  const response = await executeApiRequest(path, options, 'application/pdf')
+  return await response.blob()
 }
 
 async function readResponseBody(response: Response): Promise<unknown> {

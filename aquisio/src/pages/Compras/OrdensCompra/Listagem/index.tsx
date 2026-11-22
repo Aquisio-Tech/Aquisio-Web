@@ -1,5 +1,6 @@
 import { resolveLookupDisplays } from '../../../../components/LookupModal/entityRegistry'
 import { useState, useMemo, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import PageHeader from '../../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../../components/FilterPanel'
 import ActionBar from '../../../../components/ActionBar'
@@ -10,7 +11,7 @@ import IconePDF from '../../../../assets/iconePDF.svg'
 import { OrdensCompraService, type OrdemCompra as OrdemCompraApi } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import OrdemDocumento, { type AberturaOrdem } from './documento/OrdemDocumento'
-import { carregarOrdem, exportarOrdemPdf } from './documento/ordemAdapter'
+import { baixarOrdemPdf } from './documento/ordemAdapter'
 import { exportarCsv } from '../../../../utils/exportarCsv'
 
 // Os valores batem com os rótulos da coluna Status (antes eram "Emitida", "Aprovada"... e o filtro nunca encontrava nada).
@@ -148,7 +149,11 @@ function OrdensCompraListagem() {
             icon: IconePDF,
             title: 'Exportar PDF da OC',
             onClick: (id) => {
-              void carregarOrdem(id).then(exportarOrdemPdf)
+              const oc = dbRows.find((row) => row.id === id)
+              const tid = toast.loading('Gerando PDF da ordem...')
+              void baixarOrdemPdf(id, oc?.codigo)
+                .then(() => toast.success('PDF gerado com sucesso.', { id: tid }))
+                .catch((err) => toast.error(err instanceof Error ? err.message : 'Falha ao gerar PDF.', { id: tid }))
             },
           },
         ]}

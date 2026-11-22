@@ -8,7 +8,7 @@ export type UserMenuModalProps = {
   isOpen: boolean
   onClose: () => void
   user: UsuarioAutenticado | null
-  estabelecimento?: { codigo?: string | number; nome?: string } | null
+  estabelecimento?: { codigo?: string | number; nome?: string; matriz?: boolean } | null
 }
 
 export default function UserMenuModal({ isOpen, onClose, user, estabelecimento }: UserMenuModalProps) {
@@ -91,7 +91,9 @@ export default function UserMenuModal({ isOpen, onClose, user, estabelecimento }
               <div className="user-menu-row">
                 <span className="user-menu-row__label">Estabelecimento</span>
                 <span className="user-menu-row__value">
-                  {estabelecimento ? `${estabelecimento.codigo ?? ''} · ${estabelecimento.nome ?? ''}` : 'Matriz'}
+                  {estabelecimento
+                    ? `${estabelecimento.codigo ?? ''} · ${estabelecimento.nome ?? ''}${estabelecimento.matriz !== undefined ? (estabelecimento.matriz ? ' (Matriz)' : ' (Filial)') : ''}`
+                    : 'Matriz'}
                 </span>
               </div>
             </div>

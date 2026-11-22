@@ -49,17 +49,28 @@ export type FornecedorView = {
   codigo: string
   razaoSocial: string
   nomeFantasia?: string
+  documentoTipo?: 'CNPJ' | 'CPF'
   documento: string
   cnpj: string
+  inscricaoEstadual?: string
+  tipoEmpresa: 'Matriz' | 'Filial'
+  matrizVinculadaId?: string
+  matrizVinculadaNome?: string
   email?: string
   telefone?: string
   cidadeUF: string
   cep?: string
+  logradouro?: string
+  numero?: string
+  complemento?: string
+  bairro?: string
+  pais?: string
   cidade?: string
   estado?: string
   categorias: { id: string; nome: string }[]
   categoria?: string
   responsavel: string
+  responsavelNome?: string
   status: 'Ativo' | 'Inativo'
   dataCadastro?: string
 }
@@ -199,22 +210,39 @@ export function mapDepartamentoFormToPayload(data: Record<string, unknown>): Rec
 export function mapFornecedorToView(f: Fornecedor): FornecedorView {
   const typed = f as Fornecedor & Record<string, any>
   const isCpf = typed.tipo_documento === 'cpf'
+  const matrizId = typed.fornecedor_matriz_id ? String(typed.fornecedor_matriz_id) : ''
+  const matrizObj = typed.matriz as Record<string, any> | null | undefined
+  const matrizLabel = matrizObj
+    ? `${formatSystemCode('fornecedores', matrizObj)} - ${matrizObj.razao_social || matrizObj.nome_fantasia || ''}`
+    : ''
+
   return {
     id: String(f.id),
     codigo: formatSystemCode('fornecedores', f),
     razaoSocial: f.razao_social,
     nomeFantasia: f.nome_fantasia ?? undefined,
+    documentoTipo: isCpf ? 'CPF' : 'CNPJ',
     documento: isCpf ? formatarCpf(String(typed.cpf ?? '')) : formatarCnpj(f.cnpj ?? ''),
     cnpj: f.cnpj ? formatarCnpj(f.cnpj) : '',
+    inscricaoEstadual: typed.inscricao_estadual ?? undefined,
+    tipoEmpresa: matrizId ? 'Filial' : 'Matriz',
+    matrizVinculadaId: matrizId || undefined,
+    matrizVinculadaNome: matrizLabel || undefined,
     email: f.email ?? undefined,
-     telefone: f.telefone ? maskTelefone(f.telefone) : undefined,
-     cep: typed.endereco?.cep ? maskCep(String(typed.endereco.cep)) : undefined,
+    telefone: f.telefone ? maskTelefone(f.telefone) : undefined,
+    cep: typed.endereco?.cep ? maskCep(String(typed.endereco.cep)) : undefined,
+    logradouro: typed.endereco?.logradouro ?? undefined,
+    numero: typed.endereco?.numero ?? undefined,
+    complemento: typed.endereco?.complemento ?? undefined,
+    bairro: typed.endereco?.bairro ?? undefined,
+    pais: typed.endereco?.pais ?? 'Brasil',
     cidadeUF: typed.endereco ? `${typed.endereco.cidade ?? ''}/${typed.endereco.estado ?? ''}` : '—',
-    cidade: typed.endereco?.cidade,
-    estado: typed.endereco?.estado,
+    cidade: typed.endereco?.cidade ?? undefined,
+    estado: typed.endereco?.estado ?? undefined,
     categorias: (typed.categorias ?? []).map((item: any) => ({ id: String(item.id), nome: item.nome })),
     categoria: '',
     responsavel: typed.nome_responsavel ?? '—',
+    responsavelNome: typed.nome_responsavel ?? undefined,
     status: statusLabel(f.status),
   }
 }

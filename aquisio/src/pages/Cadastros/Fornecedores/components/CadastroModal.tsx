@@ -165,7 +165,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
         icon={IconeFornecedores}
         title="Cadastro de Fornecedor"
         onPrimary={handleSubmit}
-        primaryLabel="Salvar"
+        primaryLabel="Cadastrar"
         secondaryLabel="Fechar"
         onSecondary={handleClose}
         isLoading={loading}
@@ -177,7 +177,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup, o
             <FormField label="Código" value={form.codigo} onChange={() => {}} placeholder="Gerado automaticamente" disabled />
             <FormField label="Status" value="Ativo" disabled />
             
-            <FormField label="Tipo de Empresa" type="select" value={form.tipoEmpresa} onChange={(v) => setForm({ ...form, tipoEmpresa: v })} options={[{value: 'Matriz', label: 'Matriz'}, {value: 'Filial', label: 'Filial'}]} />
+            <FormField label="Tipo de Empresa" type="select" value={form.tipoEmpresa} onChange={(v) => setForm({ ...form, tipoEmpresa: v, ...(v === 'Matriz' ? { matrizVinculadaId: '', matrizVinculadaNome: '' } : {}) })} options={[{value: 'Matriz', label: 'Matriz'}, {value: 'Filial', label: 'Filial'}]} />
             {form.tipoEmpresa === 'Filial' ? (
               <FormField label="Matriz Vinculada" required error={fieldErrors.matrizVinculadaNome} type="lookup" value={form.matrizVinculadaNome} onChange={(v) => setForm({ ...form, matrizVinculadaNome: v })} placeholder="Buscar matriz..." lookupEntity="fornecedores"
                   onLookup={() => onOpenLookup('fornecedores', (id, display) => setForm({ ...form, matrizVinculadaId: id, matrizVinculadaNome: display }))}

@@ -71,6 +71,7 @@ export interface CotacaoDetalhe {
   codigo: string
   status: StatusCotacao
   compradorId: string
+  compradorMatricula?: string
   compradorNome: string
   empresa: string
   dataAbertura: string
@@ -139,6 +140,7 @@ export function mapearCotacao(raw: Cotacao, condicoes: CondicaoPagamento[] = [])
     codigo: codigoDocumento('COT', raw.numero, raw.data_abertura, raw.criado_em),
     status,
     compradorId: texto(raw.comprador_responsavel_id),
+    compradorMatricula: texto(r.comprador_matricula ?? comprador?.matricula),
     compradorNome: texto(raw.comprador_nome ?? comprador?.nome),
     empresa: texto(raw.empresa?.nome_fantasia ?? raw.empresa?.razao_social ?? raw.empresa_nome),
     dataAbertura: dataISO(raw.data_abertura),

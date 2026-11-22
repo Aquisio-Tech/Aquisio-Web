@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, Link } from 'react-router-dom'
 import Logo from '../../assets/iconeLogo.svg'
 import Empresa from '../../assets/iconeEmpresa.svg'
@@ -8,7 +8,9 @@ import Notificacao from '../../assets/iconeNotificacao.svg'
 import Usuario from '../../assets/iconeUsuario.svg'
 import NotificationPanel, { useNotificationCount } from '../NotificationPanel'
 import UserMenuModal from '../UserMenuModal'
+import CustomSelect from '../CustomSelect'
 import { authService } from '../../services/authService'
+import { maskCnpj } from '../../utils/masks'
 import './style.css'
 import { useTenant } from '../../context/TenantContext'
 
@@ -20,7 +22,10 @@ type BreadcrumbInfo = {
 // Mapeamento completo de todas as rotas do ERP para o caminho/breadcrumb
 const rotas: Record<string, BreadcrumbInfo> = {
   '/inicio': { page: 'Página Inicial' },
+  '/superadmin': { section: 'Governança Global', page: 'Console do Superadmin' },
+  '/superadmin/clientes': { section: 'Governança Global', page: 'Cadastros de Clientes' },
   '/cadastros/usuarios': { section: 'Cadastros', page: 'Usuários' },
+  '/cadastros/empresas': { section: 'Cadastros', page: 'Empresas e Estabelecimentos' },
   '/cadastros/departamentos': { section: 'Cadastros', page: 'Departamentos' },
   '/cadastros/fornecedores': { section: 'Cadastros', page: 'Fornecedores' },
   '/cadastros/produtos': { section: 'Cadastros', page: 'Produtos' },
@@ -47,10 +52,32 @@ export type TopHeaderProps = {
 function TopHeader({ variant, systemName, extraRight, onToggleSidebar, isSidebarOpen }: TopHeaderProps = {}) {
   const [notifOpen, setNotifOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [contextOpen, setContextOpen] = useState(false)
+  const contextRef = useRef<HTMLDivElement>(null)
   const unreadCount = useNotificationCount()
   const location = useLocation()
   const { empresas, empresa, estabelecimento, selectContext } = useTenant()
   const isAuthPage = variant === 'auth' || ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
+
+  useEffect(() => {
+    if (!contextOpen) return
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('.custom-select__dropdown')) return
+      if (!contextRef.current?.contains(target)) {
+        setContextOpen(false)
+      }
+    }
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setContextOpen(false)
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [contextOpen])
 
   if (isAuthPage) {
     const nomeSistema = systemName ?? (empresa?.nome_fantasia || empresa?.razao_social || 'Empresa')
@@ -107,29 +134,81 @@ function TopHeader({ variant, systemName, extraRight, onToggleSidebar, isSidebar
 
           <div className="top-header__divider" aria-hidden="true" />
 
-          {/* Grupo da Empresa (Sem caixa no ícone, contorno apenas no grupo completo com cores suaves) */}
-          <details className="top-header__empresa">
-            <summary className="top-header__empresa-summary">
+          {/* Grupo da Empresa: seletor único de empresa e unidade (Matriz / Filial) na TopHeader */}
+          <div className="top-header__empresa" ref={contextRef}>
+            <button
+              type="button"
+              className="top-header__empresa-summary"
+              aria-expanded={contextOpen}
+              aria-haspopup="dialog"
+              onClick={() => setContextOpen((prev) => !prev)}
+            >
               <img src={Empresa} alt="Empresa" />
               <div className="top-header__empresa-texto">
-                <span className="top-header__empresa-sub">{empresa?.cnpj || 'CNPJ não informado'}</span>
+                <span className="top-header__empresa-sub">
+                  {estabelecimento?.cnpj
+                    ? maskCnpj(estabelecimento.cnpj)
+                    : empresa?.cnpj
+                      ? maskCnpj(empresa.cnpj)
+                      : 'CNPJ não informado'}
+                </span>
                 <div className="top-header__empresa-linha">
-                  <p>{empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'} · {estabelecimento?.nome || 'Filial'}</p>
+                  <p>
+                    {empresa?.nome_fantasia || empresa?.razao_social || 'Empresa'} ·{' '}
+                    {estabelecimento
+                      ? `${estabelecimento.nome} (${estabelecimento.matriz ? 'Matriz' : 'Filial'})`
+                      : 'Matriz'}
+                  </p>
                 </div>
               </div>
-              <img src={Seta} alt="" className="top-header__context-chevron" aria-hidden="true" />
-            </summary>
-            <div className="top-header__context-menu" aria-label="Selecionar contexto operacional">
-              <label htmlFor="header-tenant-company">Empresa</label>
-              <select id="header-tenant-company" value={empresa?.id ?? ''} onChange={(event) => void selectContext(Number(event.target.value))} disabled={!empresa}>
-                 {empresas.map((item) => <option key={item.id} value={item.id} disabled={item.selectable === false}>{item.nome_fantasia || item.razao_social}{item.selectable === false ? ' (Inativa)' : ''}</option>)}
-              </select>
-              <label htmlFor="header-tenant-branch">Estabelecimento</label>
-              <select id="header-tenant-branch" value={estabelecimento?.id ?? ''} onChange={(event) => void selectContext(empresa!.id, Number(event.target.value))} disabled={!empresa}>
-                {empresa?.estabelecimentos.map((item) => <option key={item.id} value={item.id}>{item.codigo} · {item.nome}</option>)}
-              </select>
-            </div>
-          </details>
+              <img
+                src={Seta}
+                alt=""
+                className={`top-header__context-chevron${contextOpen ? ' top-header__context-chevron--open' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {contextOpen && (
+              <div className="top-header__context-menu" role="dialog" aria-label="Selecionar empresa e unidade operacional">
+                <div className="top-header__context-field">
+                  <label htmlFor="header-tenant-company">Empresa</label>
+                  <CustomSelect
+                    id="header-tenant-company"
+                    value={empresa ? String(empresa.id) : ''}
+                    disabled={!empresa}
+                    options={empresas.map((item) => ({
+                      value: String(item.id),
+                      label: `${item.nome_fantasia || item.razao_social}${item.selectable === false ? ' (Inativa)' : ''}`,
+                    }))}
+                    onChange={(val) => {
+                      const picked = empresas.find((item) => String(item.id) === val)
+                      if (picked && picked.selectable !== false) {
+                        void selectContext(picked.id)
+                      }
+                    }}
+                  />
+                </div>
+                <div className="top-header__context-field">
+                  <label htmlFor="header-tenant-branch">Unidade / Estabelecimento</label>
+                  <CustomSelect
+                    id="header-tenant-branch"
+                    value={estabelecimento ? String(estabelecimento.id) : ''}
+                    disabled={!empresa || !empresa.estabelecimentos.length}
+                    options={(empresa?.estabelecimentos ?? []).map((item) => ({
+                      value: String(item.id),
+                      label: `${item.codigo} · ${item.nome} (${item.matriz ? 'Matriz' : 'Filial'})`,
+                    }))}
+                    onChange={(val) => {
+                      if (empresa && val) {
+                        void selectContext(empresa.id, Number(val))
+                        setContextOpen(false)
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Caminho bem espaçado igual à imagem de referência */}
           <div className="top-header__caminho">

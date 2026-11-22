@@ -113,7 +113,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         icon={IconeProdutos}
         title="Cadastro de Produto/Serviço"
         onPrimary={handleSubmit}
-        primaryLabel="Salvar"
+        primaryLabel="Cadastrar"
         secondaryLabel="Fechar"
         onSecondary={handleClose}
         isLoading={loading}
