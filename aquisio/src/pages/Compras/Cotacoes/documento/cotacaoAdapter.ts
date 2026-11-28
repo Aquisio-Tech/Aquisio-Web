@@ -111,7 +111,7 @@ export function mapearCotacao(raw: Cotacao, condicoes: CondicaoPagamento[] = [])
       condicaoRotulo: texto(i.condicao_pagamento_sugerida_label),
       condicaoBusca: valorBuscaCondicao(condicoes, i.condicao_pagamento_sugerida_id, texto(i.condicao_pagamento_sugerida_label)),
       prazo: i.prazo_entrega_sugerido === null || i.prazo_entrega_sugerido === undefined ? null : Number(i.prazo_entrega_sugerido),
-      solicitacaoNumero: i.solicitacao_numero ? codigoDocumento('SOL', i.solicitacao_numero) : '',
+      solicitacaoNumero: i.solicitacao_numero ? codigoDocumento('SOL', i.solicitacao_numero, i.solicitacao_exercicio, raw.criado_em) : '',
       // Sem o detalhe de origens, o item tem uma origem só: a do próprio registro.
       origens: origens.length
         ? origens
@@ -137,7 +137,7 @@ export function mapearCotacao(raw: Cotacao, condicoes: CondicaoPagamento[] = [])
 
   return {
     id: String(raw.id),
-    codigo: codigoDocumento('COT', raw.numero, raw.data_abertura, raw.criado_em),
+    codigo: raw.codigo ? raw.codigo.replace(/-/g, '') : codigoDocumento('COT', raw.numero, raw.exercicio, raw.data_abertura, raw.criado_em),
     status,
     compradorId: texto(raw.comprador_responsavel_id),
     compradorMatricula: texto(r.comprador_matricula ?? comprador?.matricula),

@@ -24,7 +24,7 @@ export default function CabecalhoCotacao({ cotacaoInfo, propostaEnviada, encerra
       <div className="sp-header-card__top">
         <div className="sp-header-card__title-group">
           <span className="sp-header-card__eyebrow">
-            PORTAL DO FORNECEDOR • COTAÇÃO Nº {cotacaoInfo.cotacaoNumero}
+            PORTAL DO FORNECEDOR • {String(cotacaoInfo.cotacaoNumero ?? '').toUpperCase().startsWith('COT') ? `COTAÇÃO ${cotacaoInfo.cotacaoNumero}` : `COTAÇÃO Nº ${cotacaoInfo.cotacaoNumero}`}
           </span>
           <h1 id="sp-intro-title" className="sp-header-card__title">
             {cotacaoInfo.empresaNome || 'Empresa Compradora'}

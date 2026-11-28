@@ -75,6 +75,23 @@ export default function ItensOrdem({ ordem, onAbrirItem, onIncluir, onAlterarEmL
             </button>
           )
         }
+        exportar={{
+          nomeArquivo: `${ordem.codigo.toLowerCase()}-itens.xlsx`,
+          nomeAba: 'Itens',
+          cabecalho: ['Nº', 'Código', 'Produto', 'Quantidade', 'Preço Unit.', 'IPI (%)', 'Subtotal', 'Prazo (dias)', 'Condição', 'Situação'],
+          linha: (i, n) => [
+            n + 1,
+            i.codigo || '—',
+            i.nome,
+            i.quantidade,
+            i.precoUnitario > 0 ? moeda(i.precoUnitario) : 'Sem preço',
+            i.aliquotaIpi,
+            moeda(calcularItem(i).subtotal),
+            i.prazo ?? '—',
+            i.condicaoRotulo || '—',
+            ROTULO_STATUS_ITEM[i.status],
+          ],
+        }}
         colunas={[
           { chave: 'n', titulo: 'Nº', largura: '56px', render: (_i, n) => n + 1 },
           {

@@ -23,6 +23,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
     categoriaNome: '',
     categoriaId: '',
     unidadeNome: '',
+    unidadeId: '',
     ncm: '',
     precoEstimado: '',
     status: '',
@@ -33,6 +34,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
 
   useEffect(() => {
     if (isOpen && produto) {
@@ -41,6 +43,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
         categoriaNome: produto.categoria,
         categoriaId: produto.categoriaId || '',
         unidadeNome: produto.unidade,
+        unidadeId: produto.unidadeId || '',
         ncm: produto.ncm || '',
         precoEstimado: produto.precoEstimado || '',
         status: (produto.status as string) || 'Ativo',
@@ -48,6 +51,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
       setError('')
       setFieldErrors({})
       setFeedbackOpen(false)
+      setJustActivated(false)
     }
   }, [isOpen, produto])
 
@@ -60,6 +64,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
         categoriaNome: produto.categoria,
         categoriaId: produto.categoriaId || '',
         unidadeNome: produto.unidade,
+        unidadeId: produto.unidadeId || '',
         ncm: produto.ncm || '',
         precoEstimado: produto.precoEstimado || '',
         status: (produto.status as string) || 'Ativo',
@@ -80,7 +85,10 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
     if (!form.categoriaNome) errors.categoriaNome = 'Campo obrigatório'
     if (!form.unidadeNome) errors.unidadeNome = 'Campo obrigatório'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmOpen(false)
+      return
+    }
 
     try {
       setLoading(true)
@@ -95,6 +103,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
         categoria: form.categoriaNome,
         categoriaId: form.categoriaId,
         unidade: form.unidadeNome,
+        unidadeId: form.unidadeId,
         ncm: form.ncm,
         precoEstimado: form.precoEstimado,
         status: targetStatus as any,
@@ -102,14 +111,19 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
 
       setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setFeedbackMessage(`O produto "${form.descricao}" foi inativado.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setFeedbackMessage(`O produto "${form.descricao}" foi reativado.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setFeedbackMessage(`O produto "${form.descricao}" foi reativado com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setFeedbackMessage(`Os dados do produto "${form.descricao}" foram atualizados com sucesso.`)
       }
       setFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -117,6 +131,8 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
       setLoading(false)
     }
   }
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -139,10 +155,12 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
             </button>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
@@ -155,6 +173,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
               <FormField
                 label="Descrição"
                 required
+                disabled={isInactive}
                 error={fieldErrors.descricao}
                 value={form.descricao}
                 onChange={(v) => {
@@ -165,6 +184,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
               <FormField
                 label="Categoria"
                 required
+                disabled={isInactive}
                 error={fieldErrors.categoriaNome || fieldErrors.categoriaId || fieldErrors.categoria}
                 type="lookup"
                 value={form.categoriaNome}
@@ -195,6 +215,7 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
               <FormField
                 label="Unidade de Medida"
                 required
+                disabled={isInactive}
                 error={fieldErrors.unidadeNome || fieldErrors.unidadeId || fieldErrors.unidade}
                 type="lookup"
                 value={form.unidadeNome}
@@ -207,23 +228,25 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
                 placeholder="Buscar unidade..."
                 lookupEntity="unidadesMedida"
                 onLookup={() => {
-                  onOpenLookup('unidadesMedida', (_id, display) => {
-                    setForm(prev => ({ ...prev, unidadeNome: display }))
+                  onOpenLookup('unidadesMedida', (id, display) => {
+                    setForm(prev => ({ ...prev, unidadeNome: display, unidadeId: id }))
                     setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
                   })
                 }}
-                onLookupMatch={(_id, display) => {
-                  setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome }))
+                onLookupMatch={(id, display) => {
+                  setForm(prev => ({ ...prev, unidadeNome: display || prev.unidadeNome, unidadeId: id || prev.unidadeId }))
                   setFieldErrors(prev => ({ ...prev, unidadeNome: '', unidadeId: '', unidade: '' }))
                 }}
               />
               <FormField
                 label="NCM"
+                disabled={isInactive}
                 value={form.ncm}
                 onChange={(v) => setForm({ ...form, ncm: v })}
               />
               <FormField
                 label="Preço Estimado"
+                disabled={isInactive}
                 value={form.precoEstimado}
                 onChange={(v) => setForm({ ...form, precoEstimado: v })}
               />
@@ -246,8 +269,15 @@ export default function EdicaoModal({ isOpen, onClose, produto, onSave, onOpenLo
 
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
-        onClose={handleClose}
-        title="Produto Atualizado!"
+        onClose={() => {
+          setFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Produto Reativado!' : 'Produto Atualizado!'}
         message={feedbackMessage}
         durationSeconds={3}
       />

@@ -10,7 +10,7 @@ import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, mapSolicitacaoFormToPayload, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import CadastroModal from './components/CadastroModal'
 import SolicitacaoDocumento, { type AberturaSolicitacao } from './documento/SolicitacaoDocumento'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Número', 'Departamento', 'Solicitante', 'Itens', 'Data', 'Status']
 
@@ -51,7 +51,7 @@ function SolicitacoesListagem() {
   const [abertura, setAbertura] = useState<AberturaSolicitacao | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL-2026-001' },
+    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL20260001' },
     {
       type: 'lookup', lookupEntity: 'departamentos',
       key: 'departamento',
@@ -71,7 +71,7 @@ function SolicitacoesListagem() {
     setAbertura({ acao, id })
   }
 
-  const handleOpenLookup = (entity: string, cb: (id: string, display: string) => void) => {
+  const handleOpenLookup = (entity: string, cb: (id: string, display: string, row?: any) => void) => {
     setLookupState({ open: true, entity, cb })
   }
 
@@ -127,7 +127,7 @@ function SolicitacoesListagem() {
         primaryLabel="Nova Solicitação"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('solicitacoes.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('solicitacoes.xlsx', CABECALHO, filtered, 'Solicitações')}
         count={filtered.length}
       />
 
@@ -154,8 +154,8 @@ function SolicitacoesListagem() {
         <LookupModal
           isOpen={lookupState.open}
           onClose={() => setLookupState({ ...lookupState, open: false })}
-          onSelect={(id, display) => {
-            lookupState.cb?.(id, display)
+          onSelect={(id, display, row) => {
+            lookupState.cb?.(id, display, row)
             setLookupState({ ...lookupState, open: false })
           }}
           entity={lookupState.entity as any}

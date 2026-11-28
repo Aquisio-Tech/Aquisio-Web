@@ -57,6 +57,8 @@ export type Departamento = {
   id: number
   codigo: string
   nome: string
+  gerente_id?: number | null
+  gerente_nome?: string | null
   status: boolean
   criado_em?: string
 }
@@ -76,6 +78,7 @@ export type Usuario = {
 
 export type Fornecedor = {
   id: number
+  codigo?: string | null
   razao_social: string
   nome_fantasia?: string | null
   tipo_documento?: string | null
@@ -86,6 +89,7 @@ export type Fornecedor = {
   fornecedor_matriz_id?: number | null
   matriz?: {
     id: number
+    codigo?: string | null
     razao_social: string
     nome_fantasia?: string | null
     cnpj?: string | null
@@ -93,6 +97,7 @@ export type Fornecedor = {
   } | null
   categorias?: Array<{
     id: number
+    codigo?: string | null
     nome?: string
     descricao?: string
     reservada?: boolean
@@ -115,7 +120,9 @@ export type Fornecedor = {
 
 export type Categoria = {
   id: number
+  codigo?: string | null
   nome: string
+  reservada?: boolean
   status: boolean
   produtos_vinculados?: number
 }
@@ -130,6 +137,7 @@ export type CondicaoPagamento = {
 
 export type UnidadeMedida = {
   id: number
+  codigo?: string | null
   sigla: string
   descricao?: string | null
   tipo?: string | null
@@ -145,11 +153,19 @@ export type Produto = {
   ncm?: string | null
   status: boolean
   categoria?: Categoria
+  unidades?: Array<{
+    id: number
+    principal?: boolean
+    unidade_medida?: UnidadeMedida
+    unidadeMedida?: UnidadeMedida
+  }>
 }
 
 export type SolicitacaoProduto = {
   id: number
+  exercicio?: number
   numero: number
+  codigo?: string
   departamento_solicitante_id: number
   usuario_solicitante_id: number
   gerente_responsavel_id?: number | null
@@ -164,7 +180,9 @@ export type SolicitacaoProduto = {
 
 export type Cotacao = {
   id: number
+  exercicio?: number
   numero: number
+  codigo?: string
   solicitacao_produto_id: number
   comprador_responsavel_id: number
   data_abertura?: string | null
@@ -178,6 +196,7 @@ export type Cotacao = {
   empresa?: { razao_social?: string; nome_fantasia?: string | null }
   origens?: Array<Record<string, unknown>>
   solicitacao_numero?: number
+  solicitacao_exercicio?: number
   total_convidados?: number
   total_respostas?: number
   itens?: Array<Record<string, unknown>>
@@ -186,13 +205,16 @@ export type Cotacao = {
 
 export type OrdemCompra = {
   id: number
+  exercicio?: number
   numero: number
+  codigo?: string
   cotacao_id?: number | null
   solicitacao_produto_id: number
   fornecedor_id: number
   comprador_responsavel_id: number
   aprovador_id?: number | null
   condicao_pagamento_id: number
+  data_emissao?: string | null
   valor_total?: number
   status: string
   observacao?: string | null
@@ -212,9 +234,16 @@ export type NotaFiscal = {
   valor_produtos?: number
   valor_impostos?: number
   valor_frete?: number
+  valor_desconto?: number
+  valor_seguro?: number
+  taxas_adicionais?: number
+  peso?: number
   data_entrada?: string
   natureza_operacao?: string
+  observacao?: string | null
+  protocolo_autorizacao?: string | null
   status: string
+  xml_path?: string | null
   xml_hash_sha256?: string
   fornecedor?: Fornecedor
   itens?: Array<Record<string, unknown>>

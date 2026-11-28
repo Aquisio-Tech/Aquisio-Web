@@ -191,6 +191,22 @@ button.btn-primary,
   cursor: not-allowed;
 }
 
+.btn-exportar__icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  filter: var(--filter-muted);
+}
+
+.btn-exportar:hover:not(:disabled) .btn-exportar__icon {
+  filter: var(--filter-primary);
+}
+
+.superadmin-page .btn-exportar__icon,
+.saas-page .btn-exportar__icon {
+  filter: var(--filter-primary);
+}
+
 .btn-danger {
   display: inline-flex;
   align-items: center;

@@ -30,18 +30,20 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
 
   useEffect(() => {
     if (isOpen && departamento) {
       setForm({
         nome: departamento.nome,
-        gerenteResponsavel: '',
-        gerenteNome: departamento.gerenteResponsavel,
+        gerenteResponsavel: departamento.gerenteResponsavelId || '',
+        gerenteNome: departamento.gerenteResponsavel === '—' ? '' : departamento.gerenteResponsavel,
         status: departamento.status || 'Ativo',
       })
       setError('')
       setFieldErrors({})
       setFeedbackOpen(false)
+      setJustActivated(false)
     }
   }, [isOpen, departamento])
 
@@ -51,8 +53,8 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
     if (departamento) {
       setForm({
         nome: departamento.nome,
-        gerenteResponsavel: '',
-        gerenteNome: departamento.gerenteResponsavel,
+        gerenteResponsavel: departamento.gerenteResponsavelId || '',
+        gerenteNome: departamento.gerenteResponsavel === '—' ? '' : departamento.gerenteResponsavel,
         status: departamento.status || 'Ativo',
       })
     }
@@ -70,7 +72,10 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
     if (!form.nome) errors.nome = 'Campo obrigatório'
 
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmOpen(false)
+      return
+    }
     try {
       setLoading(true)
       setError('')
@@ -81,20 +86,26 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
       
       await onSave(departamento.id, {
         nome: form.nome,
+        gerenteResponsavelId: form.gerenteResponsavel || undefined,
         gerenteResponsavel: form.gerenteNome || '—',
         status: targetStatus as any,
       })
 
       setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setFeedbackMessage(`O Departamento "${form.nome}" foi inativado.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setFeedbackMessage(`O Departamento "${form.nome}" foi reativado.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setFeedbackMessage(`O Departamento "${form.nome}" foi reativado com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setFeedbackMessage(`Os dados do Departamento "${form.nome}" foram atualizados com sucesso.`)
       }
       setFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -102,6 +113,8 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
       setLoading(false)
     }
   }
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -124,10 +137,12 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
             </button>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
@@ -140,6 +155,7 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
               <FormField
                 label="Nome do Departamento"
                 required
+                disabled={isInactive}
                 error={fieldErrors.nome}
                 value={form.nome}
                 onChange={(v) => {
@@ -150,6 +166,7 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
               <FormField
                 label="Gerente Responsável"
                 type="lookup"
+                disabled={isInactive}
                 value={form.gerenteNome}
                 onChange={(v) => setForm({ ...form, gerenteNome: v })}
                 placeholder="Buscar gerente (opcional)..."
@@ -180,8 +197,15 @@ export default function EdicaoModal({ isOpen, onClose, departamento, onSave, onO
 
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
-        onClose={handleClose}
-        title="Departamento Atualizado!"
+        onClose={() => {
+          setFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Departamento Reativado!' : 'Departamento Atualizado!'}
         message={feedbackMessage}
         durationSeconds={3}
       />

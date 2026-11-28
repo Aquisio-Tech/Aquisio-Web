@@ -8,7 +8,7 @@ import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { OrdensCompraService } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
-import { exportarCsv } from '../../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Nº Ordem', 'Fornecedor', 'Cód. Fornecedor', 'Data', 'Valor Total', 'Status']
 
@@ -40,7 +40,7 @@ function OrdensCompraAutorizacoes() {
   const [selectedOC, setSelectedOC] = useState<OrdemCompra | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC-2026-001' },
+    { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC20260001' },
     {
       type: 'lookup', lookupEntity: 'fornecedores',
       key: 'fornecedor',
@@ -123,7 +123,7 @@ function OrdensCompraAutorizacoes() {
       <ActionBar
         onReload={loadData}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('autorizacoes-ordens-compra.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('autorizacoes-ordens-compra.xlsx', CABECALHO, filtered, 'Autorizações OC')}
         count={filtered.length}
       />
 

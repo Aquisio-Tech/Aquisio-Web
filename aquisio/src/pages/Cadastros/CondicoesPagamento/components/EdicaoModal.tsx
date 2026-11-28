@@ -29,6 +29,7 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
 
   useEffect(() => {
     if (isOpen && condicao) {
@@ -41,6 +42,7 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
       setError('')
       setFieldErrors({})
       setFeedbackOpen(false)
+      setJustActivated(false)
     }
   }, [isOpen, condicao])
 
@@ -70,7 +72,10 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
     if (!form.qtdParcelas) errors.qtdParcelas = 'Campo obrigatório'
     if (!form.diasParcelas) errors.diasParcelas = 'Campo obrigatório'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmOpen(false)
+      return
+    }
 
     try {
       setLoading(true)
@@ -89,14 +94,19 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
 
       setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setFeedbackMessage(`A condição de pagamento "${form.descricao}" foi inativada.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setFeedbackMessage(`A condição de pagamento "${form.descricao}" foi reativada.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setFeedbackMessage(`A condição de pagamento "${form.descricao}" foi reativada com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setFeedbackMessage(`Os dados da condição de pagamento "${form.descricao}" foram atualizados com sucesso.`)
       }
       setFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -104,6 +114,8 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
       setLoading(false)
     }
   }
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -126,10 +138,12 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
             </button>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
@@ -142,6 +156,7 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
               <FormField
                 label="Descrição"
                 required
+                disabled={isInactive}
                 error={fieldErrors.descricao}
                 value={form.descricao}
                 onChange={(v) => {
@@ -152,6 +167,7 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
               <FormField
                 label="Quantidade de Parcelas"
                 required
+                disabled={isInactive}
                 error={fieldErrors.qtdParcelas}
                 type="number"
                 value={form.qtdParcelas}
@@ -163,6 +179,7 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
               <FormField
                 label="Dias das Parcelas"
                 required
+                disabled={isInactive}
                 error={fieldErrors.diasParcelas}
                 value={form.diasParcelas}
                 onChange={(v) => {
@@ -189,8 +206,15 @@ export default function EdicaoModal({ isOpen, onClose, condicao, onSave, onHisto
 
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
-        onClose={handleClose}
-        title="Condição de Pagamento Atualizada!"
+        onClose={() => {
+          setFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Condição de Pagamento Reativada!' : 'Condição de Pagamento Atualizada!'}
         message={feedbackMessage}
         durationSeconds={3}
       />

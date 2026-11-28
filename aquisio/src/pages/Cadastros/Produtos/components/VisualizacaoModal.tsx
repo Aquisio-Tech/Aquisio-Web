@@ -31,7 +31,7 @@ export default function VisualizacaoModal({ isOpen, onClose, produto, onShowHist
             <FormField label="Código" value={produto.codigo} onChange={() => {}} disabled />
             <FormField label="Status" value={produto.status} onChange={() => {}} disabled />
             <FormField label="Descrição" value={produto.descricao} onChange={() => {}} disabled />
-            <FormField label="Categoria" value={produto.categoriaId ? `CAT-${String(produto.categoriaId).padStart(3, '0')}` : produto.categoria} description={produto.categoriaId ? produto.categoria : undefined} disabled />
+            <FormField label="Categoria" value={produto.categoriaCodigo || (produto.categoriaId ? `CAT${String(produto.categoriaId).padStart(3, '0')}` : produto.categoria)} description={produto.categoriaId ? produto.categoria : undefined} disabled />
           </div>
         </AccordionSection>
 

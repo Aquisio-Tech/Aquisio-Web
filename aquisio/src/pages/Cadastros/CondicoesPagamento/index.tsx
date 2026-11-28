@@ -9,7 +9,7 @@ import { mapCondicaoToView, mapCondicaoFormToPayload, type CondicaoPagamentoView
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Código', 'Descrição', 'Parcelas', 'Dias', 'Status']
 
@@ -49,7 +49,7 @@ function CondicoesPagamento() {
   const [selectedCondicao, setSelectedCondicao] = useState<CondicaoPagamento | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: CP-01' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: CP001' },
     { type: 'text', key: 'descricao', label: 'Descrição', placeholder: 'Descrição da condição...' },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
@@ -105,7 +105,7 @@ function CondicoesPagamento() {
         primaryLabel="Cadastrar Condição"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('condicoes-de-pagamento.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('condicoes-de-pagamento.xlsx', CABECALHO, filtered, 'Condições')}
         count={filtered.length}
       />
 

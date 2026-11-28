@@ -15,7 +15,7 @@ import IconeFornecedores from '../../../assets/iconeFornecedores.svg'
 import IconeBarras from '../../../assets/iconeBarras.svg'
 import IconeOrdensCompra from '../../../assets/iconeOrdensCompra.svg'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const STATUS_OPTIONS = [
   { value: 'aberta', label: 'Aberta' },
@@ -62,7 +62,7 @@ function Cotacoes() {
   }, [])
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: COT-2026-041' },
+    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: COT20260001' },
     {
       type: 'lookup', lookupEntity: 'fornecedores', key: 'fornecedor', label: 'Fornecedor', placeholder: 'Buscar fornecedor...',
       onLookup: (_val, cb) => setLookupState({ open: true, entity: 'fornecedores', cb }),
@@ -150,7 +150,7 @@ function Cotacoes() {
         primaryLabel="Nova Cotação"
         onPrimary={() => setAbertura({ acao: 'criar' })}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('cotacoes.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('cotacoes.xlsx', CABECALHO, filtered, 'Cotações')}
         count={filtered.length}
       />
 

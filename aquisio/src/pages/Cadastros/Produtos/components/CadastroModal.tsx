@@ -73,6 +73,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         categoria: form.categoriaNome,
         categoriaId: form.categoriaId,
         unidade: form.unidadeNome,
+        unidadeId: form.unidadeId,
         ncm: form.ncm,
         precoEstimado: form.precoEstimado || 'R$ 0,00',
         status: form.status,

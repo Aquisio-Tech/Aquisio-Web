@@ -158,10 +158,10 @@ export default function CadastroModal({ isOpen, onClose, onSave, perfilOptions, 
                 error={fieldErrors.matricula}
                 value={form.matricula}
                 onChange={(v) => {
-                  setForm({ ...form, matricula: v })
+                  setForm({ ...form, matricula: v.replace(/-/g, '').toUpperCase() })
                   if (fieldErrors.matricula) setFieldErrors(prev => ({ ...prev, matricula: '' }))
                 }}
-                placeholder="Gerada automaticamente"
+                placeholder="Opcional (ex: US001)"
               />
               <FormField label="Status" value="Ativo" disabled />
               <FormField

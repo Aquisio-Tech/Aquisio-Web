@@ -4,6 +4,16 @@ import IconeExcluir from '../../assets/iconeExcluir.svg'
 import IconeEmail from '../../assets/iconeEmail.svg'
 import IconeVisualizar from '../../assets/iconeVisualizar.svg'
 import IconeAtualizar from '../../assets/iconeAtualizar.svg'
+import BotaoExportar from '../BotaoExportar'
+import { exportarTabelaXlsx, type ValorCelulaPlanilha } from '../../utils/exportarPlanilha'
+
+export interface ExportarListaConfig<T> {
+  nomeArquivo: string
+  nomeAba?: string
+  rotulo?: string
+  cabecalho: string[]
+  linha: (linha: T, indice: number) => ValorCelulaPlanilha[]
+}
 
 export interface ColunaLista<T> {
   chave: string
@@ -43,6 +53,8 @@ interface ListaFilhaProps<T> {
   /** Linhas canceladas ficam escondidas por padrão, com um filtro para mostrar. */
   estaCancelada?: (linha: T) => boolean
   ferramentas?: ReactNode
+  /** Quando informado, exibe o botão Exportar para baixar as linhas visíveis em .xlsx. */
+  exportar?: ExportarListaConfig<T>
   vazio?: ReactNode
   /** Desliga seleção e ações de alteração (documento travado). */
   somenteLeitura?: boolean
@@ -81,6 +93,7 @@ export default function ListaFilha<T>({
   acoesLote = [],
   estaCancelada,
   ferramentas,
+  exportar,
   vazio,
   somenteLeitura = false,
 }: ListaFilhaProps<T>) {
@@ -108,11 +121,26 @@ export default function ListaFilha<T>({
 
   const alternarTodos = () => setSelecionados(todosMarcados ? new Set() : new Set(idsSelecionaveis))
 
+  const podeExportar = Boolean(exportar && visiveis.length > 0)
+
+  const handleExportar = () => {
+    if (!exportar) return
+    exportarTabelaXlsx(
+      exportar.nomeArquivo,
+      exportar.cabecalho,
+      visiveis.map((linha) => exportar.linha(linha, linhas.indexOf(linha))),
+      exportar.nomeAba ?? 'Dados',
+    )
+  }
+
   return (
     <div className="doc-lista">
-      {(ferramentas || totalCancelados > 0) && (
+      {(ferramentas || podeExportar || totalCancelados > 0) && (
         <div className="doc-lista__ferramentas">
-          <div className="doc-lista__ferramentas-acoes">{ferramentas}</div>
+          <div className="doc-lista__ferramentas-acoes">
+            {ferramentas}
+            {podeExportar && <BotaoExportar onClick={handleExportar} rotulo={exportar?.rotulo} />}
+          </div>
           {totalCancelados > 0 && (
             <label className="doc-lista__filtro">
               <input type="checkbox" checked={mostrarCancelados} onChange={(e) => setMostrarCancelados(e.target.checked)} />

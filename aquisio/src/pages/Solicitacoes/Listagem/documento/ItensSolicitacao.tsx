@@ -77,6 +77,20 @@ export default function ItensSolicitacao({
             </button>
           )
         }
+        exportar={{
+          nomeArquivo: `${doc.codigo.toLowerCase()}-itens.xlsx`,
+          nomeAba: 'Itens',
+          cabecalho: ['Nº', 'Código', 'Produto', 'Categoria', 'Unidade', 'Quantidade', 'Observação'],
+          linha: (i, n) => [
+            n + 1,
+            i.produtoCodigo || '—',
+            i.produtoNome,
+            i.categoria || '—',
+            i.unidade || 'UN',
+            i.quantidade,
+            i.observacao || '—',
+          ],
+        }}
         colunas={[
           { chave: 'n', titulo: 'Nº', largura: '56px', render: (_i, n) => n + 1 },
           {

@@ -50,7 +50,7 @@ export default function IlustracaoDocumentos() {
       role="img"
       aria-label="Quatro folhas em cascata: solicitação autorizada, cotação com três propostas, ordem de compra de 26.250 reais e nota fiscal lançada"
     >
-      <Folha x={8} y={8} codigo="SOL-2026-089" titulo="Solicitação">
+      <Folha x={8} y={8} codigo="SOL20260089" titulo="Solicitação">
         <text x="16" y="68" className="ill-detalhe">
           TI, 5 notebooks
         </text>
@@ -63,7 +63,7 @@ export default function IlustracaoDocumentos() {
         </g>
       </Folha>
 
-      <Folha x={8 + PASSO_X} y={8 + PASSO_Y} codigo="COT-2026-042" titulo="Cotação">
+      <Folha x={8 + PASSO_X} y={8 + PASSO_Y} codigo="COT20260042" titulo="Cotação">
         <text x="16" y="68" className="ill-detalhe">
           3 propostas
         </text>
@@ -74,14 +74,14 @@ export default function IlustracaoDocumentos() {
         <rect x="136" y="50" width="72" height="8" rx="4" className="ill-linha" />
       </Folha>
 
-      <Folha x={8 + PASSO_X * 2} y={8 + PASSO_Y * 2} codigo="OC-2026-019" titulo="Ordem de compra">
+      <Folha x={8 + PASSO_X * 2} y={8 + PASSO_Y * 2} codigo="OC20260019" titulo="Ordem de compra">
         <text x="16" y="68" className="ill-valor">
           R$ 26.250,00
         </text>
         <Linhas x={16} y={92} larguras={[64, 50, 68, 40]} />
       </Folha>
 
-      <Folha x={8 + PASSO_X * 3} y={8 + PASSO_Y * 3} codigo="NF 000418" titulo="Nota fiscal">
+      <Folha x={8 + PASSO_X * 3} y={8 + PASSO_Y * 3} codigo="NF000418" titulo="Nota fiscal">
         <Linhas x={16} y={66} larguras={[150, 120, 136]} />
         <rect x="16" y="118" width="44" height="22" rx="4" className="ill-etiqueta" />
         <text x="38" y="133" textAnchor="middle" className="ill-etiqueta-texto">

@@ -5,8 +5,10 @@ import AccordionSection from '../../../../components/AccordionSection'
 import StatusPill from '../../../../components/StatusPill'
 import IconeBarras from '../../../../assets/iconeBarras.svg'
 import IconeOrdensCompra from '../../../../assets/iconeOrdensCompra.svg'
+import BotaoExportar from '../../../../components/BotaoExportar'
 import type { CotacaoView as Cotacao } from '../../../../services/viewMappers'
 import { CotacoesService } from '../../../../services/apiServices'
+import { baixarXlsx } from '../../../../utils/exportarPlanilha'
 import '../../../Solicitacoes/Listagem/components/style.css'
 
 interface ComparacaoModalProps {
@@ -67,6 +69,53 @@ export default function ComparacaoModal({
 
   const vencedorAtual = fornecedores.find((f) => f.isVencedor)
 
+  const handleExportarComparativo = () => {
+    baixarXlsx(`${cotacao.codigo.toLowerCase()}-comparativo.xlsx`, [
+      {
+        nome: 'Resumo Fornecedores',
+        cabecalho: ['Fornecedor', 'Status Convite', 'Proposta Enviada', 'Valor Total', 'Vencedor'],
+        linhas: fornecedores.map((f) => [
+          f.nome,
+          f.status.toUpperCase(),
+          f.hasProposta ? 'Sim' : 'Não',
+          f.hasProposta ? moeda(f.total) : 'Sem proposta',
+          f.isVencedor ? 'Sim' : 'Não',
+        ]),
+      },
+      {
+        nome: 'Detalhamento Itens',
+        cabecalho: [
+          'Produto',
+          'Qtd. Solicitada',
+          ...fornecedores.flatMap((f) => [
+            `${f.nome} - Preço Unit.`,
+            `${f.nome} - Subtotal`,
+            `${f.nome} - Prazo (dias)`,
+          ]),
+        ],
+        linhas: itemsComparativos.map((item) => [
+          item.produto,
+          item.qtd,
+          ...fornecedores.flatMap((f) => {
+            const prop = propostas.find(
+              (p) => String(p.fornecedor_id) === String(f.id) && String(p.cotacao_item_id) === String(item.id),
+            )
+            if (!prop || prop.preco_unitario === null || prop.preco_unitario === undefined) {
+              return ['Não cotado', '—', '—']
+            }
+            const unitario = Number(prop.preco_unitario)
+            const qtdOfertada = Number(prop.quantidade_disponivel ?? item.qtd)
+            return [
+              moeda(unitario),
+              moeda(unitario * qtdOfertada),
+              prop.prazo_entrega !== null && prop.prazo_entrega !== undefined ? Number(prop.prazo_entrega) : '—',
+            ]
+          }),
+        ]),
+      },
+    ])
+  }
+
   const handleChooseWinner = async (fornecedorId: string, fornecedorNome: string) => {
     try {
       setLoadingWinner(fornecedorId)
@@ -88,10 +137,16 @@ export default function ComparacaoModal({
       onClose={onClose}
       icon={IconeBarras}
       title={`Mapa Comparativo de Propostas — ${cotacao.codigo}`}
-      secondaryLabel="Fechar"
-      onSecondary={onClose}
       width="1050px"
       className="solicitacao-modal"
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '8px', flexWrap: 'wrap' }}>
+          <BotaoExportar rotulo="Exportar Planilha" onClick={handleExportarComparativo} />
+          <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={onClose}>
+            Fechar
+          </button>
+        </div>
+      }
     >
       {/* Resumo de Proposta Vencedora e Ação de Gerar OC */}
       {vencedorAtual && (

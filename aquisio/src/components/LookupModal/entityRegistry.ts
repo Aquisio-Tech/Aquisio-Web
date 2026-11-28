@@ -1,4 +1,5 @@
 import { LookupEntityConfig, LookupRow } from './types'
+import { codigoDocumento } from '../DocumentoModal/formatos'
 import {
   CategoriasService,
   CondicoesPagamentoService,
@@ -47,184 +48,192 @@ function configWithRows(base: Omit<LookupEntityConfig, 'rows'>, loadRows: () => 
 }
 
 /**
- * Padroniza o código de negócio de qualquer entidade do sistema.
- * Ex: Usuários -> US-001, Fornecedores -> FOR-001, Categorias -> CAT-001,
- *     Produtos -> P-001, Departamentos -> TI ou DEP-001, Condições -> CP-01.
+ * Padroniza o código de negócio de qualquer entidade do sistema (sem hífen).
+ * Ex: Usuários -> US001, Fornecedores/Transportadoras -> FOR001, Categorias -> CAT001,
+ *     Produtos -> PRD001, Unidades -> UM001, Departamentos -> TI ou DEP001, Condições -> CP001.
  */
 export function formatSystemCode(
   entityKey: string,
-  item: { id?: unknown; codigo?: unknown; matricula?: unknown; numero?: unknown; sigla?: unknown; [key: string]: unknown }
+  item: { id?: unknown; codigo?: unknown; matricula?: unknown; numero?: unknown; exercicio?: unknown; sigla?: unknown; [key: string]: unknown }
 ): string {
   const rawId = item.id !== undefined && item.id !== null ? String(item.id).replace(/\D/g, '') : ''
   const numId = rawId ? parseInt(rawId, 10) : 1
   const padded3 = String(numId).padStart(3, '0')
-  const padded2 = String(numId).padStart(2, '0')
 
   switch (entityKey) {
     case 'usuarios':
     case 'compradores': {
       const mat = String(item.matricula || item.codigo || '').trim()
-      if (mat) {
-        return mat
+      if (/^(?:us|usr)-?(\d+)$/i.test(mat)) {
+        return `US${mat.replace(/\D/g, '').padStart(3, '0')}`
       }
-      return `US-${padded3}`
+      if (/^root-?(\d+)$/i.test(mat)) {
+        return `ROOT${mat.replace(/\D/g, '').padStart(3, '0')}`
+      }
+      if (mat) {
+        return mat.replace(/-/g, '').toUpperCase()
+      }
+      return `US${padded3}`
     }
 
     case 'fornecedores':
-    case 'fornecedores_convite': {
+    case 'fornecedores_convite':
+    case 'transportadoras': {
       const cod = String(item.codigo || '').trim()
-      if (/^for-?\d+$/i.test(cod) || /^f-?\d+$/i.test(cod)) {
+      if (/^(?:for|f|trp|transp)-?(\d+)$/i.test(cod)) {
         const digits = cod.replace(/\D/g, '')
-        return `FOR-${digits.padStart(3, '0')}`
+        return `FOR${digits.padStart(3, '0')}`
       }
       if (!cod || /^\d+$/.test(cod)) {
-        return `FOR-${padded3}`
+        return `FOR${padded3}`
       }
-      return cod.toUpperCase()
+      return cod.replace(/-/g, '').toUpperCase()
     }
 
     case 'categorias': {
       const cod = String(item.codigo || '').trim()
-      if (/^cat-?\d+$/i.test(cod)) {
+      if (/^cat-?(\d+)$/i.test(cod)) {
         const digits = cod.replace(/\D/g, '')
-        return `CAT-${digits.padStart(3, '0')}`
+        return `CAT${digits.padStart(3, '0')}`
       }
       if (!cod || /^\d+$/.test(cod)) {
-        return `CAT-${padded3}`
+        return `CAT${padded3}`
       }
-      return cod.toUpperCase()
+      return cod.replace(/-/g, '').toUpperCase()
     }
 
     case 'produtos': {
       const cod = String(item.codigo || '').trim()
-      if (/^p-?\d+$/i.test(cod)) {
+      if (/^(?:prd|prod|p)-?(\d+)$/i.test(cod)) {
         const digits = cod.replace(/\D/g, '')
-        return `P-${digits.padStart(3, '0')}`
+        return `PRD${digits.padStart(3, '0')}`
       }
       if (!cod || /^\d+$/.test(cod)) {
-        return `P-${padded3}`
+        return `PRD${padded3}`
       }
-      return cod
+      return cod.replace(/-/g, '').toUpperCase()
     }
 
     case 'departamentos': {
       const cod = String(item.codigo || '').trim()
-      if (cod && !/^\d+$/.test(cod)) {
-        return cod.toUpperCase()
+      if (/^dep-?(\d+)$/i.test(cod)) {
+        return `DEP${cod.replace(/\D/g, '').padStart(3, '0')}`
       }
-      return `DEP-${padded3}`
+      if (cod && !/^\d+$/.test(cod)) {
+        return cod.replace(/-/g, '').toUpperCase()
+      }
+      return `DEP${padded3}`
     }
 
     case 'unidadesMedida': {
-      const sigla = String(item.sigla || item.codigo || '').trim()
-      return sigla ? sigla.toUpperCase() : 'UN'
+      const cod = String(item.codigo || '').trim()
+      if (/^um-?(\d+)$/i.test(cod)) {
+        return `UM${cod.replace(/\D/g, '').padStart(3, '0')}`
+      }
+      if (cod && !/^\d+$/.test(cod)) {
+        return cod.replace(/-/g, '').toUpperCase()
+      }
+      return `UM${padded3}`
     }
 
     case 'condicoes':
     case 'condicoes_pagamento':
     case 'condicoesPagamento': {
       const cod = String(item.codigo || '').trim()
-      if (/^cp-?\d+$/i.test(cod)) {
+      if (/^cp-?(\d+)$/i.test(cod)) {
         const digits = cod.replace(/\D/g, '')
-        return `CP-${digits.padStart(2, '0')}`
+        return `CP${digits.padStart(3, '0')}`
       }
       if (!cod || /^\d+$/.test(cod)) {
-        return `CP-${padded2}`
+        return `CP${padded3}`
       }
-      return cod.toUpperCase()
+      return cod.replace(/-/g, '').toUpperCase()
     }
 
     case 'ordens': {
-      const num = String(item.numero || item.codigo || '').trim()
-      if (num) return num.startsWith('OC-') ? num : `OC-${num}`
-      return `OC-${padded3}`
+      const cod = String(item.codigo || '').trim()
+      if (cod && !/^\d+$/.test(cod)) return cod.replace(/-/g, '').toUpperCase()
+      return codigoDocumento('OC', item.numero ?? cod ?? numId, item.exercicio, item.data_emissao, item.criado_em)
     }
 
     case 'cotacoes': {
-      const num = String(item.numero || item.codigo || '').trim()
-      if (num) return num.startsWith('COT-') ? num : `COT-${num}`
-      return `COT-${padded3}`
+      const cod = String(item.codigo || '').trim()
+      if (cod && !/^\d+$/.test(cod)) return cod.replace(/-/g, '').toUpperCase()
+      return codigoDocumento('COT', item.numero ?? cod ?? numId, item.exercicio, item.data_abertura, item.criado_em)
     }
 
-    case 'solicitacoes': {
-      const num = String(item.numero || item.codigo || '').trim()
-      if (num) return num.startsWith('SOL-') ? num : `SOL-${num}`
-      return `SOL-${padded3}`
+    case 'solicitacoes':
+    case 'solicitacoes_aprovadas': {
+      const cod = String(item.codigo || '').trim()
+      if (cod && !/^\d+$/.test(cod)) return cod.replace(/-/g, '').toUpperCase()
+      return codigoDocumento('SOL', item.numero ?? cod ?? numId, item.exercicio, item.criado_em)
     }
 
     default:
-      return String(item.codigo || (rawId ? `REG-${padded3}` : ''))
+      return String(item.codigo || (rawId ? `REG${padded3}` : '')).replace(/-/g, '')
   }
+}
+
+function normalizarCodigoDigitado(inputLower: string, inputDigits: string): string | null {
+  if (/^(?:us|usr)-?\d+$/i.test(inputLower)) return `us${inputDigits.padStart(3, '0')}`
+  if (/^f(?:or)?-?\d+$/i.test(inputLower)) return `for${inputDigits.padStart(3, '0')}`
+  if (/^cat-?\d+$/i.test(inputLower)) return `cat${inputDigits.padStart(3, '0')}`
+  if (/^(?:prd|prod|p)-?\d+$/i.test(inputLower)) return `prd${inputDigits.padStart(3, '0')}`
+  if (/^um-?\d+$/i.test(inputLower)) return `um${inputDigits.padStart(3, '0')}`
+  if (/^dep-?\d+$/i.test(inputLower)) return `dep${inputDigits.padStart(3, '0')}`
+  if (/^cp-?\d+$/i.test(inputLower)) return `cp${inputDigits.padStart(3, '0')}`
+  return null
 }
 
 /**
  * Normaliza e verifica se uma linha do registro corresponde ao texto digitado ou selecionado.
- * Suporta busca por código padronizado (US-001), código solto (us1, us-1), ID numérico (1),
- * display ("US-001 - Nome") ou partes do nome.
+ * Suporta busca por código padronizado sem hífen (US001, PRD001, FOR001, SOL20260001),
+ * código abreviado ou legado com hífen (us1, us-1, p-1), sigla (UN) ou partes do nome.
  */
 export function isLookupMatch(row: LookupRow, input: string): boolean {
   if (!input || !input.trim()) return false
   const inputTrim = input.trim()
   const inputLower = inputTrim.toLowerCase()
+  const inputClean = inputLower.replace(/-/g, '')
   const inputDigits = inputTrim.replace(/\D/g, '')
 
-  const idLower = String(row.id ?? '').toLowerCase()
   const codLower = String(row.data?.codigo ?? '').toLowerCase()
+  const codClean = codLower.replace(/-/g, '')
+  const siglaLower = String(row.data?.sigla ?? '').toLowerCase()
   const displayLower = String(row.display ?? '').toLowerCase()
   const nomeLower = String(row.data?.nome ?? row.data?.descricao ?? row.data?.razao_social ?? '').toLowerCase()
 
-  // 1. Match direto exato (por código, display ou nome)
+  // 1. Match direto exato (por código, sigla, display ou nome)
   if (
-    codLower === inputLower ||
+    (codLower && (codLower === inputLower || codClean === inputClean)) ||
+    (siglaLower && siglaLower === inputLower) ||
     displayLower === inputLower ||
     nomeLower === inputLower
   ) {
     return true
   }
 
-  // 2. Prefixo de código (ex: "US-001 - Carlos", "TI - Tecnologia")
+  // 2. Prefixo de código ou sigla (ex: "US001 - Carlos", "TI - Tecnologia", "UN - Unidade")
   if (
-    (codLower && inputLower.startsWith(codLower + ' - ')) ||
-    (codLower && codLower.startsWith(inputLower + ' - '))
+    (codLower && (inputLower.startsWith(codLower + ' - ') || codLower.startsWith(inputLower + ' - '))) ||
+    (siglaLower && inputLower.startsWith(siglaLower + ' - '))
   ) {
     return true
   }
 
-  // 3. Normalização de variações de usuário: "us1", "us-1", "us01" -> "us-001"
-  if (/^us-?\d+$/i.test(inputLower)) {
-    const padded = `us-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded) {
-      return true
-    }
+  // 3. Normalização de variações abreviadas (us1, f1, cat1, p1, prd1, um1, dep1, cp1)
+  const padded = normalizarCodigoDigitado(inputLower, inputDigits)
+  if (padded && codClean === padded) {
+    return true
   }
 
-  // 4. Normalização de fornecedor: "f1", "f-1", "for-1" -> "for-001"
-  if (/^f(?:or)?-?\d+$/i.test(inputLower)) {
-    const padded = `for-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded) {
-      return true
-    }
-  }
-
-  // 5. Normalização de categoria: "cat1", "cat-1" -> "cat-001"
-  if (/^cat-?\d+$/i.test(inputLower)) {
-    const padded = `cat-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded) {
-      return true
-    }
-  }
-
-  // 6. Normalização de produto: "p1", "p-1" -> "p-001"
-  if (/^p-?\d+$/i.test(inputLower)) {
-    const padded = `p-${inputDigits.padStart(3, '0')}`
-    if (codLower === padded) {
-      return true
-    }
-  }
-
-  // 7. Contém no display ou no nome (mínimo de 3 caracteres para evitar falsos positivos)
+  // 4. Contém no display ou no nome (mínimo de 3 caracteres para evitar falsos positivos)
   if (inputTrim.length >= 3) {
-    if (displayLower.includes(inputLower) || (nomeLower && nomeLower.includes(inputLower))) {
+    if (
+      displayLower.includes(inputLower) ||
+      displayLower.replace(/-/g, '').includes(inputClean) ||
+      (nomeLower && nomeLower.includes(inputLower))
+    ) {
       return true
     }
   }
@@ -239,54 +248,40 @@ export function findLookupMatch(rows: LookupRow[], inputValue: string): LookupRo
   if (!inputValue || !inputValue.trim()) return undefined
   const inputTrim = inputValue.trim()
   const inputLower = inputTrim.toLowerCase()
+  const inputClean = inputLower.replace(/-/g, '')
   const inputDigits = inputTrim.replace(/\D/g, '')
 
-  // 1. Direct exact matches por código, display ou nome
+  // 1. Direct exact matches por código, sigla, display ou nome
   let match = rows.find((r) => {
     const codLower = String(r.data?.codigo ?? '').toLowerCase()
+    const siglaLower = String(r.data?.sigla ?? '').toLowerCase()
     const displayLower = String(r.display ?? '').toLowerCase()
     const nomeLower = String(r.data?.nome ?? r.data?.descricao ?? r.data?.razao_social ?? '').toLowerCase()
 
     return (
-      (codLower && codLower === inputLower) ||
+      (codLower && (codLower === inputLower || codLower.replace(/-/g, '') === inputClean)) ||
+      (siglaLower && siglaLower === inputLower) ||
       (displayLower && displayLower === inputLower) ||
       (nomeLower && nomeLower === inputLower)
     )
   })
   if (match) return match
 
-  // 2. Starts with code prefix (ex: "US-001 - Carlos", "TI - Tecnologia")
+  // 2. Starts with code or sigla prefix (ex: "US001 - Carlos", "TI - Tecnologia", "UN - Unidade")
   match = rows.find((r) => {
     const codLower = String(r.data?.codigo ?? '').toLowerCase()
-    return codLower && (inputLower.startsWith(codLower + ' - ') || inputLower === codLower)
+    const siglaLower = String(r.data?.sigla ?? '').toLowerCase()
+    return (
+      (codLower && (inputLower.startsWith(codLower + ' - ') || inputLower === codLower)) ||
+      (siglaLower && inputLower.startsWith(siglaLower + ' - '))
+    )
   })
   if (match) return match
 
-  // 3. Normalização de "us1", "us-1", "us01" -> "US-001"
-  if (/^us-?\d+$/i.test(inputLower)) {
-    const padded = `us-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
-    if (match) return match
-  }
-
-  // 4. Normalização de "f1", "f-1", "for-1" -> "FOR-001"
-  if (/^f(?:or)?-?\d+$/i.test(inputLower)) {
-    const padded = `for-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
-    if (match) return match
-  }
-
-  // 5. Normalização de "cat1", "cat-1" -> "CAT-001"
-  if (/^cat-?\d+$/i.test(inputLower)) {
-    const padded = `cat-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
-    if (match) return match
-  }
-
-  // 6. Normalização de "p1", "p-1" -> "P-001"
-  if (/^p-?\d+$/i.test(inputLower)) {
-    const padded = `p-${inputDigits.padStart(3, '0')}`
-    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase() === padded)
+  // 3. Normalização de códigos curtos (us1, f1, cat1, p1, prd1, um1, dep1, cp1)
+  const padded = normalizarCodigoDigitado(inputLower, inputDigits)
+  if (padded) {
+    match = rows.find((r) => String(r.data?.codigo ?? '').toLowerCase().replace(/-/g, '') === padded)
     if (match) return match
   }
 
@@ -297,9 +292,10 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
   unidadesMedida: configWithRows({
     entityKey: 'unidadesMedida',
     title: 'Buscar Unidade de Medida',
-    headers: ['Sigla', 'Descrição', 'Tipo', 'Status'],
-    searchPlaceholder: 'Buscar unidade por sigla, descrição ou tipo...',
+    headers: ['Código', 'Sigla', 'Descrição', 'Tipo', 'Status'],
+    searchPlaceholder: 'Buscar unidade por código, sigla, descrição ou tipo...',
     filters: [
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: UM001' },
       { key: 'sigla', label: 'Sigla', type: 'text', placeholder: 'Ex: UN' },
       { key: 'descricao', label: 'Descrição', type: 'text', placeholder: 'Descrição da unidade...' },
       { key: 'tipo', label: 'Tipo', type: 'text', placeholder: 'Ex: unidade' },
@@ -307,11 +303,12 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     ],
   }, async () => (await UnidadesMedidaService.list()).map((item): LookupRow => {
     const codigo = formatSystemCode('unidadesMedida', item)
+    const sigla = (item.sigla || 'UN').toUpperCase()
     return {
       id: String(item.id),
-      display: `${codigo} - ${item.descricao ?? ''}`,
-      cells: [codigo, item.descricao ?? '', item.tipo ?? '', statusLabel(item.status)],
-      data: { id: String(item.id), codigo, sigla: codigo, descricao: item.descricao ?? '', tipo: item.tipo ?? '', status: statusLabel(item.status) },
+      display: `${sigla} - ${item.descricao ?? ''}`,
+      cells: [codigo, sigla, item.descricao ?? '', item.tipo ?? '', statusLabel(item.status)],
+      data: { id: String(item.id), codigo, sigla, descricao: item.descricao ?? '', tipo: item.tipo ?? '', status: statusLabel(item.status) },
     }
   })),
 
@@ -321,7 +318,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Código', 'Descrição', 'Unidade', 'Categoria', 'Status'],
     searchPlaceholder: 'Buscar produto por código, descrição ou categoria...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: P-001' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: PRD001' },
       { key: 'descricao', label: 'Descrição', type: 'text', placeholder: 'Nome ou descrição...' },
       { key: 'categoria', label: 'Categoria', type: 'lookup', placeholder: 'Selecione a categoria...', nestedEntity: 'categorias', nestedTitle: 'Buscar Categoria' },
       { key: 'status', label: 'Status', type: 'select', options: statusOptions },
@@ -342,7 +339,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Código', 'Descrição', 'Status'],
     searchPlaceholder: 'Buscar categoria por código ou nome...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: CAT-001' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: CAT001' },
       { key: 'nome', label: 'Nome / Descrição', type: 'text', placeholder: 'Nome da categoria...' },
       { key: 'status', label: 'Status', type: 'select', options: statusOptions },
     ],
@@ -362,7 +359,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Código', 'Nome', 'Status'],
     searchPlaceholder: 'Buscar departamento por código, nome ou gerente...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: TI' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: TI ou DEP001' },
       { key: 'nome', label: 'Nome do Departamento', type: 'text', placeholder: 'Nome...' },
       { key: 'gerente', label: 'Gerente Responsável', type: 'lookup', placeholder: 'Selecione o gerente...', nestedEntity: 'usuarios', nestedTitle: 'Buscar Gerente' },
       { key: 'status', label: 'Status', type: 'select', options: statusOptions },
@@ -383,7 +380,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Código', 'Nome', 'Departamento', 'Perfil', 'Status'],
     searchPlaceholder: 'Buscar usuário por código, nome ou departamento...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: US-001' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: US001' },
       { key: 'nome', label: 'Nome Completo', type: 'text', placeholder: 'Nome...' },
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
       { key: 'perfil', label: 'Perfil', type: 'select', options: [{ value: '', label: 'Todos os Perfis' }, { value: 'administrador', label: 'Administrador' }, { value: 'comprador', label: 'Comprador' }, { value: 'gerente', label: 'Gerente' }, { value: 'contabilidade', label: 'Contabilidade' }, { value: 'usuario', label: 'Usuário' }] },
@@ -400,6 +397,8 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
         matricula: codigo,
         nome: item.nome,
         departamento: item.departamento?.nome ?? '',
+        departamento_id: item.departamento_id ? String(item.departamento_id) : '',
+        departamento_display: item.departamento ? `${formatSystemCode('departamentos', item.departamento)} - ${item.departamento.nome}` : '',
         perfil: item.perfil ?? 'usuario',
         status: statusLabel(item.status),
       },
@@ -412,7 +411,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Código', 'Nome', 'Departamento', 'Status'],
     searchPlaceholder: 'Buscar comprador por código ou nome...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: US-001' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: US001' },
       { key: 'nome', label: 'Nome Completo', type: 'text', placeholder: 'Nome...' },
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
     ],
@@ -451,7 +450,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Número OC', 'Fornecedor', 'Data Emissão', 'Valor Total', 'Status'],
     searchPlaceholder: 'Buscar ordem por número ou fornecedor...',
     filters: [
-      { key: 'numero', label: 'Número da OC', type: 'text', placeholder: 'Ex: OC-2024-001' },
+      { key: 'numero', label: 'Número da OC', type: 'text', placeholder: 'Ex: OC20260001' },
       { key: 'fornecedor', label: 'Fornecedor', type: 'lookup', placeholder: 'Selecione o fornecedor...', nestedEntity: 'fornecedores', nestedTitle: 'Buscar Fornecedor' },
       { key: 'status', label: 'Status', type: 'select', options: activeStatusOptions },
     ],
@@ -471,7 +470,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Número Cotação', 'Solicitante', 'Data Abertura', 'Status'],
     searchPlaceholder: 'Buscar cotação por número ou solicitante...',
     filters: [
-      { key: 'numero', label: 'Número Cotação', type: 'text', placeholder: 'Ex: COT-2024-089' },
+      { key: 'numero', label: 'Número Cotação', type: 'text', placeholder: 'Ex: COT20260001' },
       { key: 'usuario', label: 'Usuário Solicitante', type: 'lookup', placeholder: 'Selecione o solicitante...', nestedEntity: 'usuarios', nestedTitle: 'Buscar Usuário' },
       { key: 'status', label: 'Status', type: 'select', options: activeStatusOptions },
     ],
@@ -491,7 +490,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Número', 'Departamento', 'Solicitante', 'Data', 'Status'],
     searchPlaceholder: 'Buscar solicitação por número ou departamento...',
     filters: [
-      { key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL-2024-0101' },
+      { key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL20260001' },
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
       { key: 'solicitante', label: 'Solicitante', type: 'lookup', placeholder: 'Selecione o solicitante...', nestedEntity: 'usuarios', nestedTitle: 'Buscar Solicitante' },
       { key: 'status', label: 'Status', type: 'select', options: activeStatusOptions },
@@ -512,7 +511,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
     headers: ['Número', 'Departamento', 'Solicitante', 'Data', 'Status'],
     searchPlaceholder: 'Buscar solicitação aprovada...',
     filters: [
-      { key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL-2026-0101' },
+      { key: 'numero', label: 'Número da Solicitação', type: 'text', placeholder: 'Ex: SOL20260001' },
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
     ],
   }, async () => (await SolicitacoesService.list())
@@ -527,7 +526,35 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
       }
     })),
 
-  transportadoras: emptyConfig('transportadoras', 'Buscar Transportadora'),
+  transportadoras: configWithRows({
+    entityKey: 'transportadoras',
+    title: 'Buscar Transportadora',
+    headers: ['Código', 'Razão Social', 'Documento', 'Status'],
+    searchPlaceholder: 'Buscar transportadora por código (FOR00X), razão social ou CNPJ...',
+    filters: [
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: FOR001' },
+      { key: 'razao_social', label: 'Razão Social', type: 'text', placeholder: 'Razão social...' },
+      { key: 'cnpj', label: 'CNPJ', type: 'text', placeholder: 'CNPJ' },
+      { key: 'status', label: 'Status', type: 'select', options: statusOptions },
+    ],
+  }, async () => (await FornecedoresService.list())
+    .filter((item) => (item.categorias ?? []).some((c) => Boolean(c.reservada) || String(c.nome ?? '').trim().toLowerCase() === 'transportadora'))
+    .map((item): LookupRow => {
+      const codigo = formatSystemCode('fornecedores', item)
+      const documento = item.cnpj || item.cpf || '—'
+      return {
+        id: String(item.id),
+        display: `${codigo} - ${item.razao_social}`,
+        cells: [codigo, item.razao_social, documento, statusLabel(item.status)],
+        data: {
+          id: String(item.id),
+          codigo,
+          razao_social: item.razao_social,
+          cnpj: item.cnpj,
+          status: statusLabel(item.status),
+        },
+      }
+    })),
   ordensItens: configWithRows({
     entityKey: 'ordensItens',
     title: 'Buscar Item na Ordem de Compra',
@@ -555,7 +582,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
         if (Array.isArray(itens)) {
           itens.forEach((it: any, idx: number) => {
             const itemNum = String(it.id || idx + 1)
-            const prodNome = it.produto?.nome || it.produto_nome || it.descricao || `Item #${itemNum}`
+            const prodNome = it.produto?.nome || it.produto_nome || it.descricao || `Item ${itemNum}`
             const display = `${ocCodigo} - Item ${itemNum}: ${prodNome}`
             rows.push({
               id: String(it.id),
@@ -593,7 +620,7 @@ function supplierConfig(entityKey: string): LookupEntityConfig {
     headers: ['Código', 'Razão Social', 'Categorias', 'Documento', 'Status'],
     searchPlaceholder: 'Buscar fornecedor por código, razão social, categoria ou documento...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: FOR-001' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: FOR001' },
       { key: 'razao_social', label: 'Razão Social / Nome', type: 'text', placeholder: 'Nome ou razão...' },
       { key: 'categoria', label: 'Categoria', type: 'lookup', placeholder: 'Selecione a categoria...', nestedEntity: 'categorias', nestedTitle: 'Buscar Categoria' },
       { key: 'cnpj', label: 'CPF / CNPJ', type: 'text', placeholder: 'CPF ou CNPJ' },
@@ -629,7 +656,7 @@ function paymentConfig(entityKey: string): LookupEntityConfig {
     headers: ['Código', 'Descrição', 'Dias', 'Status'],
     searchPlaceholder: 'Buscar condição por código ou descrição...',
     filters: [
-      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: CP-01' },
+      { key: 'codigo', label: 'Código', type: 'text', placeholder: 'Ex: CP001' },
       { key: 'descricao', label: 'Descrição', type: 'text', placeholder: 'Descrição...' },
       { key: 'status', label: 'Status', type: 'select', options: statusOptions },
     ],
@@ -642,10 +669,6 @@ function paymentConfig(entityKey: string): LookupEntityConfig {
       data: { id: String(item.id), codigo, descricao: item.descricao, status: statusLabel(item.status) },
     }
   }))
-}
-
-function emptyConfig(entityKey: string, title: string): LookupEntityConfig {
-  return { entityKey, title, headers: ['Código', 'Descrição'], searchPlaceholder: 'Pesquisar...', filters: [], rows: [] }
 }
 
 export function inferEntityKey(title?: string): string | undefined {

@@ -107,10 +107,13 @@ export default function CadastroModal({ isOpen, onClose, onSave }: CadastroModal
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
               <FormField
                 label="Código"
+                error={fieldErrors.codigo}
                 value={form.codigo}
-                onChange={(v) => setForm({ ...form, codigo: v })}
-                placeholder="Gerado automaticamente"
-                disabled
+                onChange={(v) => {
+                  setForm({ ...form, codigo: v.replace(/-/g, '').toUpperCase() })
+                  if (fieldErrors.codigo) setFieldErrors(prev => ({ ...prev, codigo: '' }))
+                }}
+                placeholder="Opcional (ex: 30D ou CP001)"
               />
               <FormField label="Status" value="Ativo" disabled />
               <FormField

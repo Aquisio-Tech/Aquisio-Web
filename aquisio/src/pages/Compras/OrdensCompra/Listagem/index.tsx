@@ -12,7 +12,7 @@ import { OrdensCompraService, type OrdemCompra as OrdemCompraApi } from '../../.
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import OrdemDocumento, { type AberturaOrdem } from './documento/OrdemDocumento'
 import { baixarOrdemPdf } from './documento/ordemAdapter'
-import { exportarCsv } from '../../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../../utils/exportarPlanilha'
 
 // Os valores batem com os rótulos da coluna Status (antes eram "Emitida", "Aprovada"... e o filtro nunca encontrava nada).
 const STATUS_OPTIONS = [
@@ -64,7 +64,7 @@ function OrdensCompraListagem() {
   }
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC-2026-001' },
+    { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC20260001' },
     {
       type: 'lookup', lookupEntity: 'fornecedores', key: 'fornecedor', label: 'Fornecedor', placeholder: 'Buscar fornecedor...',
       onLookup: (_v, cb) => setLookupState({ open: true, entity: 'fornecedores', cb }),
@@ -126,7 +126,7 @@ function OrdensCompraListagem() {
         primaryLabel="Nova OC"
         onPrimary={() => setAbertura({ acao: 'criar' })}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('ordens-de-compra.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('ordens-de-compra.xlsx', CABECALHO, filtered, 'Ordens de Compra')}
         count={filtered.length}
       />
 

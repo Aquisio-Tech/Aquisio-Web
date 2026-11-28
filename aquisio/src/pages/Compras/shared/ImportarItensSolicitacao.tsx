@@ -84,7 +84,7 @@ export default function ImportarItensSolicitacao({
         const ja = new Set(idsJaIncluidos)
         const itens: ItemOrigemSelecionado[] = []
         for (const sol of detalhes) {
-          const codigo = codigoDocumento('SOL', sol.numero, sol.criado_em)
+          const codigo = sol.codigo ? sol.codigo.replace(/-/g, '') : codigoDocumento('SOL', sol.numero, sol.exercicio, sol.criado_em)
           for (const it of (sol.itens ?? []) as Raw[]) {
             const itemId = Number(it.id)
             if (!itemId || ja.has(itemId)) continue
@@ -281,7 +281,7 @@ export default function ImportarItensSolicitacao({
                   type="search"
                   value={filtroSolicitacao}
                   onChange={(e) => setFiltroSolicitacao(e.target.value)}
-                  placeholder="Ex: SOL-2026..."
+                  placeholder="Ex: SOL20260001..."
                 />
                 <button
                   type="button"

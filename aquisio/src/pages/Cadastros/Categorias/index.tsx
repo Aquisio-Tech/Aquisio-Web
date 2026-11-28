@@ -10,7 +10,7 @@ import { mapCategoriaToView, mapCategoriaFormToPayload, type CategoriaView as Ca
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Código', 'Nome', 'Produtos Vinculados', 'Status']
 
@@ -51,7 +51,7 @@ function Categorias() {
   const [selectedCat, setSelectedCat] = useState<Categoria | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: CAT-01' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: CAT001' },
     { type: 'text', key: 'nome', label: 'Nome da Categoria', placeholder: 'Nome da categoria...' },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
@@ -110,7 +110,7 @@ function Categorias() {
         primaryLabel="Cadastrar Categoria"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('categorias.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('categorias.xlsx', CABECALHO, filtered, 'Categorias')}
         count={filtered.length}
       />
 

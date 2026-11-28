@@ -11,7 +11,7 @@ import { mapProdutoToView, mapProdutoFormToPayload, type ProdutoView as Produto 
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Código', 'Descrição', 'Categoria', 'Unidade', 'NCM', 'Status']
 
@@ -52,7 +52,7 @@ function Produtos() {
   const [selectedProd, setSelectedProd] = useState<Produto | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: P-001' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: PRD001' },
     { type: 'text', key: 'descricao', label: 'Descrição', placeholder: 'Descrição do produto...' },
     {
       type: 'lookup', lookupEntity: 'categorias',
@@ -128,7 +128,7 @@ function Produtos() {
         primaryLabel="Cadastrar Produto"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('produtos.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('produtos.xlsx', CABECALHO, filtered, 'Produtos')}
         count={filtered.length}
       />
 

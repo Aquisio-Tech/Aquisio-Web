@@ -15,6 +15,9 @@ import { FornecedoresService } from '../../../services/apiServices'
 import { lerXmlNFe, importarXmlNFe, type NFeExtraida } from '../../../services/nfeService'
 import { useSession } from '../../../hooks/useSession'
 import { maskCnpj, onlyDigits } from '../../../utils/masks'
+import { exportarTabelaXlsx } from '../../../utils/exportarPlanilha'
+
+const CABECALHO_ITENS_NFE = ['Item', 'Descrição', 'NCM', 'CFOP', 'Quantidade', 'Valor Unit.', 'Subtotal']
 
 /** "2026-11-04T09:12:00-03:00" → "04/11/2026" (a data vem crua do XML). */
 function dataEmissaoBR(valor: string): string {
@@ -193,6 +196,26 @@ function ImportarNFe() {
         primaryLabel="Selecionar Arquivo XML"
         primaryIcon={IconeImportacao}
         onPrimary={handleFileSelect}
+        secondaryLabel={xmlData && itemRows.length > 0 ? 'Exportar' : undefined}
+        onSecondary={
+          xmlData && itemRows.length > 0
+            ? () =>
+                exportarTabelaXlsx(
+                  `nfe-${xmlData.numero || 'xml'}-itens.xlsx`,
+                  CABECALHO_ITENS_NFE,
+                  xmlData.itens.map((item, idx) => [
+                    item.numero || idx + 1,
+                    item.descricao,
+                    item.ncm || '—',
+                    item.cfop || '—',
+                    item.quantidade,
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.preco_unitario),
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.subtotal),
+                  ]),
+                  'Itens NF-e',
+                )
+            : undefined
+        }
         onReload={() => {
           if (selectedFile) {
             void processFile(selectedFile)
@@ -321,7 +344,7 @@ function ImportarNFe() {
           <AccordionSection title="3. Itens Identificados no XML" defaultOpen={true} badge={`${itemRows.length} item(ns)`}>
             <div style={{ paddingTop: '6px' }}>
               <DataTable
-                headers={['Item', 'Descrição', 'NCM', 'CFOP', 'Quantidade', 'Valor Unit.', 'Subtotal']}
+                headers={CABECALHO_ITENS_NFE}
                 rows={itemRows}
               />
             </div>

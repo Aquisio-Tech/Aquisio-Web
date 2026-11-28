@@ -105,6 +105,27 @@ export default function ItensNota({
             </button>
           )
         }
+        exportar={{
+          nomeArquivo: `nf-${(nota.numero || nota.id).toLowerCase()}-itens.xlsx`,
+          nomeAba: 'Itens',
+          cabecalho: ['Nº XML', 'Descrição na Nota', 'Código Produto', 'Produto Vinculado', 'Quantidade', 'Unidade', 'V. Unitário', 'IPI (%)', 'Subtotal', 'Ordem de Compra', 'Situação'],
+          linha: (i) => {
+            const ref = i.ocItemId ? contexto?.referencias[i.ocItemId] : undefined
+            return [
+              i.numeroXml,
+              i.descricao,
+              i.produtoCodigo || '—',
+              i.produtoId ? i.produtoNome : 'Produto não identificado',
+              i.quantidade,
+              i.unidade,
+              moeda(i.precoUnitario),
+              i.aliquotaIpi,
+              moeda(i.subtotal),
+              !i.ocItemId ? '—' : ref ? `${ref.ordemCodigo} (item ${ref.numeroNaOrdem})` : `Item de ordem #${i.ocItemId}`,
+              i.ocItemId ? 'Lançado' : 'Não lançado',
+            ]
+          },
+        }}
         colunas={[
           { chave: 'n', titulo: 'Nº', largura: '56px', render: (i) => i.numeroXml },
           {

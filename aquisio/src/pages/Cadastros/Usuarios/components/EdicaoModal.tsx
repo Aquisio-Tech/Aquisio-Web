@@ -54,6 +54,7 @@ export default function EdicaoModal({
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [saveFeedbackOpen, setSaveFeedbackOpen] = useState(false)
   const [saveFeedbackMsg, setSaveFeedbackMsg] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [departamentosList, setDepartamentosList] = useState<DepartamentoOptionItem[]>(departamentos || [])
 
@@ -102,6 +103,7 @@ export default function EdicaoModal({
     setResetConfirmOpen(false)
     setFeedbackOpen(false)
     setSaveFeedbackOpen(false)
+    setJustActivated(false)
   }
 
   const handleClose = () => {
@@ -126,7 +128,10 @@ export default function EdicaoModal({
     if (!form.departamentoId) errors.departamentoId = 'Campo obrigatório'
     if (!form.perfil) errors.perfil = 'Campo obrigatório'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmOpen(false)
+      return
+    }
 
     try {
       setLoading(true)
@@ -146,15 +151,21 @@ export default function EdicaoModal({
         perfil: form.perfil,
         status: targetStatus,
       })
+      setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setSaveFeedbackMsg(`O usuário "${form.nome}" foi inativado com sucesso.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setSaveFeedbackMsg(`O usuário "${form.nome}" foi reativado com sucesso.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setSaveFeedbackMsg(`O usuário "${form.nome}" foi reativado com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setSaveFeedbackMsg(`Os dados do usuário "${form.nome}" foram atualizados com sucesso.`)
       }
       setSaveFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -170,6 +181,8 @@ export default function EdicaoModal({
       label: `${d.codigo} - ${d.nome}`,
     })),
   ]
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -194,20 +207,22 @@ export default function EdicaoModal({
               <button
                 type="button"
                 className="ui-modal__btn ui-modal__btn--secondary"
-                onClick={onClose}
+                onClick={handleClose}
                 disabled={loading}
               >
                 Fechar
               </button>
-              <button
-                type="button"
-                className="ui-modal__btn ui-modal__btn--primary"
-                onClick={handleSubmit}
-                disabled={loading}
-              >
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button
+                  type="button"
+                  className="ui-modal__btn ui-modal__btn--primary"
+                  onClick={handleSubmit}
+                  disabled={loading}
+                >
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
@@ -220,6 +235,7 @@ export default function EdicaoModal({
               <FormField
                 label="Nome"
                 required
+                disabled={isInactive}
                 error={fieldErrors.nome}
                 value={form.nome}
                 onChange={(v) => {
@@ -230,6 +246,7 @@ export default function EdicaoModal({
               <FormField
                 label="E-mail"
                 required
+                disabled={isInactive}
                 error={fieldErrors.email}
                 value={form.email}
                 onChange={(v) => {
@@ -245,6 +262,7 @@ export default function EdicaoModal({
               <FormField
                 label="Departamento"
                 required
+                disabled={isInactive}
                 error={fieldErrors.departamentoId || fieldErrors.departamento}
                 type="lookup"
                 value={form.departamentoNome}
@@ -263,23 +281,27 @@ export default function EdicaoModal({
                   })
                 }}
                 onLookupMatch={(id) => {
-                  setForm((prev) => ({ ...prev, departamentoId: id }))
-                  setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
+                  if (id) {
+                    setForm((prev) => ({ ...prev, departamentoId: id }))
+                    setFieldErrors(prev => ({ ...prev, departamentoId: '', departamento: '' }))
+                  }
                 }}
               />
               <FormField
-                label="Perfil" required error={fieldErrors.perfil}
+                label="Perfil" required disabled={isInactive} error={fieldErrors.perfil}
                 type="select" value={form.perfil}
                 onChange={(v) => {
                   setForm({ ...form, perfil: v })
                   if (fieldErrors.perfil) setFieldErrors(prev => ({ ...prev, perfil: '' }))
                 }} options={perfilOptions}
               />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', gridColumn: '1 / -1' }}>
-                <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setResetConfirmOpen(true)} style={{ width: 'fit-content' }}>
-                  Gerar Nova Senha Aleatória
-                </button>
-              </div>
+              {!isInactive && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', gridColumn: '1 / -1' }}>
+                  <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setResetConfirmOpen(true)} style={{ width: 'fit-content' }}>
+                    Gerar Nova Senha Aleatória
+                  </button>
+                </div>
+              )}
             </div>
           </AccordionSection>
         </div>
@@ -335,8 +357,15 @@ export default function EdicaoModal({
 
       <SuccessFeedbackModal
         isOpen={saveFeedbackOpen}
-        onClose={handleClose}
-        title="Usuário Atualizado!"
+        onClose={() => {
+          setSaveFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Usuário Reativado!' : 'Usuário Atualizado!'}
         message={saveFeedbackMsg}
       />
     </>

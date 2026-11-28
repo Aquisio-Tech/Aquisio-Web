@@ -137,7 +137,7 @@ export function mapearOrdem(raw: OrdemCompra, lista: CondicaoPagamento[], base?:
   const aceiteFornecedor = rawAceite === null || rawAceite === undefined ? null : Boolean(rawAceite)
   return {
     id: String(raw.id),
-    codigo: codigoDocumento('OC', raw.numero, r.data_emissao, raw.criado_em),
+    codigo: raw.codigo ? raw.codigo.replace(/-/g, '') : codigoDocumento('OC', raw.numero, raw.exercicio, r.data_emissao, raw.criado_em),
     status,
     aceiteFornecedor,
     cotacaoId: texto(raw.cotacao_id),
@@ -163,10 +163,10 @@ export async function carregarOrdem(id: string, base?: OrdemCompra | null): Prom
   if (!detalhe.fornecedorNome && detalhe.fornecedorId) {
     detalhe.fornecedorNome = await FornecedoresService.getById(detalhe.fornecedorId).then((f) => f.razao_social).catch(() => '')
   }
-  // Mostra o número da cotação de origem (COT-2026-040), não o id interno.
+  // Mostra o número padronizado sem hífen da cotação de origem (COT20260040), não o id interno.
   if (detalhe.cotacaoId) {
     detalhe.cotacaoCodigo = await CotacoesService.getById(detalhe.cotacaoId)
-      .then((c) => codigoDocumento('COT', c.numero, c.data_abertura, c.criado_em))
+      .then((c) => (c.codigo ? c.codigo.replace(/-/g, '') : codigoDocumento('COT', c.numero, c.exercicio, c.data_abertura, c.criado_em)))
       .catch(() => detalhe.cotacaoCodigo)
   }
   return detalhe
@@ -248,7 +248,7 @@ export async function baixarOrdemPdf(id: string, codigo?: string): Promise<void>
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${(codigo || `oc-${id}`).toLowerCase()}.pdf`
+  a.download = `${(codigo || `oc${id}`).toLowerCase()}.pdf`
   document.body.appendChild(a)
   a.click()
   a.remove()

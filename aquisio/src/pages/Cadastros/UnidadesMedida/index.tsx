@@ -9,7 +9,7 @@ import { mapUnidadeToView, mapUnidadeFormToPayload, type UnidadeMedidaView as Un
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Código', 'Sigla', 'Descrição', 'Status']
 
@@ -49,7 +49,7 @@ function UnidadesMedida() {
   const [selectedUnidade, setSelectedUnidade] = useState<UnidadeMedida | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: UM-001' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: UM001' },
     { type: 'text', key: 'sigla', label: 'Sigla', placeholder: 'Ex: UN' },
     { type: 'text', key: 'descricao', label: 'Descrição', placeholder: 'Descrição da unidade...' },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
@@ -107,7 +107,7 @@ function UnidadesMedida() {
         primaryLabel="Cadastrar Unidade"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('unidades-de-medida.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('unidades-de-medida.xlsx', CABECALHO, filtered, 'Unidades')}
         count={filtered.length}
       />
 

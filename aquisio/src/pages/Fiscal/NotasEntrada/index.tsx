@@ -14,7 +14,7 @@ import { NotasEntradaService, type NotaFiscal } from '../../../services/apiServi
 import { mapNotaToView, type NotaEntradaView as NotaEntrada } from '../../../services/viewMappers'
 import NotaDocumento, { type AberturaNota } from './documento/NotaDocumento'
 import { ROTULO_SITUACAO, TIPO_SITUACAO, baixarXml, type SituacaoNota } from './documento/notaAdapter'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Número', 'Série', 'Ordem', 'Fornecedor', 'Itens', 'Emissão', 'Valor', 'Situação']
 
@@ -182,7 +182,7 @@ function NotasEntradaListagem() {
         primaryIcon={IconeImportacao}
         onPrimary={() => navigate('/notas-fiscais/importar')}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('notas-de-entrada.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('notas-de-entrada.xlsx', CABECALHO, filtered, 'Notas de Entrada')}
         count={filtered.length}
       />
 

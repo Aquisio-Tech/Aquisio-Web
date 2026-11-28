@@ -13,6 +13,7 @@ import type {
 } from './apiServices'
 import { maskCep, maskTelefone } from '../utils/masks'
 import { formatSystemCode } from '../components/LookupModal/entityRegistry'
+import { codigoDocumento } from '../components/DocumentoModal/formatos'
 
 // ---------------------------------------------------------------------------
 // Mapeamento API (snake_case) -> View (camelCase usado pelas telas/modais).
@@ -40,6 +41,7 @@ export type DepartamentoView = {
   id: string
   codigo: string
   nome: string
+  gerenteResponsavelId?: string
   gerenteResponsavel: string
   status: 'Ativo' | 'Inativo'
 }
@@ -80,8 +82,10 @@ export type ProdutoView = {
   codigo: string
   descricao: string
   unidade: string
+  unidadeId?: string
   categoria: string
   categoriaId?: string
+  categoriaCodigo?: string
   ncm?: string
   precoEstimado?: string
   status: 'Ativo' | 'Inativo'
@@ -91,6 +95,7 @@ export type CategoriaView = {
   id: string
   codigo: string
   nome: string
+  reservada?: boolean
   produtosVinculados?: number
   status: 'Ativo' | 'Inativo'
 }
@@ -190,18 +195,24 @@ export function mapUsuarioFormToPayload(data: Record<string, unknown>): Record<s
 export function mapDepartamentoToView(d: Departamento): DepartamentoView {
   return {
     id: String(d.id),
-    codigo: d.codigo,
+    codigo: formatSystemCode('departamentos', d),
     nome: d.nome,
-    gerenteResponsavel: '—',
+    gerenteResponsavelId: d.gerente_id ? String(d.gerente_id) : undefined,
+    gerenteResponsavel: d.gerente_nome || '—',
     status: statusLabel(d.status),
   }
 }
 
 export function mapDepartamentoFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
-  if (data.codigo) payload.codigo = data.codigo
+  if (data.codigo) payload.codigo = String(data.codigo).replace(/-/g, '').trim().toUpperCase()
   if (data.nome) payload.nome = data.nome
+  const gerenteId = Number(data.gerenteResponsavelId ?? data.gerente_responsavel_id ?? data.gerenteResponsavel)
+  if (Number.isInteger(gerenteId) && gerenteId > 0) {
+    payload.gerente_responsavel_id = gerenteId
+  }
   if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  else if (typeof data.status === 'boolean') payload.status = data.status
   return payload
 }
 
@@ -271,13 +282,17 @@ export function mapFornecedorFormToPayload(data: Record<string, unknown>): Recor
 // --- Produtos ----------------------------------------------------------
 
 export function mapProdutoToView(p: Produto): ProdutoView {
+  const principal = p.unidades?.find((u) => u.principal) ?? p.unidades?.[0]
+  const unidadeObj = principal?.unidade_medida ?? principal?.unidadeMedida
   return {
     id: String(p.id),
-    codigo: p.codigo,
+    codigo: formatSystemCode('produtos', p),
     descricao: p.nome,
-    unidade: 'UN',
+    unidade: unidadeObj?.sigla ?? 'UN',
+    unidadeId: unidadeObj?.id ? String(unidadeObj.id) : undefined,
     categoria: p.categoria?.nome ?? '',
     categoriaId: p.categoria_id ? String(p.categoria_id) : undefined,
+    categoriaCodigo: p.categoria ? formatSystemCode('categorias', p.categoria) : undefined,
     ncm: p.ncm ?? undefined,
     status: statusLabel(p.status),
   }
@@ -292,8 +307,16 @@ export function mapProdutoFormToPayload(data: Record<string, unknown>): Record<s
   }
   if (data.categoriaId) payload.categoria_id = Number(data.categoriaId)
   else if (data.categoria_id) payload.categoria_id = Number(data.categoria_id)
+  const unidadeId = Number(data.unidadeId ?? data.unidade_medida_id)
+  if (Number.isInteger(unidadeId) && unidadeId > 0) {
+    payload.unidade_medida_id = unidadeId
+  }
+  if (data.unidade) {
+    payload.unidade_sigla = String(data.unidade).trim()
+  }
   if (data.ncm) payload.ncm = soDigitos(String(data.ncm))
   if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  else if (typeof data.status === 'boolean') payload.status = data.status
   return payload
 }
 
@@ -304,6 +327,7 @@ export function mapCategoriaToView(c: Categoria, _index = 0): CategoriaView {
     id: String(c.id),
     codigo: formatSystemCode('categorias', c),
     nome: c.nome,
+    reservada: Boolean(c.reservada),
     produtosVinculados: c.produtos_vinculados ?? 0,
     status: statusLabel(c.status),
   }
@@ -313,38 +337,66 @@ export function mapCategoriaFormToPayload(data: Record<string, unknown>): Record
   const payload: Record<string, unknown> = {}
   if (data.nome) payload.nome = data.nome
   if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  else if (typeof data.status === 'boolean') payload.status = data.status
   return payload
 }
 
 // --- Condições de pagamento --------------------------------------------
 
 export function mapCondicaoToView(c: CondicaoPagamento): CondicaoPagamentoView {
+  const diasMedio = c.dias_medio !== null && c.dias_medio !== undefined ? Number(c.dias_medio) : 0
+  const desc = String(c.descricao ?? '')
+  const matchParcelado = desc.match(/(\d+(?:\s*\/\s*\d+)+)/)
+  let qtdParcelas = 1
+  let diasParcelas = String(Math.round(diasMedio))
+  if (matchParcelado) {
+    const partes = matchParcelado[1].split('/').map((s) => s.trim()).filter(Boolean)
+    qtdParcelas = partes.length
+    diasParcelas = partes.join('/')
+  } else if (diasMedio <= 0) {
+    qtdParcelas = 1
+    diasParcelas = '0'
+  }
+
   return {
     id: String(c.id),
-    codigo: c.codigo,
+    codigo: formatSystemCode('condicoesPagamento', c),
     descricao: c.descricao,
-    prazoMedio: c.dias_medio ?? undefined,
+    prazoMedio: diasMedio,
+    qtdParcelas,
+    diasParcelas,
     status: statusLabel(c.status),
   }
 }
 
 export function mapCondicaoFormToPayload(data: Record<string, unknown>): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
-  if (data.codigo) payload.codigo = data.codigo
+  if (data.codigo) payload.codigo = String(data.codigo).replace(/-/g, '').trim().toUpperCase()
   if (data.descricao) payload.descricao = data.descricao
-  if (data.qtdParcelas !== undefined || data.dias_medio !== undefined) {
-    payload.dias_medio = Number(data.qtdParcelas ?? data.dias_medio ?? 0)
+  if (data.dias_medio !== undefined) {
+    payload.dias_medio = Number(data.dias_medio)
+  } else if (data.diasParcelas !== undefined && String(data.diasParcelas).trim() !== '') {
+    const nums = String(data.diasParcelas)
+      .split(/[\/,;]+/)
+      .map((s) => Number(s.trim()))
+      .filter((n) => !Number.isNaN(n) && n >= 0)
+    if (nums.length > 0) {
+      payload.dias_medio = Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2))
+    }
+  } else if (data.qtdParcelas !== undefined) {
+    payload.dias_medio = Number(data.qtdParcelas ?? 0)
   }
   if (data.status === 'Ativo' || data.status === 'Inativo') payload.status = data.status === 'Ativo'
+  else if (typeof data.status === 'boolean') payload.status = data.status
   return payload
 }
 
 // --- Unidades de medida -------------------------------------------------
 
-export function mapUnidadeToView(u: UnidadeMedida, index = 0): UnidadeMedidaView {
+export function mapUnidadeToView(u: UnidadeMedida, _index = 0): UnidadeMedidaView {
   return {
     id: String(u.id),
-    codigo: `UM-${String(index + 1).padStart(3, '0')}`,
+    codigo: formatSystemCode('unidadesMedida', u),
     nome: u.descricao ?? u.sigla,
     descricao: u.descricao ?? u.sigla,
     simbolo: u.sigla,
@@ -449,13 +501,6 @@ function moedaBR(valor: number | string | null | undefined): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number.isNaN(n) ? 0 : n)
 }
 
-/** Ano do próprio documento (antes usava o ano corrente: em 2027 a COT-2026-001 viraria COT-2027-001). */
-function anoDocumento(...datas: Array<string | null | undefined>): number {
-  const data = datas.find(Boolean)
-  const ano = data ? Number(String(data).slice(0, 4)) : NaN
-  return Number.isInteger(ano) && ano > 1900 ? ano : new Date().getFullYear()
-}
-
 function numeroBR(valor: number | string | null | undefined, digitos = 6): string {
   const n = typeof valor === 'string' ? Number(valor) : Number(valor ?? 0)
   return String(Number.isNaN(n) ? 0 : n).padStart(digitos, '0')
@@ -506,7 +551,7 @@ export function mapSolicitacaoItemToView(i: Record<string, unknown>): Solicitaca
 export function mapSolicitacaoToView(s: SolicitacaoProduto): SolicitacaoView {
   return {
     id: String(s.id),
-    codigo: `SOL-${anoDocumento(s.criado_em)}-${numeroBR(s.numero, 3)}`,
+    codigo: s.codigo ? s.codigo.replace(/-/g, '') : codigoDocumento('SOL', s.numero, s.exercicio, s.criado_em),
     departamento: s.departamento_nome ?? '',
     departamentoId: String(s.departamento_solicitante_id ?? ''),
     solicitante: s.solicitante_nome ?? '',
@@ -562,7 +607,7 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
 
   return {
     id: String(c.id),
-    codigo: `COT-${anoDocumento(c.data_abertura, c.criado_em)}-${numeroBR(c.numero, 3)}`,
+    codigo: c.codigo ? c.codigo.replace(/-/g, '') : codigoDocumento('COT', c.numero, c.exercicio, c.data_abertura, c.criado_em),
     comprador: c.comprador_nome,
     empresa: c.empresa?.nome_fantasia || c.empresa?.razao_social || c.empresa_nome,
     periodo: [c.data_abertura ? dataBR(c.data_abertura) : '', c.data_encerramento ? dataBR(c.data_encerramento) : '']
@@ -578,7 +623,7 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
       ...item,
       codigo: item.produto_codigo ?? item.codigo,
       unidade: item.unidade_sigla ?? item.unidade,
-      origem: item.origem ?? item.solicitacao_numero,
+      origem: item.origem ?? (item.solicitacao_numero ? codigoDocumento('SOL', item.solicitacao_numero, item.solicitacao_exercicio, c.criado_em) : undefined),
     })),
     fornecedores: (c.fornecedores ?? []).filter((fornecedor): fornecedor is Record<string, unknown> => typeof fornecedor === 'object' && fornecedor !== null),
     propostas,
@@ -589,11 +634,13 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
 export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
   return {
     id: String(o.id),
-    codigo: `OC-${anoDocumento((o as { data_emissao?: string }).data_emissao, o.criado_em)}-${numeroBR(o.numero, 3)}`,
+    codigo: o.codigo ? o.codigo.replace(/-/g, '') : codigoDocumento('OC', o.numero, o.exercicio, o.data_emissao, o.criado_em),
     comprador: (o as { comprador_responsavel?: { nome?: string }; compradorResponsavel?: { nome?: string } }).comprador_responsavel?.nome
       ?? (o as { compradorResponsavel?: { nome?: string } }).compradorResponsavel?.nome,
     fornecedor: o.fornecedor?.razao_social ?? '',
-    fornecedorCodigo: o.fornecedor_id ? formatSystemCode('fornecedores', { id: o.fornecedor_id }) : '—',
+    fornecedorCodigo: o.fornecedor
+      ? formatSystemCode('fornecedores', o.fornecedor)
+      : (o.fornecedor_id ? formatSystemCode('fornecedores', { id: o.fornecedor_id }) : '—'),
     data: dataBR(o.criado_em),
     valor: moedaBR(o.valor_total),
     status: STATUS_OC[o.status] ?? 'Aberto',
@@ -606,6 +653,12 @@ export function mapOrdemCompraToView(o: OrdemCompra): OrdemCompraView {
 export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
   const ocs = (n.ordens_compra || (n as any).ordensCompra || []) as any[]
   const rawItens = (n.itens ?? []) as any[]
+  const formatarOc = (oc: any): string => {
+    if (!oc) return '—'
+    if (oc.codigo) return String(oc.codigo).replace(/-/g, '')
+    if (oc.numero) return codigoDocumento('OC', oc.numero, oc.exercicio, oc.data_emissao, oc.criado_em)
+    return `OC${oc.id}`
+  }
 
   const mappedItens = rawItens.map((item, index) => {
     const q = parseFloat(String(item.quantidade ?? item.quantidadeXml ?? 0)) || 0
@@ -614,8 +667,8 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
     const imp = parseFloat(String(item.valor_impostos ?? item.valorImpostos ?? 0)) || 0
     const desc = item.descricao || item.produto?.nome || item.produto_nome || item.produtoXml || '—'
     const ocItem = item.ordem_compra_item || item.ordemCompraItem
-    const ocItemNome = ocItem ? `Item #${ocItem.id}` : (item.ordem_compra_item_id ? `OC Item #${item.ordem_compra_item_id}` : (item.itemOcVinculado || '—'))
-    const ocNome = ocs.length > 0 ? (ocs[0].numero ? `OC-${anoDocumento(ocs[0].data_emissao, ocs[0].criado_em)}-${numeroBR(ocs[0].numero, 3)}` : `#${ocs[0].id}`) : (item.ocVinculada || '—')
+    const ocItemNome = ocItem ? `Item ${ocItem.id}` : (item.ordem_compra_item_id ? `OC Item ${item.ordem_compra_item_id}` : (item.itemOcVinculado || '—'))
+    const ocNome = ocs.length > 0 ? formatarOc(ocs[0]) : (item.ocVinculada || '—')
     const isLancado = Boolean(item.ordem_compra_item_id || item.itemOcVinculadoId || item.status === 'Lançado' || item.status === 'Conciliado')
 
     return {
@@ -661,8 +714,8 @@ export function mapNotaToView(n: NotaFiscal): NotaEntradaView {
     serie: n.serie,
     ordemCompra: (() => {
       if (ocs.length === 0) return '—'
-      // Mesmo formato da listagem de ordens (OC-2026-017).
-      return ocs.map((oc: any) => oc.numero ? `OC-${anoDocumento(oc.data_emissao, oc.criado_em)}-${numeroBR(oc.numero, 3)}` : `#${oc.id}`).join(', ')
+      // Mesmo formato padronizado sem hífen da listagem de ordens (OC20260001).
+      return ocs.map(formatarOc).join(', ')
     })(),
     fornecedor: n.fornecedor?.razao_social ?? '',
     cnpjFornecedor: n.fornecedor?.cnpj ?? undefined,

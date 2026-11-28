@@ -66,6 +66,22 @@ export default function ItensCotacao({ doc, onAbrirItem, onImportar, onAlterarEm
             </button>
           )
         }
+        exportar={{
+          nomeArquivo: `${doc.codigo.toLowerCase()}-itens.xlsx`,
+          nomeAba: 'Itens',
+          cabecalho: ['Nº', 'Código', 'Produto', 'Solicitação Origem', 'Origem Extra', 'Quantidade', 'Unidade', 'Condição Sugerida', 'Prazo Sugerido (dias)'],
+          linha: (i, n) => [
+            n + 1,
+            i.codigo || '—',
+            i.nome,
+            i.solicitacaoNumero || '—',
+            i.origens.length > 1 ? `+${i.origens.length - 1} solicitação(ões)` : '—',
+            i.quantidade,
+            i.unidade || 'UN',
+            i.condicaoRotulo || '—',
+            i.prazo ?? '—',
+          ],
+        }}
         colunas={[
           { chave: 'n', titulo: 'Nº', largura: '56px', render: (_i, n) => n + 1 },
           {

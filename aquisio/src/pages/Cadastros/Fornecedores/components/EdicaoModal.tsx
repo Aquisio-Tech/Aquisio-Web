@@ -102,6 +102,7 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
       setCepMessage(''); setCnpjMessage('')
       setFieldErrors({})
       setConfirmOpen(false)
+      setJustActivated(false)
       setFeedbackOpen(false)
     }
   }, [isOpen, fornecedor])
@@ -173,6 +174,7 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
 
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
 
   const handleFeedbackClose = () => {
     setFeedbackOpen(false)
@@ -209,14 +211,19 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
 
       setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setFeedbackMessage(`O fornecedor "${form.razaoSocial}" foi inativado.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setFeedbackMessage(`O fornecedor "${form.razaoSocial}" foi reativado.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setFeedbackMessage(`O fornecedor "${form.razaoSocial}" foi reativado com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setFeedbackMessage(`Os dados do fornecedor "${form.razaoSocial}" foram atualizados com sucesso.`)
       }
       setFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -230,6 +237,8 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
     newCats.splice(idx, 1)
     setForm({ ...form, categorias: newCats })
   }
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -252,14 +261,17 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
             </button>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
       >
+        <fieldset disabled={isInactive} style={{ border: 'none', padding: 0, margin: 0, opacity: isInactive ? 0.72 : 1 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <AccordionSection title="1. Identificação e Dados Gerais" defaultOpen={true}>
             <div className="fornecedor-form-grid" style={{ paddingTop: '6px' }}>
@@ -346,6 +358,7 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
             </div>
           </AccordionSection>
         </div>
+        </fieldset>
 
         {(cnpjMessage || cepMessage || cnpjLoading || cepLoading) && (
           <div aria-live="polite" role={cnpjMessage || cepMessage ? 'alert' : 'status'} style={{ color: cnpjMessage || cepMessage ? '#ef4444' : '#64748b', marginTop: '10px', fontSize: '13px' }}>
@@ -368,8 +381,15 @@ export default function EdicaoModal({ isOpen, onClose, fornecedor, onSave, onOpe
 
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
-        onClose={handleClose}
-        title="Fornecedor Atualizado!"
+        onClose={() => {
+          setFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Fornecedor Reativado!' : 'Fornecedor Atualizado!'}
         message={feedbackMessage}
         durationSeconds={3}
       />

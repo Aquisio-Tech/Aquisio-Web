@@ -86,7 +86,7 @@ export function mapearSolicitacao(raw: SolicitacaoProduto, base?: SolicitacaoPro
 
   return {
     id: String(raw.id),
-    codigo: codigoDocumento('SOL', numeroSol, criadoEm),
+    codigo: raw.codigo ? raw.codigo.replace(/-/g, '') : codigoDocumento('SOL', numeroSol, raw.exercicio ?? b.exercicio, criadoEm),
     numero: numeroSol,
     status: normalizarStatusSolicitacao(raw.status ?? b.status),
     departamentoId: String(raw.departamento_solicitante_id ?? b.departamento_solicitante_id ?? ''),

@@ -53,14 +53,38 @@ export function somarDiasISO(iso: string, dias: number): string {
 }
 
 /**
- * Código de documento com o ANO DO PRÓPRIO DOCUMENTO.
- * (Os mappers antigos usavam o ano corrente: em 2027 a COT-2026-001 viraria COT-2027-001.)
+ * Código padronizado de documento sem hífen (ex.: SOL20260001, COT20260001, OC20260001),
+ * utilizando o exercício/ano do próprio documento.
  */
-export function codigoDocumento(prefixo: string, numeroDoc: unknown, ...datas: unknown[]): string {
-  const data = datas.find(Boolean)
-  const ano = data ? String(data).slice(0, 4) : String(new Date().getFullYear())
-  const num = String(Number(numeroDoc ?? 0) || 0).padStart(3, '0')
-  return `${prefixo}-${/^\d{4}$/.test(ano) ? ano : new Date().getFullYear()}-${num}`
+export function codigoDocumento(prefixo: string, numeroDoc: unknown, ...fontesExercicio: unknown[]): string {
+  const pref = String(prefixo ?? '').replace(/-/g, '').trim().toUpperCase()
+  if (typeof numeroDoc === 'string' && /^(?:SOL|COT|OC)-?\d{4}-?\d+$/i.test(numeroDoc.trim())) {
+    const m = numeroDoc.trim().match(/^(SOL|COT|OC)-?(\d{4})-?(\d+)$/i)!
+    return `${m[1].toUpperCase()}${m[2]}${m[3].padStart(4, '0')}`
+  }
+
+  const numBruto = Math.max(0, Math.trunc(Number(numeroDoc ?? 0) || 0))
+  // Evita duplicar o ano caso receba número legado no formato AAAANNNN (ex.: 20260001)
+  if (numBruto >= 19000000 && numBruto <= 21009999) {
+    const anoEmbutido = Math.trunc(numBruto / 10000)
+    const seq = numBruto % 10000
+    return `${pref}${anoEmbutido}${String(seq).padStart(4, '0')}`
+  }
+
+  let ano = new Date().getFullYear()
+  for (const fonte of fontesExercicio) {
+    if (fonte === null || fonte === undefined || fonte === '') continue
+    const m = String(fonte).trim().match(/^(\d{4})/)
+    if (m) {
+      const candidato = Number(m[1])
+      if (candidato >= 1900 && candidato <= 2100) {
+        ano = candidato
+        break
+      }
+    }
+  }
+
+  return `${pref}${ano}${String(numBruto).padStart(4, '0')}`
 }
 
 /** Converte texto digitado ("1.250,50", "12,5", "3") em número; NaN se vazio/inválido. */

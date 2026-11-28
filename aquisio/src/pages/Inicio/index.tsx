@@ -5,8 +5,12 @@ import KpiCard from '../../components/KpiCard'
 import PipelineStep from '../../components/PipelineStep'
 import ChartBar from '../../components/ChartBar'
 import DataTable, { type DataTableRow } from '../../components/DataTable'
+import BotaoExportar from '../../components/BotaoExportar'
 import { getDashboardResumo, type DashboardResumo } from '../../services/dashboardService'
+import { exportarDataTableXlsx } from '../../utils/exportarPlanilha'
 import './style.css'
+
+const CABECALHO_ACOES = ['Código', 'Operação', 'Setor Responsável', 'Detalhe / Valor', 'Status']
 
 function Inicio() {
   const navigate = useNavigate()
@@ -182,14 +186,19 @@ function Inicio() {
       {/* Grid com Pendências Críticas e Distribuição de Categorias */}
       <div className={hasCategorias ? 'dashboard-grid dashboard-grid--2-1' : 'dashboard-grid'}>
         <div className="dashboard-card">
-          <div className="dashboard-card__header">
+          <div className="dashboard-card__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <h3 className="dashboard-card__title">
               {perfil === 'usuario' ? 'Minhas Solicitações Recentes' : perfil === 'gerente' ? 'Aprovações & Pendências Críticas' : 'Ações Imediatas & Pendências'}
             </h3>
+            {rowsAcoes.length > 0 && (
+              <BotaoExportar
+                onClick={() => exportarDataTableXlsx('pendencias-inicio.xlsx', CABECALHO_ACOES, rowsAcoes, 'Pendências')}
+              />
+            )}
           </div>
           {rowsAcoes.length > 0 ? (
             <DataTable
-              headers={['Código', 'Operação', 'Setor Responsável', 'Detalhe / Valor', 'Status']}
+              headers={CABECALHO_ACOES}
               rows={rowsAcoes}
             />
           ) : (

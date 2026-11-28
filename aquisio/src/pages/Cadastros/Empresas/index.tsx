@@ -15,7 +15,7 @@ import { useTenant } from '../../../context/TenantContext'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { useCnpjLookup } from '../../../hooks/useCnpjLookup'
 import { maskCnpj, onlyDigits } from '../../../utils/masks'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 import { extractFormErrors, FormAlert } from '../../../utils/formErrors'
 import './style.css'
 
@@ -100,10 +100,11 @@ function Empresas() {
     destructive: false,
     action: null,
   })
-  const [feedback, setFeedback] = useState<{ open: boolean; title: string; message: string }>({
+  const [feedback, setFeedback] = useState<{ open: boolean; title: string; message: string; stayInEdit?: boolean }>({
     open: false,
     title: '',
     message: '',
+    stayInEdit: false,
   })
 
   const companyLookup = useCnpjLookup((data) => {
@@ -174,7 +175,7 @@ function Empresas() {
 
   const unitFilterFields: FilterFieldDef[] = [
     { type: 'select', key: 'empresa', label: 'Empresa', options: empresaFilterOptions },
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: MATRIZ ou FIL-001' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: MATRIZ ou FIL001' },
     { type: 'text', key: 'nome', label: 'Unidade / Estabelecimento', placeholder: 'Buscar por nome...' },
     { type: 'text', key: 'cnpj', label: 'CNPJ', placeholder: '00.000.000/0000-00' },
     { type: 'select', key: 'tipo', label: 'Tipo', options: TIPO_UNIDADE_OPTIONS },
@@ -312,7 +313,10 @@ function Empresas() {
     if (!unitForm.nome.trim()) errors.nome = 'Campo obrigatório'
     if (onlyDigits(unitForm.cnpj).length !== 14) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      return
+    }
 
     try {
       setSaving(true)
@@ -330,15 +334,23 @@ function Empresas() {
         await tenantService.updateEstabelecimentoTenant(selectedUnit.empresa_id, selectedUnit.id, payload)
       }
       setConfirmState((prev) => ({ ...prev, open: false }))
-      setUnitEditOpen(false)
+      const activated = overrideStatus === 'Ativo' && unitForm.status !== 'Ativo'
+      if (activated) {
+        setUnitForm((prev) => ({ ...prev, status: 'Ativo' }))
+      } else {
+        setUnitEditOpen(false)
+      }
       await load()
       await reloadTenantContext()
       setFeedback({
         open: true,
-        title: 'Unidade Atualizada com Sucesso!',
-        message: overrideStatus
-          ? `A unidade "${payload.nome}" foi ${targetStatus === 'Ativo' ? 'reativada' : 'inativada'} com sucesso.`
-          : `Os dados da unidade "${payload.nome}" foram atualizados com sucesso.`,
+        title: activated ? 'Unidade Reativada com Sucesso!' : 'Unidade Atualizada com Sucesso!',
+        message: activated
+          ? `A unidade "${payload.nome}" foi reativada com sucesso. Agora você pode editar os dados caso deseje.`
+          : overrideStatus
+            ? `A unidade "${payload.nome}" foi inativada com sucesso.`
+            : `Os dados da unidade "${payload.nome}" foram atualizados com sucesso.`,
+        stayInEdit: activated,
       })
     } catch (err: any) {
       setConfirmState((prev) => ({ ...prev, open: false }))
@@ -428,7 +440,10 @@ function Empresas() {
     if (!companyForm.razaoSocial.trim()) errors.razaoSocial = 'Campo obrigatório'
     if (onlyDigits(companyForm.cnpj).length !== 14) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmState((prev) => ({ ...prev, open: false }))
+      return
+    }
 
     try {
       setSaving(true)
@@ -440,15 +455,23 @@ function Empresas() {
         status: targetStatus === 'Ativo',
       })
       setConfirmState((prev) => ({ ...prev, open: false }))
-      setCompanyEditOpen(false)
+      const activated = overrideStatus === 'Ativo' && companyForm.status !== 'Ativo'
+      if (activated) {
+        setCompanyForm((prev) => ({ ...prev, status: 'Ativo' }))
+      } else {
+        setCompanyEditOpen(false)
+      }
       await load()
       await reloadTenantContext()
       setFeedback({
         open: true,
-        title: 'Empresa Atualizada com Sucesso!',
-        message: overrideStatus
-          ? `A empresa "${companyForm.razaoSocial}" foi ${targetStatus === 'Ativo' ? 'reativada' : 'inativada'} com sucesso.`
-          : `Os dados da empresa "${companyForm.razaoSocial}" foram atualizados com sucesso.`,
+        title: activated ? 'Empresa Reativada com Sucesso!' : 'Empresa Atualizada com Sucesso!',
+        message: activated
+          ? `A empresa "${companyForm.razaoSocial}" foi reativada com sucesso. Agora você pode editar os dados caso deseje.`
+          : overrideStatus
+            ? `A empresa "${companyForm.razaoSocial}" foi inativada com sucesso.`
+            : `Os dados da empresa "${companyForm.razaoSocial}" foram atualizados com sucesso.`,
+        stayInEdit: activated,
       })
     } catch (err: any) {
       setConfirmState((prev) => ({ ...prev, open: false }))
@@ -586,7 +609,7 @@ function Empresas() {
             primaryLabel="Cadastrar Unidade"
             onPrimary={openUnitCreate}
             secondaryLabel="Exportar"
-            onSecondary={() => exportarCsv('unidades-estabelecimentos.csv', UNIT_HEADERS, filteredUnitRows)}
+            onSecondary={() => exportarDataTableXlsx('unidades-estabelecimentos.xlsx', UNIT_HEADERS, filteredUnitRows, 'Unidades')}
             count={filteredUnitRows.length}
           />
         </>
@@ -604,7 +627,7 @@ function Empresas() {
             primaryLabel="Cadastrar Empresa"
             onPrimary={openCompanyCreate}
             secondaryLabel="Exportar"
-            onSecondary={() => exportarCsv('empresas.csv', COMPANY_HEADERS, filteredCompanyRows)}
+            onSecondary={() => exportarDataTableXlsx('empresas.xlsx', COMPANY_HEADERS, filteredCompanyRows, 'Empresas')}
             count={filteredCompanyRows.length}
           />
         </>
@@ -674,9 +697,9 @@ function Empresas() {
                 required
                 error={fieldErrors.codigo}
                 value={unitForm.codigo}
-                placeholder={unitForm.tipo === 'matriz' ? 'Ex: MATRIZ' : 'Ex: FIL-001'}
+                placeholder={unitForm.tipo === 'matriz' ? 'Ex: MATRIZ' : 'Ex: FIL001'}
                 onChange={(v) => {
-                  setUnitForm({ ...unitForm, codigo: v })
+                  setUnitForm({ ...unitForm, codigo: v.replace(/-/g, '').toUpperCase() })
                   if (fieldErrors.codigo) setFieldErrors((prev) => ({ ...prev, codigo: '' }))
                 }}
               />
@@ -723,7 +746,7 @@ function Empresas() {
 
       {/* Modal: Edição de Unidade */}
       <Modal
-        isOpen={unitEditOpen && selectedUnit !== null}
+        isOpen={unitEditOpen && selectedUnit !== null && !feedback.open}
         onClose={() => setUnitEditOpen(false)}
         icon={IconeEmpresa}
         title={selectedUnit ? `Edição de Unidade - ${selectedUnit.codigo}` : 'Edição de Unidade'}
@@ -778,14 +801,17 @@ function Empresas() {
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setUnitEditOpen(false)} disabled={saving}>
                 Fechar
               </button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={() => void handleUpdateUnit()} disabled={saving}>
-                {saving ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {unitForm.status !== 'Inativo' && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={() => void handleUpdateUnit()} disabled={saving}>
+                  {saving ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
       >
         {selectedUnit && (
+          <fieldset disabled={unitForm.status === 'Inativo'} style={{ border: 'none', padding: 0, margin: 0, opacity: unitForm.status === 'Inativo' ? 0.72 : 1 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <AccordionSection title="1. Vínculo e Classificação" defaultOpen={true}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
@@ -838,6 +864,7 @@ function Empresas() {
               </div>
             </AccordionSection>
           </div>
+          </fieldset>
         )}
         <FormAlert message={modalError} />
       </Modal>
@@ -957,7 +984,7 @@ function Empresas() {
 
       {/* Modal: Edição de Empresa (Superadmin) */}
       <Modal
-        isOpen={companyEditOpen && selectedCompany !== null}
+        isOpen={companyEditOpen && selectedCompany !== null && !feedback.open}
         onClose={() => setCompanyEditOpen(false)}
         icon={IconeEmpresa}
         title={selectedCompany ? `Edição de Empresa - ${selectedCompany.nome_fantasia || selectedCompany.razao_social}` : 'Edição de Empresa'}
@@ -1012,13 +1039,16 @@ function Empresas() {
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={() => setCompanyEditOpen(false)} disabled={saving}>
                 Fechar
               </button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={() => void handleUpdateCompany()} disabled={saving}>
-                {saving ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {companyForm.status !== 'Inativo' && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={() => void handleUpdateCompany()} disabled={saving}>
+                  {saving ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
       >
+        <fieldset disabled={companyForm.status === 'Inativo'} style={{ border: 'none', padding: 0, margin: 0, opacity: companyForm.status === 'Inativo' ? 0.72 : 1 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <AccordionSection title="1. Identificação da Empresa" defaultOpen={true}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
@@ -1052,6 +1082,7 @@ function Empresas() {
             </div>
           </AccordionSection>
         </div>
+        </fieldset>
         <FormAlert message={modalError} />
       </Modal>
 
@@ -1094,7 +1125,7 @@ function Empresas() {
 
       <SuccessFeedbackModal
         isOpen={feedback.open}
-        onClose={() => setFeedback((prev) => ({ ...prev, open: false }))}
+        onClose={() => setFeedback((prev) => ({ ...prev, open: false, stayInEdit: false }))}
         title={feedback.title}
         message={feedback.message}
         durationSeconds={3}

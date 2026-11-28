@@ -11,7 +11,7 @@ import { mapDepartamentoToView, mapDepartamentoFormToPayload, type DepartamentoV
 import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Código', 'Departamento', 'Gerente Responsável', 'Status']
 
@@ -124,7 +124,7 @@ function Departamentos() {
         primaryLabel="Novo Departamento"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('departamentos.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('departamentos.xlsx', CABECALHO, filtered, 'Departamentos')}
         count={filtered.length}
       />
 

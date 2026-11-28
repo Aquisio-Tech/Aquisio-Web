@@ -27,6 +27,7 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
 
   useEffect(() => {
     if (isOpen && categoria) {
@@ -37,6 +38,7 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
       setError('')
       setFieldErrors({})
       setFeedbackOpen(false)
+      setJustActivated(false)
     }
   }, [isOpen, categoria])
 
@@ -62,7 +64,10 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
     const errors: Record<string, string> = {}
     if (!form.nome) errors.nome = 'Campo obrigatório'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmOpen(false)
+      return
+    }
 
     try {
       setLoading(true)
@@ -79,14 +84,19 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
 
       setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setFeedbackMessage(`A categoria "${form.nome}" foi inativada.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setFeedbackMessage(`A categoria "${form.nome}" foi reativada.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setFeedbackMessage(`A categoria "${form.nome}" foi reativada com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setFeedbackMessage(`Os dados da categoria "${form.nome}" foram atualizados com sucesso.`)
       }
       setFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -94,6 +104,8 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
       setLoading(false)
     }
   }
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -116,10 +128,12 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
             </button>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
@@ -132,6 +146,7 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
               <FormField
                 label="Nome"
                 required
+                disabled={isInactive}
                 error={fieldErrors.nome}
                 value={form.nome}
                 onChange={(v) => {
@@ -158,8 +173,15 @@ export default function EdicaoModal({ isOpen, onClose, categoria, onSave, onHist
 
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
-        onClose={handleClose}
-        title="Categoria Atualizada!"
+        onClose={() => {
+          setFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Categoria Reativada!' : 'Categoria Atualizada!'}
         message={feedbackMessage}
         durationSeconds={3}
       />

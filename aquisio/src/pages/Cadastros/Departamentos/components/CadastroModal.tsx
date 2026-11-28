@@ -59,6 +59,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
       await onSave({
         codigo: form.codigo,
         nome: form.nome,
+        gerenteResponsavelId: form.gerenteResponsavel || undefined,
         gerenteResponsavel: form.gerenteNome || '—',
         status: form.status,
       })
@@ -105,10 +106,13 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
               <FormField
                 label="Código"
+                error={fieldErrors.codigo}
                 value={form.codigo}
-                onChange={(v) => setForm({ ...form, codigo: v })}
-                placeholder="Gerado automaticamente"
-                disabled
+                onChange={(v) => {
+                  setForm({ ...form, codigo: v.replace(/-/g, '').toUpperCase() })
+                  if (fieldErrors.codigo) setFieldErrors(prev => ({ ...prev, codigo: '' }))
+                }}
+                placeholder="Opcional (ex: TI ou DEP001)"
               />
               <FormField label="Status" value="Ativo" disabled />
               <FormField

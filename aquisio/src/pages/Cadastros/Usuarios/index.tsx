@@ -12,7 +12,7 @@ import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Matrícula', 'Nome', 'E-mail Corporativo', 'Departamento', 'Perfil', 'Status']
 
@@ -73,7 +73,7 @@ function Usuarios() {
   const [selectedUsuario, setSelectedUsuario] = useState<UsuarioView | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'matricula', label: 'Matrícula', placeholder: 'Ex: US-001' },
+    { type: 'text', key: 'matricula', label: 'Matrícula', placeholder: 'Ex: US001' },
     { type: 'text', key: 'nome', label: 'Nome do Usuário', placeholder: 'Nome do usuário...' },
     {
       type: 'lookup', lookupEntity: 'departamentos',
@@ -162,7 +162,7 @@ function Usuarios() {
           primaryLabel={canManageUsers ? 'Cadastrar Usuário' : undefined}
           onPrimary={canManageUsers ? () => setCadastroOpen(true) : undefined}
           secondaryLabel="Exportar"
-          onSecondary={() => exportarCsv('usuarios.csv', CABECALHO, filtered)}
+          onSecondary={() => exportarDataTableXlsx('usuarios.xlsx', CABECALHO, filtered, 'Usuários')}
           count={filtered.length}
         />
 

@@ -13,7 +13,7 @@ interface CadastroModalProps {
   isOpen: boolean
   onClose: () => void
   onSave: (data: any) => Promise<void>
-  onOpenLookup: (entity: string, cb: (id: string, display: string) => void) => void
+  onOpenLookup: (entity: string, cb: (id: string, display: string, row?: any) => void) => void
 }
 
 const emptyForm = () => ({
@@ -51,7 +51,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
     if (isOpen) {
       handleReset()
       const user = authService.getUsuario()
-      if (user && !canDelegateCreate) {
+      if (user) {
         setForm(prev => ({
           ...prev,
           departamentoId: user.departamento ? String(user.departamento.id) : '',
@@ -169,7 +169,7 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <AccordionSection title="1. Dados Gerais da Solicitação" defaultOpen={true}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '6px' }}>
-              <FormField label="Código" value="SOL-GERADO" onChange={() => {}} disabled />
+              <FormField label="Código" value="" placeholder="Gerado automaticamente" onChange={() => {}} disabled />
               <FormField label="Data" value={form.data} onChange={() => {}} disabled />
               <FormField
                 label="Departamento"
@@ -177,18 +177,23 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                 error={fieldErrors.departamentoNome}
                 type="lookup"
                 value={form.departamentoNome}
-                onChange={(v) => setForm(prev => ({ ...prev, departamentoNome: v, departamentoId: '' }))}
+                onChange={(v) => {
+                  setForm(prev => ({ ...prev, departamentoNome: v, departamentoId: '' }))
+                  if (fieldErrors.departamentoNome) setFieldErrors(prev => ({ ...prev, departamentoNome: '' }))
+                }}
                 placeholder="Buscar departamento..."
                 lookupEntity="departamentos"
                 onLookup={() => {
                   onOpenLookup('departamentos', (id, display) => {
                     setForm(prev => ({ ...prev, departamentoId: id, departamentoNome: display }))
+                    if (fieldErrors.departamentoNome) setFieldErrors(prev => ({ ...prev, departamentoNome: '' }))
                   })
                 }}
-                 onLookupMatch={(id) => {
-                   setForm(prev => ({ ...prev, departamentoId: id }))
-                 }}
-                 disabled={!canDelegateCreate}
+                onLookupMatch={(id, display) => {
+                  setForm(prev => ({ ...prev, departamentoId: id, departamentoNome: display || prev.departamentoNome }))
+                  if (fieldErrors.departamentoNome) setFieldErrors(prev => ({ ...prev, departamentoNome: '' }))
+                }}
+                disabled={!canDelegateCreate}
               />
               <FormField
                 label="Solicitante"
@@ -196,10 +201,34 @@ export default function CadastroModal({ isOpen, onClose, onSave, onOpenLookup }:
                 error={fieldErrors.solicitanteNome}
                 type="lookup"
                 value={form.solicitanteNome}
-                onChange={() => {}}
+                onChange={(v) => {
+                  setForm(prev => ({ ...prev, solicitanteNome: v, solicitanteId: '' }))
+                  if (fieldErrors.solicitanteNome) setFieldErrors(prev => ({ ...prev, solicitanteNome: '' }))
+                }}
                 placeholder="Buscar solicitante..."
                 lookupEntity="usuarios"
-                disabled
+                onLookup={() => {
+                  onOpenLookup('usuarios', (id, display, row) => {
+                    const depId = row?.data?.departamento_id ? String(row.data.departamento_id) : ''
+                    const depDisplay = row?.data?.departamento_display || row?.data?.departamento || ''
+                    setForm(prev => ({
+                      ...prev,
+                      solicitanteId: id,
+                      solicitanteNome: display,
+                      ...(depId && !prev.departamentoId ? { departamentoId: depId, departamentoNome: String(depDisplay) } : {}),
+                    }))
+                    if (fieldErrors.solicitanteNome) setFieldErrors(prev => ({ ...prev, solicitanteNome: '' }))
+                  })
+                }}
+                onLookupMatch={(id, display) => {
+                  setForm(prev => ({
+                    ...prev,
+                    solicitanteId: id,
+                    solicitanteNome: display || prev.solicitanteNome,
+                  }))
+                  if (fieldErrors.solicitanteNome) setFieldErrors(prev => ({ ...prev, solicitanteNome: '' }))
+                }}
+                disabled={!canDelegateCreate}
               />
             </div>
             <div style={{ marginTop: '16px' }}>

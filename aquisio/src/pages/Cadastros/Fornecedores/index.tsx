@@ -12,7 +12,7 @@ import CadastroModal from './components/CadastroModal'
 import EdicaoModal from './components/EdicaoModal'
 import VisualizacaoModal from './components/VisualizacaoModal'
 import { onlyDigits, maskCpfCnpj } from '../../../utils/masks'
-import { exportarCsv } from '../../../utils/exportarCsv'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Código', 'CNPJ / CPF', 'Razão Social', 'Nome Fantasia', 'Cidade/UF', 'Categorias', 'Status']
 
@@ -60,7 +60,7 @@ function Fornecedores() {
   const [selectedFornecedor, setSelectedFornecedor] = useState<Fornecedor | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: FOR-001' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: FOR001' },
     { type: 'text', key: 'cnpj', label: 'CNPJ / CPF', placeholder: '00.000.000/0000-00' },
     { type: 'text', key: 'razaoSocial', label: 'Razão Social / Fantasia', placeholder: 'Buscar por nome...' },
     { type: 'text', key: 'cidadeUF', label: 'Cidade / UF', placeholder: 'Ex: São Paulo' },
@@ -145,7 +145,7 @@ function Fornecedores() {
         primaryLabel="Cadastrar Fornecedor"
         onPrimary={() => setCadastroOpen(true)}
         secondaryLabel="Exportar"
-        onSecondary={() => exportarCsv('fornecedores.csv', CABECALHO, filtered)}
+        onSecondary={() => exportarDataTableXlsx('fornecedores.xlsx', CABECALHO, filtered, 'Fornecedores')}
         count={filtered.length}
       />
 

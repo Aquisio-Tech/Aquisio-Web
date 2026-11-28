@@ -27,6 +27,7 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [justActivated, setJustActivated] = useState(false)
 
   useEffect(() => {
     if (isOpen && unidade) {
@@ -37,6 +38,7 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
       setError('')
       setFieldErrors({})
       setFeedbackOpen(false)
+      setJustActivated(false)
     }
   }, [isOpen, unidade])
 
@@ -62,7 +64,10 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
     const errors: Record<string, string> = {}
     if (!form.descricao) errors.descricao = 'Campo obrigatório'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      setConfirmOpen(false)
+      return
+    }
 
     try {
       setLoading(true)
@@ -79,14 +84,19 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
 
       setConfirmOpen(false)
       if (targetStatus === 'Inativo' && form.status !== 'Inativo') {
+        setJustActivated(false)
         setFeedbackMessage(`A unidade de medida "${unidade.sigla}" foi inativada.`)
       } else if (targetStatus === 'Ativo' && form.status !== 'Ativo') {
-        setFeedbackMessage(`A unidade de medida "${unidade.sigla}" foi reativada.`)
+        setForm((prev) => ({ ...prev, status: 'Ativo' }))
+        setJustActivated(true)
+        setFeedbackMessage(`A unidade de medida "${unidade.sigla}" foi reativada com sucesso. Agora você pode editar os dados caso deseje.`)
       } else {
+        setJustActivated(false)
         setFeedbackMessage(`Os dados da unidade de medida "${unidade.sigla}" foram atualizados com sucesso.`)
       }
       setFeedbackOpen(true)
     } catch (err: any) {
+      setConfirmOpen(false)
       const { fieldErrors: parsedFields, generalError } = extractFormErrors(err)
       setFieldErrors(parsedFields)
       setError(generalError || '')
@@ -94,6 +104,8 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
       setLoading(false)
     }
   }
+
+  const isInactive = form.status === 'Inativo'
 
   return (
     <>
@@ -116,10 +128,12 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
             </button>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" className="ui-modal__btn ui-modal__btn--secondary" onClick={handleClose} disabled={loading}>Fechar</button>
-              <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
-                <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
-                {loading ? 'Aguarde...' : 'Salvar'}
-              </button>
+              {!isInactive && (
+                <button type="button" className="ui-modal__btn ui-modal__btn--primary" onClick={handleSubmit} disabled={loading}>
+                  <span className="ui-modal__btn-plus">{loading ? '' : '+'}</span>
+                  {loading ? 'Aguarde...' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         }
@@ -133,6 +147,7 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
               <FormField
                 label="Descrição"
                 required
+                disabled={isInactive}
                 error={fieldErrors.descricao}
                 value={form.descricao}
                 onChange={(v) => {
@@ -159,8 +174,15 @@ export default function EdicaoModal({ isOpen, onClose, unidade, onSave, onHistor
 
       <SuccessFeedbackModal
         isOpen={feedbackOpen}
-        onClose={handleClose}
-        title="Unidade de Medida Atualizada!"
+        onClose={() => {
+          setFeedbackOpen(false)
+          if (justActivated) {
+            setJustActivated(false)
+            return
+          }
+          handleClose()
+        }}
+        title={justActivated ? 'Unidade de Medida Reativada!' : 'Unidade de Medida Atualizada!'}
         message={feedbackMessage}
         durationSeconds={3}
       />

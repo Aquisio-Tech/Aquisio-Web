@@ -12,6 +12,9 @@ import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import IconeAutorizarSol from '../../../assets/iconeAutorizarSol.svg'
 import AutorizacaoModal from './components/AutorizacaoModal'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
+
+const CABECALHO = ['Número', 'Departamento', 'Solicitante', 'Data', 'Status']
 
 function SolicitacoesAutorizacoes() {
   const [filters, setFilters] = useState<Record<string, string>>({})
@@ -44,7 +47,7 @@ function SolicitacoesAutorizacoes() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL-2026-001' },
+    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL20260001' },
     {
       type: 'lookup', lookupEntity: 'departamentos',
       key: 'departamento',
@@ -196,26 +199,7 @@ function SolicitacoesAutorizacoes() {
         primaryIcon={false}
         onPrimary={handleAutorizarSelecionadas}
         secondaryLabel="Exportar"
-        onSecondary={() => {
-          if (filtered.length === 0) return
-          const headers = ['Número', 'Departamento', 'Solicitante', 'Data', 'Status']
-          const csvRows = [headers.join(';')]
-          filtered.forEach((r) => {
-            const rowValues = r.cells.map((c) => {
-              if (typeof c === 'object' && c !== null && 'label' in c) return `"${c.label}"`
-              return `"${c || ''}"`
-            })
-            csvRows.push(rowValues.join(';'))
-          })
-          const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
-          const url = URL.createObjectURL(blob)
-          const link = document.createElement('a')
-          link.href = url
-          link.setAttribute('download', `autorizacoes_solicitacoes_${new Date().toISOString().split('T')[0]}.csv`)
-          document.body.appendChild(link)
-          link.click()
-          document.body.removeChild(link)
-        }}
+        onSecondary={() => exportarDataTableXlsx('autorizacoes-solicitacoes.xlsx', CABECALHO, filtered, 'Autorizações')}
         count={filtered.length}
       />
 
@@ -229,7 +213,7 @@ function SolicitacoesAutorizacoes() {
       )}
 
       <DataTable
-        headers={['Número', 'Departamento', 'Solicitante', 'Data', 'Status']}
+        headers={CABECALHO}
         rows={filtered}
         hasCheckbox
         selectedIds={selectedIds}

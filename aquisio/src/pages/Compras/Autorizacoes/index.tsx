@@ -8,6 +8,9 @@ import AutorizacaoModal from './components/AutorizacaoModal'
 
 import { OrdensCompraService } from '../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../services/viewMappers'
+import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
+
+const CABECALHO = ['Número', 'Fornecedor', 'Emissão', 'Valor Total', 'Status']
 
 function ComprasAutorizacoes() {
   const [filters, setFilters] = useState<Record<string, string>>({})
@@ -41,7 +44,7 @@ function ComprasAutorizacoes() {
   const [lookupCb, setLookupCb] = useState<((v: string, d: string) => void) | null>(null)
 
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: OC-2026-088' },
+    { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: OC20260001' },
     {
       type: 'lookup',
       key: 'fornecedor',
@@ -111,29 +114,6 @@ function ComprasAutorizacoes() {
     }
   }
 
-  const handleExportar = () => {
-    if (filtered.length === 0) return
-    const headers = ['Número', 'Fornecedor', 'Emissão', 'Valor Total', 'Status']
-    const csvRows = [headers.join(';')]
-
-    filtered.forEach((r) => {
-      const rowValues = r.cells.map((c) => {
-        if (typeof c === 'object' && c !== null && 'label' in c) return `"${c.label}"`
-        return `"${c || ''}"`
-      })
-      csvRows.push(rowValues.join(';'))
-    })
-
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `autorizacoes_ordens_compra_${new Date().toISOString().split('T')[0]}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
-
   const filtered = useMemo(() => {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows
       .filter((oc) => oc.status.toLowerCase() === 'aberto')
@@ -172,7 +152,7 @@ function ComprasAutorizacoes() {
         primaryIcon={false}
         onPrimary={handleAutorizarSelecionadas}
         secondaryLabel="Exportar"
-        onSecondary={handleExportar}
+        onSecondary={() => exportarDataTableXlsx('autorizacoes-ordens-compra.xlsx', CABECALHO, filtered, 'Autorizações OC')}
         count={filtered.length}
       />
 
@@ -228,7 +208,7 @@ function ComprasAutorizacoes() {
       )}
 
       <DataTable
-        headers={['Número', 'Fornecedor', 'Emissão', 'Valor Total', 'Status']}
+        headers={CABECALHO}
         rows={filtered}
         hasCheckbox
         selectedIds={selectedIds}

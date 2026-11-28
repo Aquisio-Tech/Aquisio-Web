@@ -135,7 +135,7 @@ interface JanelaDocumentoProps {
   icone?: string
   /** "Ordem de compra" */
   tipo: string
-  /** "OC-2026-017" ou "Nova" */
+  /** "OC20260017" ou "Nova" */
   codigo: string
   situacao?: { rotulo: string; tipo: StatusPillType }
   fatos?: FatoDocumento[]

@@ -97,7 +97,8 @@ export function situacaoNota(nota: Pick<NotaDetalhe, 'status' | 'itens'>): Situa
 
 export function codigoOrdem(oc: Raw | OrdemCompra): string {
   const r = oc as Raw
-  return codigoDocumento('OC', r.numero, r.data_emissao, r.criado_em)
+  if (r.codigo) return String(r.codigo).replace(/-/g, '')
+  return codigoDocumento('OC', r.numero, r.exercicio, r.data_emissao, r.criado_em)
 }
 
 /** Chave de 44 dígitos em grupos de 4, como no DANFE. */

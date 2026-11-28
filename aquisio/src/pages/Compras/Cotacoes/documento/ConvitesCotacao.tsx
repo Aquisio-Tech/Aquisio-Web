@@ -145,6 +145,20 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
             </button>
           )
         }
+        exportar={{
+          nomeArquivo: `${doc.codigo.toLowerCase()}-convites.xlsx`,
+          nomeAba: 'Convites',
+          cabecalho: ['Fornecedor', 'E-mail', 'Situação', 'Último Envio', 'Abriu o Link', 'Respondeu', 'Reenvios'],
+          linha: (c) => [
+            c.nome,
+            c.email || '—',
+            (STATUS[c.status] ?? { rotulo: c.status }).rotulo,
+            dataHoraBR(c.dataEnvio) || '—',
+            dataHoraBR(c.dataVisualizacao) || '—',
+            dataHoraBR(c.dataResposta) || '—',
+            c.envios,
+          ],
+        }}
         colunas={[
           {
             chave: 'fornecedor',
