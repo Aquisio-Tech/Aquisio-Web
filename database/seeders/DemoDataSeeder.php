@@ -41,6 +41,7 @@ use App\Support\CodigoPadrao;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class DemoDataSeeder extends Seeder
@@ -66,14 +67,15 @@ class DemoDataSeeder extends Seeder
         $depOperacoes = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'OPE')->firstOrFail();
         $depRH = Departamento::where('empresa_id', $empresa->id)->where('codigo', 'RH')->firstOrFail();
 
-        $root = Usuario::where('email', 'root@scopi.com')->first()
-            ?? Usuario::where('email', 'root@aquisio.com')->firstOrFail();
+        $root = Usuario::where('email', 'root@aquisio.com')->first()
+            ?? Usuario::where('email', 'root@scopi.com')->firstOrFail();
         $rootPassword = env('AQUISIO_ROOT_PASSWORD', 'Admin_Aquisio123');
         $defaultPassword = Hash::make($rootPassword);
 
         $root->forceFill([
             'matricula' => 'ROOT001',
             'nome' => 'Root AQUISIO',
+            'email' => 'root@aquisio.com',
             'contato' => '(11) 99999-9999',
             'status' => true,
             'tentativas_falhas' => 0,
@@ -268,7 +270,7 @@ class DemoDataSeeder extends Seeder
             ],
             [
                 'codigo' => 'FOR002',
-                'cnpj' => '98765432000110',
+                'cnpj' => '98765432000198',
                 'razao_social' => 'PAPELARIA E SUPRIMENTOS ALPHA S/A',
                 'nome_fantasia' => 'Alpha Papelaria Corporativa',
                 'inscricao_estadual' => '244890112119',
@@ -286,7 +288,7 @@ class DemoDataSeeder extends Seeder
             ],
             [
                 'codigo' => 'FOR003',
-                'cnpj' => '55443322000188',
+                'cnpj' => '55443322000105',
                 'razao_social' => 'METALURGICA E PECAS BRASIL LTDA',
                 'nome_fantasia' => 'MetalBrasil Equipamentos',
                 'inscricao_estadual' => '535112890110',
@@ -304,7 +306,7 @@ class DemoDataSeeder extends Seeder
             ],
             [
                 'codigo' => 'FOR004',
-                'cnpj' => '33221144000177',
+                'cnpj' => '33221144000127',
                 'razao_social' => 'EXPRESSO RAPIDO TRANSPORTES RODOVIARIOS LTDA',
                 'nome_fantasia' => 'Expresso Rápido Logística',
                 'inscricao_estadual' => '336901445112',
@@ -322,7 +324,7 @@ class DemoDataSeeder extends Seeder
             ],
             [
                 'codigo' => 'FOR005',
-                'cnpj' => '11222333000144',
+                'cnpj' => '11222333000181',
                 'razao_social' => 'AQUISIO FORNECEDOR TESTES LTDA',
                 'nome_fantasia' => 'Aquisio Fornecedor Homologado',
                 'inscricao_estadual' => '110223344550',
@@ -417,10 +419,10 @@ class DemoDataSeeder extends Seeder
         });
 
         $fornTech = $fornecedores['12345678000195'];
-        $fornAlpha = $fornecedores['98765432000110'];
-        $fornMetal = $fornecedores['55443322000188'];
-        $fornTransp = $fornecedores['33221144000177'];
-        $fornTeste = $fornecedores['11222333000144'];
+        $fornAlpha = $fornecedores['98765432000198'];
+        $fornMetal = $fornecedores['55443322000105'];
+        $fornTransp = $fornecedores['33221144000127'];
+        $fornTeste = $fornecedores['11222333000181'];
         $transportadoraId = (int) $fornTransp->transportadora()->value('id');
 
         // 5. Produtos (PRD001 a PRD005 com dimensões, peso, unidades e fiscal 100% preenchidos)
@@ -1516,7 +1518,7 @@ class DemoDataSeeder extends Seeder
         );
 
         // NF-e 002890 (Matriz - Não Lançada / Aguardando conferência e lançamento na OC20260003)
-        $chave2890 = '35261098765432000110550010000028901009876543';
+        $chave2890 = '35261098765432000198550010000028901009876543';
         $xml2890 = $this->gerarXmlNfeReal(
             chave: $chave2890,
             numero: 2890,
@@ -1606,7 +1608,7 @@ class DemoDataSeeder extends Seeder
         );
 
         // NF-e 003150 (Filial 01 - Lançada e conciliada com OC20260001 da Filial 01)
-        $chave3150 = '35261098765432000110550010000031501009876544';
+        $chave3150 = '35261098765432000198550010000031501009876544';
         $xml3150 = $this->gerarXmlNfeReal(
             chave: $chave3150,
             numero: 3150,
@@ -1759,6 +1761,28 @@ class DemoDataSeeder extends Seeder
 
     private function limparRegistrosLegadosEOrfaos(Empresa $empresa, Estabelecimento $matriz, Estabelecimento $filial): void
     {
+        // Remove tabela órfã de experimentos caso exista
+        Schema::dropIfExists('experimentos');
+
+        // Remove arquivos XML antigos com CNPJ legado antes de regerar os XMLs válidos
+        Storage::disk('local')->delete([
+            'nfe/35261098765432000110550010000028901009876543.xml',
+            'nfe/35261098765432000110550010000031501009876544.xml',
+        ]);
+
+        // Unifica conta ROOT001 em root@aquisio.com caso exista duplicata root@scopi.com
+        $rootAquisio = DB::table('usuario')->where('email', 'root@aquisio.com')->first();
+        $rootScopi = DB::table('usuario')->where('email', 'root@scopi.com')->first();
+        if ($rootAquisio && $rootScopi && $rootAquisio->id !== $rootScopi->id) {
+            DB::table('configuracao_sistema')->where('atualizado_por', $rootScopi->id)->update(['atualizado_por' => $rootAquisio->id]);
+            DB::table('usuario_estabelecimento')->where('usuario_id', $rootScopi->id)->delete();
+            DB::table('notificacao')->where('usuario_destinatario_id', $rootScopi->id)->delete();
+            DB::table('historico_alteracao')->where('usuario_responsavel_id', $rootScopi->id)->update(['usuario_responsavel_id' => $rootAquisio->id]);
+            DB::table('personal_access_tokens')->where('tokenable_id', $rootScopi->id)->delete();
+            DB::table('recuperacao_senha')->where('usuario_id', $rootScopi->id)->delete();
+            DB::table('usuario')->where('id', $rootScopi->id)->delete();
+        }
+
         // Remove empresas/estabelecimentos temporários de testes ("TESTE" / 00000000000999)
         $empresasTesteIds = DB::table('empresa')
             ->where('id', '!=', $empresa->id)
@@ -1769,11 +1793,19 @@ class DemoDataSeeder extends Seeder
             DB::table('empresa')->whereIn('id', $empresasTesteIds)->delete();
         }
 
-        // Remove usuários de teste gerados com e-mails aleatórios ou inválidos (marcos.6af... / @gmailcom sem ponto)
+        // Remove usuários de teste/pessoais (mantendo intocada a conta testes.aquisio@gmail.com)
         $usuariosLixoIds = DB::table('usuario')
             ->where('email', 'like', 'marcos.%@aquisio.com.br')
             ->orWhere('email', 'like', '%@gmailcom')
-            ->orWhereIn('email', ['comprador@aquisio.com', 'gerente@aquisio.com', 'solicitante@aquisio.com'])
+            ->orWhere('matricula', 'like', 'TMP%')
+            ->orWhereIn('email', [
+                'comprador@aquisio.com',
+                'gerente@aquisio.com',
+                'solicitante@aquisio.com',
+                'eleniltonfns3@gmail.com',
+                'Eleniltonfns3@gmail.com',
+                'eleniltonfs3@gmail.com',
+            ])
             ->pluck('id');
 
         // Remove solicitações, cotações, ordens e notas antigas/órfãs fora da numeração limpa do seeder
@@ -1799,11 +1831,35 @@ class DemoDataSeeder extends Seeder
             DB::table('usuario_estabelecimento')->whereIn('usuario_id', $usuariosLixoIds)->delete();
             DB::table('notificacao')->whereIn('usuario_destinatario_id', $usuariosLixoIds)->delete();
             DB::table('historico_alteracao')->whereIn('usuario_responsavel_id', $usuariosLixoIds)->delete();
+            DB::table('personal_access_tokens')->whereIn('tokenable_id', $usuariosLixoIds)->delete();
+            DB::table('recuperacao_senha')->whereIn('usuario_id', $usuariosLixoIds)->delete();
             DB::table('usuario')->whereIn('id', $usuariosLixoIds)->delete();
         }
 
+        // Migra CNPJs legados dos fornecedores homologados para os CNPJs com dígito verificador válido
+        $mapaCnpjsValidos = [
+            '98765432000110' => '98765432000198',
+            '55443322000188' => '55443322000105',
+            '33221144000177' => '33221144000127',
+            '11222333000144' => '11222333000181',
+        ];
+        foreach ($mapaCnpjsValidos as $cnpjAntigo => $cnpjValido) {
+            if (! DB::table('fornecedor')->where('empresa_id', $empresa->id)->where('cnpj', $cnpjValido)->exists()) {
+                DB::table('fornecedor')
+                    ->where('empresa_id', $empresa->id)
+                    ->where('cnpj', $cnpjAntigo)
+                    ->update(['cnpj' => $cnpjValido]);
+            }
+            if (! DB::table('transportadora')->where('empresa_id', $empresa->id)->where('cnpj', $cnpjValido)->exists()) {
+                DB::table('transportadora')
+                    ->where('empresa_id', $empresa->id)
+                    ->where('cnpj', $cnpjAntigo)
+                    ->update(['cnpj' => $cnpjValido]);
+            }
+        }
+
         // Remove fornecedores duplicados antigos que não fazem parte dos 5 fornecedores homologados
-        $cnpjsOficiais = ['12345678000195', '98765432000110', '55443322000188', '33221144000177', '11222333000144'];
+        $cnpjsOficiais = ['12345678000195', '98765432000198', '55443322000105', '33221144000127', '11222333000181'];
         $fornAntigosIds = DB::table('fornecedor')
             ->where('empresa_id', $empresa->id)
             ->whereNotIn('cnpj', $cnpjsOficiais)
@@ -1818,7 +1874,7 @@ class DemoDataSeeder extends Seeder
             DB::table('fornecedor')->whereIn('id', $fornAntigosIds)->delete();
         }
 
-        // Reatribui e remove categorias duplicadas por empresa quando já existe a categoria global equivalente
+        // Reatribui e remove categorias duplicadas por empresa ou globais com mesmo código (ex.: CAT007 Serviços Gerais vs Serviços)
         $globaisPorNome = DB::table('categoria')->whereNull('empresa_id')->pluck('id', 'nome');
         $duplicadas = DB::table('categoria')
             ->whereNotNull('empresa_id')
@@ -1831,6 +1887,22 @@ class DemoDataSeeder extends Seeder
                 DB::table('produto')->where('categoria_id', $dup->id)->update(['categoria_id' => $globalId]);
                 DB::table('fornecedor_categoria')->where('categoria_id', $dup->id)->delete();
                 DB::table('categoria')->where('id', $dup->id)->delete();
+            }
+        }
+
+        $categoriasGlobais = DB::table('categoria')->whereNull('empresa_id')->orderBy('id')->get(['id', 'codigo', 'nome']);
+        $vistosPorCodigo = [];
+        foreach ($categoriasGlobais as $catGlobal) {
+            if (! $catGlobal->codigo) {
+                continue;
+            }
+            if (! isset($vistosPorCodigo[$catGlobal->codigo])) {
+                $vistosPorCodigo[$catGlobal->codigo] = $catGlobal->id;
+            } else {
+                $canonicoId = $vistosPorCodigo[$catGlobal->codigo];
+                DB::table('produto')->where('categoria_id', $catGlobal->id)->update(['categoria_id' => $canonicoId]);
+                DB::table('fornecedor_categoria')->where('categoria_id', $catGlobal->id)->delete();
+                DB::table('categoria')->where('id', $catGlobal->id)->delete();
             }
         }
     }

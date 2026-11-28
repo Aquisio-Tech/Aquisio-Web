@@ -237,7 +237,7 @@ class DemonstracaoAquisioSeeder extends Seeder
         // 5. Fornecedores
         // Fornecedor de Teste com o e-mail solicitado pelo usuário: testes.aquisio@gmail.com
         $fornTeste = Fornecedor::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'cnpj' => '11222333000144'],
+            ['empresa_id' => $empresa->id, 'cnpj' => '11222333000181'],
             [
                 'razao_social' => 'AQUISIO FORNECEDOR TESTES LTDA',
                 'nome_fantasia' => 'Aquisio Fornecedor Teste',
@@ -283,7 +283,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         // Fornecedor Concorrente 2: Alpha Papelaria
         $fornAlpha = Fornecedor::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'cnpj' => '98765432000110'],
+            ['empresa_id' => $empresa->id, 'cnpj' => '98765432000198'],
             [
                 'razao_social' => 'PAPELARIA E SUPRIMENTOS ALPHA S/A',
                 'nome_fantasia' => 'Alpha Papelaria Corporativa',
@@ -662,7 +662,7 @@ class DemonstracaoAquisioSeeder extends Seeder
             ]
         );
 
-        $chaveAcessoPendente = '35261098765432000110550010000028901009876543';
+        $chaveAcessoPendente = '35261098765432000198550010000028901009876543';
         $dummyXml2 = '<nfeProc versao="4.00"><NFe><infNFe Id="NFe'.$chaveAcessoPendente.'"><ide><nNF>2890</nNF><serie>1</serie></ide></infNFe></nfeProc>';
         $nfPendente = NotaFiscal::updateOrCreate(
             ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 2890],
