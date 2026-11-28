@@ -146,7 +146,7 @@
                             </td>
                             <td class="col-stack" width="33.33%" style="width: 33.33%; padding: 0 0 14px 0; vertical-align: top;">
                                 <span style="display: block; font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 2px;">Origem</span>
-                                <span style="display: block; font-size: 13.5px; font-weight: 400; color: #0f172a;">{{ $ordem->cotacao ? 'Cotação #' . $ordem->cotacao->numero : 'Compra direta' }}</span>
+                                <span style="display: block; font-size: 13.5px; font-weight: 400; color: #0f172a;">{{ $ordem->cotacao ? 'Cotação ' . $ordem->cotacao->codigo : 'Compra direta' }}</span>
                             </td>
                         </tr>
                         @if ($ordem->observacao)
@@ -181,7 +181,7 @@
                                 @foreach ($itensAtivos as $item)
                                     <tr style="border-bottom: 1px solid #e2e8f0;">
                                         <td align="left" style="height: 44px; padding: 6px 12px; font-weight: 600; color: #0f172a; white-space: nowrap;">
-                                            {{ $item->produto?->codigo ?: 'ITEM-' . $item->id }}
+                                            {{ $item->produto?->codigo ?: 'ITEM' . $item->id }}
                                         </td>
                                         <td align="left" style="height: 44px; padding: 6px 12px; color: #0f172a;">
                                             {{ $item->produto?->nome ?: 'Produto #' . $item->produto_id }}

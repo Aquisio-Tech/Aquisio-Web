@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -13,10 +14,20 @@ class Categoria extends Model
 
     protected $fillable = [
         'empresa_id',
+        'codigo',
         'nome',
         'reservada',  // true = categoria reservada (ex: Transportadora)
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Categoria $categoria): void {
+            if (empty($categoria->codigo)) {
+                $categoria->codigo = CodigoPadrao::proximoSequencial('categoria', 'codigo', 'CAT', $categoria->empresa_id ? (int) $categoria->empresa_id : null, 3, true);
+            }
+        });
+    }
 
     public function empresa()
     {

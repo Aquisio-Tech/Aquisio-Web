@@ -12,15 +12,15 @@ use Illuminate\Support\Facades\DB;
 class UnidadeMedidaSeeder extends Seeder
 {
     private const UNIDADES = [
-        ['descricao' => 'Unidade', 'sigla' => 'UN', 'tipo' => 'quantidade'],
-        ['descricao' => 'Quilograma', 'sigla' => 'KG', 'tipo' => 'peso'],
-        ['descricao' => 'Litro', 'sigla' => 'L', 'tipo' => 'volume'],
-        ['descricao' => 'Metro', 'sigla' => 'M', 'tipo' => 'comprimento'],
-        ['descricao' => 'Metro quadrado', 'sigla' => 'M2', 'tipo' => 'area'],
-        ['descricao' => 'Metro cúbico', 'sigla' => 'M3', 'tipo' => 'volume'],
-        ['descricao' => 'Peça', 'sigla' => 'PC', 'tipo' => 'quantidade'],
-        ['descricao' => 'Caixa', 'sigla' => 'CX', 'tipo' => 'quantidade'],
-        ['descricao' => 'Serviço', 'sigla' => 'SV', 'tipo' => 'servico'],
+        ['codigo' => 'UM001', 'descricao' => 'Unidade',        'sigla' => 'UN', 'tipo' => 'quantidade'],
+        ['codigo' => 'UM002', 'descricao' => 'Quilograma',     'sigla' => 'KG', 'tipo' => 'peso'],
+        ['codigo' => 'UM003', 'descricao' => 'Litro',          'sigla' => 'L',  'tipo' => 'volume'],
+        ['codigo' => 'UM004', 'descricao' => 'Metro',          'sigla' => 'M',  'tipo' => 'comprimento'],
+        ['codigo' => 'UM005', 'descricao' => 'Metro quadrado', 'sigla' => 'M2', 'tipo' => 'area'],
+        ['codigo' => 'UM006', 'descricao' => 'Metro cúbico',   'sigla' => 'M3', 'tipo' => 'volume'],
+        ['codigo' => 'UM007', 'descricao' => 'Peça',           'sigla' => 'PC', 'tipo' => 'quantidade'],
+        ['codigo' => 'UM008', 'descricao' => 'Caixa',          'sigla' => 'CX', 'tipo' => 'quantidade'],
+        ['codigo' => 'UM009', 'descricao' => 'Serviço',        'sigla' => 'SV', 'tipo' => 'servico'],
     ];
 
     public function run(): void

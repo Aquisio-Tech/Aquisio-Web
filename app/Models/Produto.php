@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -20,6 +21,15 @@ class Produto extends Model
         'ncm',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Produto $produto): void {
+            if (empty($produto->codigo)) {
+                $produto->codigo = CodigoPadrao::proximoSequencial('produto', 'codigo', 'PRD', $produto->empresa_id ? (int) $produto->empresa_id : null, 3);
+            }
+        });
+    }
 
     public $timestamps = true;
 

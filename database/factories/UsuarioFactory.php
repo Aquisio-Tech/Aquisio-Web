@@ -19,9 +19,9 @@ class UsuarioFactory extends Factory
     public function definition(): array
     {
         return [
-            'matricula' => 'MAT-'.fake()->unique()->numerify('#####'),
+            'matricula' => fake()->unique()->numerify('US#####'),
             'departamento_id' => Departamento::first()?->id ?? Departamento::create([
-                'codigo' => 'DEP-TI',
+                'codigo' => 'TI',
                 'nome' => 'Tecnologia da Informação',
                 'status' => true,
             ])->id,

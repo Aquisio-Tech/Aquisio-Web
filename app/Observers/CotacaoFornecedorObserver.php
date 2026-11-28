@@ -28,7 +28,7 @@ class CotacaoFornecedorObserver implements ShouldHandleEventsAfterCommit
         $fornecedor = $convite->fornecedor?->nome_fantasia
             ?: $convite->fornecedor?->razao_social
             ?: 'Um fornecedor';
-        $numero = '#'.($cotacao->numero ?: $cotacao->id);
+        $numero = $cotacao->codigo;
         $versao = (int) $convite->numero_envios;
 
         $this->notificacoes->notificar(

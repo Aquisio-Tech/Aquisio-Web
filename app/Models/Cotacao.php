@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -14,6 +15,7 @@ class Cotacao extends Model
     protected $fillable = [
         'empresa_id',
         'estabelecimento_id',
+        'exercicio',
         'numero',
         'solicitacao_produto_id',
         'comprador_responsavel_id',
@@ -23,6 +25,10 @@ class Cotacao extends Model
         'observacao',
     ];
 
+    protected $appends = [
+        'codigo',
+    ];
+
     public $timestamps = true;
 
     const CREATED_AT = 'criado_em';
@@ -30,6 +36,26 @@ class Cotacao extends Model
     const UPDATED_AT = 'modificado_em';
 
     const DELETED_AT = 'deletado_em';
+
+    protected static function booted(): void
+    {
+        static::creating(function (Cotacao $cotacao): void {
+            if (empty($cotacao->exercicio)) {
+                $cotacao->exercicio = CodigoPadrao::resolverExercicio($cotacao->data_abertura, $cotacao->criado_em);
+            }
+        });
+    }
+
+    public function getCodigoAttribute(): string
+    {
+        return CodigoPadrao::documento(
+            'COT',
+            $this->numero ?: $this->id,
+            $this->exercicio,
+            $this->data_abertura,
+            $this->criado_em,
+        );
+    }
 
     public function casts(): array
     {

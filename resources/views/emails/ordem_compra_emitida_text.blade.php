@@ -32,7 +32,7 @@ Informamos a emissão da ordem de compra abaixo.
 
 2. ITENS
 @foreach ($itensAtivos as $item)
-- [{{ $item->produto?->codigo ?: 'ITEM-'.$item->id }}] {{ $item->produto?->nome ?: 'Produto' }} — {{ number_format((float) $item->quantidade, 2, ',', '.') }} {{ $item->produto?->unidadeMedida?->sigla ?: 'UN' }} x {{ $moeda($item->preco_unitario) }} = {{ $moeda((float) $item->quantidade * (float) $item->preco_unitario + (float) $item->valor_impostos) }}
+- [{{ $item->produto?->codigo ?: 'ITEM'.$item->id }}] {{ $item->produto?->nome ?: 'Produto' }} — {{ number_format((float) $item->quantidade, 2, ',', '.') }} {{ $item->produto?->unidadeMedida?->sigla ?: 'UN' }} x {{ $moeda($item->preco_unitario) }} = {{ $moeda((float) $item->quantidade * (float) $item->preco_unitario + (float) $item->valor_impostos) }}
 @endforeach
 
 3. TOTAIS

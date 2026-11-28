@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="x-apple-disable-message-reformatting">
-    <title>Cotação - COT-{{ str_pad((string) $cotacao->numero, 4, '0', STR_PAD_LEFT) }}</title>
+    <title>Cotação - {{ $cotacao->codigo }}</title>
     <style>
         body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
         table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
@@ -47,7 +47,7 @@
                         <tr>
                             <td align="left" style="vertical-align: middle;">
                                 <h1 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.3;">
-                                    Cotação - COT-{{ str_pad((string) $cotacao->numero, 4, '0', STR_PAD_LEFT) }}
+                                    Cotação - {{ $cotacao->codigo }}
                                 </h1>
                             </td>
                             <td align="right" style="vertical-align: middle; white-space: nowrap;">
@@ -139,7 +139,7 @@
                                 @foreach ($itens as $item)
                                     <tr style="border-bottom: 1px solid #e2e8f0;">
                                         <td align="left" style="height: 44px; padding: 6px 12px; font-weight: 600; color: #0f172a; white-space: nowrap;">
-                                            {{ $item->produto?->codigo ?: 'ITEM-' . $item->id }}
+                                            {{ $item->produto?->codigo ?: 'ITEM' . $item->id }}
                                         </td>
                                         <td align="left" style="height: 44px; padding: 6px 12px; color: #0f172a;">
                                             {{ $item->produto?->nome ?: 'Produto' }}

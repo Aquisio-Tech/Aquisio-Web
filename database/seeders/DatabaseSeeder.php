@@ -51,11 +51,14 @@ class DatabaseSeeder extends Seeder
         }
         $matriz->fill(['nome' => 'Matriz', 'cnpj' => '00000000000191', 'matriz' => true, 'status' => true])->save();
 
-        $filial = Estabelecimento::withTrashed()->firstOrNew(['empresa_id' => $empresa->id, 'codigo' => 'FILIAL-01']);
+        $filial = Estabelecimento::withTrashed()
+            ->where('empresa_id', $empresa->id)
+            ->whereIn('codigo', ['FIL001', 'FILIAL-01'])
+            ->first() ?? new Estabelecimento(['empresa_id' => $empresa->id, 'codigo' => 'FIL001']);
         if ($filial->trashed()) {
             $filial->restore();
         }
-        $filial->fill(['nome' => 'Filial 01', 'cnpj' => '00000000000272', 'matriz' => false, 'status' => true])->save();
+        $filial->fill(['codigo' => 'FIL001', 'nome' => 'Filial 01', 'cnpj' => '00000000000272', 'matriz' => false, 'status' => true])->save();
 
         // ── Departamentos ────────────────────────────────────────────────────
         app(DepartamentoSeeder::class)->run($empresa->id);

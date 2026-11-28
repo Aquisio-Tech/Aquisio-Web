@@ -117,7 +117,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
 
     private function numero(OrdemCompra $ordem): string
     {
-        return '#'.($ordem->numero ?: $ordem->id);
+        return $ordem->codigo;
     }
 
     private function fornecedor(OrdemCompra $ordem): string

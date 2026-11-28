@@ -30,6 +30,7 @@ use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
 use App\Models\UnidadeMedida;
 use App\Models\Usuario;
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -57,7 +58,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         $comprador = Usuario::firstOrNew(['email' => 'carlos.compras@aquisio.com']);
         $comprador->fill([
-            'matricula' => 'USR001',
+            'matricula' => 'US001',
             'departamento_id' => $depCompras->id,
             'empresa_id' => $empresa->id,
             'nome' => 'Carlos Silva',
@@ -76,7 +77,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         $gerenteCompras = Usuario::firstOrNew(['email' => 'mariana.gerente@aquisio.com']);
         $gerenteCompras->fill([
-            'matricula' => 'USR002',
+            'matricula' => 'US002',
             'departamento_id' => $depCompras->id,
             'empresa_id' => $empresa->id,
             'nome' => 'Mariana Souza',
@@ -95,7 +96,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         $gerenteTI = Usuario::firstOrNew(['email' => 'roberto.ti@aquisio.com']);
         $gerenteTI->fill([
-            'matricula' => 'USR003',
+            'matricula' => 'US003',
             'departamento_id' => $depTI->id,
             'empresa_id' => $empresa->id,
             'nome' => 'Roberto Mendes',
@@ -114,7 +115,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         $contabilidade = Usuario::firstOrNew(['email' => 'juliana.fiscal@aquisio.com']);
         $contabilidade->fill([
-            'matricula' => 'USR004',
+            'matricula' => 'US004',
             'departamento_id' => $depFinanceiro->id,
             'empresa_id' => $empresa->id,
             'nome' => 'Juliana Costa',
@@ -133,7 +134,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         $usuarioTeste = Usuario::firstOrNew(['email' => 'testes.aquisio@gmail.com']);
         $usuarioTeste->fill([
-            'matricula' => 'USR006',
+            'matricula' => 'US006',
             'departamento_id' => $depCompras->id,
             'empresa_id' => $empresa->id,
             'nome' => 'Usuário Testes Aquisio',
@@ -162,7 +163,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         // Produtos Reais
         $prodNotebook = Produto::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'PROD-001'],
+            ['empresa_id' => $empresa->id, 'codigo' => 'PRD001'],
             [
                 'nome' => 'Notebook Corporativo Core i7 16GB 512GB SSD',
                 'descricao' => 'Notebook empresarial de alta performance para operação técnica e desenvolvimento',
@@ -183,7 +184,7 @@ class DemonstracaoAquisioSeeder extends Seeder
         }
 
         $prodMonitor = Produto::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'PROD-002'],
+            ['empresa_id' => $empresa->id, 'codigo' => 'PRD002'],
             [
                 'nome' => 'Monitor LED 27" Full HD IPS 75Hz HDMI',
                 'descricao' => 'Monitor profissional widescreen com ajuste ergonômico',
@@ -204,7 +205,7 @@ class DemonstracaoAquisioSeeder extends Seeder
         }
 
         $prodPerifericos = Produto::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'PROD-003'],
+            ['empresa_id' => $empresa->id, 'codigo' => 'PRD003'],
             [
                 'nome' => 'Teclado e Mouse Sem Fio ABNT2',
                 'descricao' => 'Kit wireless ergonômico com receptor USB',
@@ -219,7 +220,7 @@ class DemonstracaoAquisioSeeder extends Seeder
         );
 
         $prodPapel = Produto::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'PROD-004'],
+            ['empresa_id' => $empresa->id, 'codigo' => 'PRD004'],
             [
                 'nome' => 'Papel Sulfite A4 75g Caixa com 10 Resmas (5000 Folhas)',
                 'descricao' => 'Caixa de papel sulfite alcalino branco formato A4',
@@ -249,6 +250,7 @@ class DemonstracaoAquisioSeeder extends Seeder
             ]
         );
         $fornTeste->categorias()->sync([$catInformatica->id]);
+        CodigoPadrao::sincronizarTransportadora($fornTeste);
         $fornTeste->endereco()->updateOrCreate(
             ['enderecavel_type' => Fornecedor::class, 'enderecavel_id' => $fornTeste->id],
             [
@@ -277,6 +279,7 @@ class DemonstracaoAquisioSeeder extends Seeder
             ]
         );
         $fornTech->categorias()->sync([$catInformatica->id]);
+        CodigoPadrao::sincronizarTransportadora($fornTech);
 
         // Fornecedor Concorrente 2: Alpha Papelaria
         $fornAlpha = Fornecedor::updateOrCreate(
@@ -293,14 +296,16 @@ class DemonstracaoAquisioSeeder extends Seeder
             ]
         );
         $fornAlpha->categorias()->sync([$catEscritorio->id, $catInformatica->id]);
+        CodigoPadrao::sincronizarTransportadora($fornAlpha);
 
         // ═════════════════════════════════════════════════════════════════════
-        // CENÁRIO 1: DEMONSTRAÇÃO AO VIVO (COTAÇÃO ABERTA Nº 201)
+        // CENÁRIO 1: DEMONSTRAÇÃO AO VIVO (COTAÇÃO ABERTA PADRONIZADA)
         // Solicitação Aprovada ➔ Cotação Aberta ➔ Convite para testes.aquisio@gmail.com
         // ═════════════════════════════════════════════════════════════════════
+        $exercicio = (int) now()->year;
 
         $solic201 = SolicitacaoProduto::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260201],
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'exercicio' => $exercicio, 'numero' => 6],
             [
                 'departamento_solicitante_id' => $depTI->id,
                 'usuario_solicitante_id' => $gerenteTI->id,
@@ -321,9 +326,9 @@ class DemonstracaoAquisioSeeder extends Seeder
             ['quantidade' => 5, 'observacao' => 'Painel IPS Full HD com ajuste de altura e HDMI']
         );
 
-        // Cotação Aberta nº 201 (comunicando com a solicitação 20260201)
+        // Cotação Aberta sequencial 3 (comunicando com a solicitação)
         $cotacao201 = Cotacao::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 201],
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'exercicio' => $exercicio, 'numero' => 3],
             [
                 'solicitacao_produto_id' => $solic201->id,
                 'comprador_responsavel_id' => $comprador->id,
@@ -460,7 +465,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         // 1. Solicitação Concluída
         $solicConcluida = SolicitacaoProduto::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260001],
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'exercicio' => $exercicio, 'numero' => 1],
             [
                 'departamento_solicitante_id' => $depTI->id,
                 'usuario_solicitante_id' => $gerenteTI->id,
@@ -477,7 +482,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         // 2. Cotação Concluída
         $cotConcluida = Cotacao::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260001],
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'exercicio' => $exercicio, 'numero' => 1],
             [
                 'solicitacao_produto_id' => $solicConcluida->id,
                 'comprador_responsavel_id' => $comprador->id,
@@ -526,7 +531,7 @@ class DemonstracaoAquisioSeeder extends Seeder
 
         // 3. Ordem de Compra Concluída
         $ocConcluida = OrdemCompra::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260001],
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'exercicio' => $exercicio, 'numero' => 1],
             [
                 'cotacao_id' => $cotConcluida->id,
                 'solicitacao_produto_id' => $solicConcluida->id,
@@ -558,7 +563,7 @@ class DemonstracaoAquisioSeeder extends Seeder
             ]
         );
 
-        // 4. Nota Fiscal de Entrada Lançada (Conferida com a OC 20260001)
+        // 4. Nota Fiscal de Entrada Lançada (Conferida com a OC)
         $chaveAcesso = '35261012345678000195550010000012451001234567';
         $dummyXml1 = '<nfeProc versao="4.00"><NFe><infNFe Id="NFe'.$chaveAcesso.'"><ide><nNF>1245</nNF><serie>1</serie></ide></infNFe></nfeProc>';
         $nfLancada = NotaFiscal::updateOrCreate(
@@ -581,7 +586,7 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'xml_conteudo' => $dummyXml1,
                 'xml_hash_sha256' => hash('sha256', $dummyXml1, true),
                 'xml_tamanho_bytes' => strlen($dummyXml1),
-                'observacao' => 'Recebimento físico e fiscal conferido 100% com a Ordem de Compra #20260001',
+                'observacao' => "Recebimento físico e fiscal conferido 100% com a Ordem de Compra {$ocConcluida->codigo}",
             ]
         );
         NotaFiscalItem::updateOrCreate(
@@ -608,7 +613,7 @@ class DemonstracaoAquisioSeeder extends Seeder
         // ═════════════════════════════════════════════════════════════════════
 
         $ocAutorizada = OrdemCompra::updateOrCreate(
-            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'numero' => 20260002],
+            ['empresa_id' => $empresa->id, 'estabelecimento_id' => $matriz->id, 'exercicio' => $exercicio, 'numero' => 2],
             [
                 'cotacao_id' => $cotConcluida->id,
                 'solicitacao_produto_id' => $solicConcluida->id,
@@ -631,6 +636,23 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'observacao' => 'Aprovado pelo comitê. Aguardando entrega e lançamento da NF-e.',
             ]
         );
+
+        foreach (['solicitacao' => 'solicitacao_produto', 'cotacao' => 'cotacao', 'ordem_compra' => 'ordem_compra'] as $tipo => $tabela) {
+            $maxNumero = (int) DB::table($tabela)
+                ->where('empresa_id', $empresa->id)
+                ->where('estabelecimento_id', $matriz->id)
+                ->where('exercicio', $exercicio)
+                ->max('numero');
+            DB::table('numeracao_documento')->updateOrInsert(
+                [
+                    'empresa_id' => $empresa->id,
+                    'estabelecimento_id' => $matriz->id,
+                    'tipo' => $tipo,
+                    'exercicio' => $exercicio,
+                ],
+                ['proximo_numero' => $maxNumero + 1]
+            );
+        }
         $ocItem2 = OrdemCompraItem::updateOrCreate(
             ['ordem_compra_id' => $ocAutorizada->id, 'produto_id' => $prodMonitor->id],
             [
@@ -696,7 +718,7 @@ class DemonstracaoAquisioSeeder extends Seeder
             ->delete();
 
         $eventosHistorico = [
-            // Histórico Solicitação 20260201
+            // Histórico Solicitação
             [
                 'entidade' => 'solicitacao_produto',
                 'entidade_id' => $solic201->id,
@@ -704,7 +726,7 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'evento' => 'criacao',
                 'campo_alterado' => 'numero',
                 'valor_anterior' => null,
-                'valor_atual' => '20260201',
+                'valor_atual' => $solic201->codigo,
                 'detalhes' => ['motivo' => 'Abertura de solicitação para expansão de postos de trabalho'],
                 'data_hora' => now()->subDays(3)->subHours(4),
             ],
@@ -720,7 +742,7 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'data_hora' => now()->subDays(3)->subHours(1),
             ],
 
-            // Histórico Cotação 201 (Demonstração ao Vivo)
+            // Histórico Cotação (Demonstração ao Vivo)
             [
                 'entidade' => 'cotacao',
                 'entidade_id' => $cotacao201->id,
@@ -728,8 +750,8 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'evento' => 'criacao',
                 'campo_alterado' => 'numero',
                 'valor_anterior' => null,
-                'valor_atual' => '201',
-                'detalhes' => ['origem' => 'Gerada a partir da Solicitação de Compra #20260201'],
+                'valor_atual' => $cotacao201->codigo,
+                'detalhes' => ['origem' => "Gerada a partir da Solicitação de Compra {$solic201->codigo}"],
                 'data_hora' => now()->subDays(2)->subHours(5),
             ],
             [
@@ -799,7 +821,7 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'data_hora' => now()->subHours(12),
             ],
 
-            // Histórico Cotação 20260001 (Ciclo Concluído)
+            // Histórico Cotação (Ciclo Concluído)
             [
                 'entidade' => 'cotacao',
                 'entidade_id' => $cotConcluida->id,
@@ -819,11 +841,11 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'campo_alterado' => 'status',
                 'valor_anterior' => 'aberto',
                 'valor_atual' => 'concluido',
-                'detalhes' => ['ordem_gerada' => 'Ordem de Compra #20260001 gerada'],
+                'detalhes' => ['ordem_gerada' => "Ordem de Compra {$ocConcluida->codigo} gerada"],
                 'data_hora' => now()->subDays(8)->subHours(2),
             ],
 
-            // Histórico Ordem de Compra 20260001
+            // Histórico Ordem de Compra
             [
                 'entidade' => 'ordem_compra',
                 'entidade_id' => $ocConcluida->id,
@@ -831,8 +853,8 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'evento' => 'criacao',
                 'campo_alterado' => 'numero',
                 'valor_anterior' => null,
-                'valor_atual' => '20260001',
-                'detalhes' => ['origem' => 'Gerada automaticamente da Cotação #20260001 com base na proposta vencedora'],
+                'valor_atual' => $ocConcluida->codigo,
+                'detalhes' => ['origem' => "Gerada automaticamente da Cotação {$cotConcluida->codigo} com base na proposta vencedora"],
                 'data_hora' => now()->subDays(8)->subHours(2),
             ],
             [
@@ -865,7 +887,7 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'campo_alterado' => 'status',
                 'valor_anterior' => 'autorizado',
                 'valor_atual' => 'concluido',
-                'detalhes' => ['faturamento' => 'Atendido e faturado na NF-e #1245'],
+                'detalhes' => ['faturamento' => 'Atendido e faturado na NF-e 001245'],
                 'data_hora' => now()->subDays(4),
             ],
 
@@ -889,7 +911,7 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'campo_alterado' => 'status',
                 'valor_anterior' => 'nao_lancada',
                 'valor_atual' => 'lancada',
-                'detalhes' => ['conferencia' => 'Itens e valores conferidos com a Ordem de Compra #20260001. Estoque atualizado.'],
+                'detalhes' => ['conferencia' => "Itens e valores conferidos com a Ordem de Compra {$ocConcluida->codigo}. Estoque atualizado."],
                 'data_hora' => now()->subDays(3),
             ],
 
@@ -919,15 +941,15 @@ class DemonstracaoAquisioSeeder extends Seeder
                 'destinatario' => $root->id,
                 'categoria' => 'cotacao',
                 'assunto' => 'Convite enviado para testes.aquisio@gmail.com',
-                'mensagem' => 'O convite da Cotação #201 foi enviado para AQUISIO FORNECEDOR TESTES LTDA com token ativo.',
+                'mensagem' => "O convite da Cotação {$cotacao201->codigo} foi enviado para AQUISIO FORNECEDOR TESTES LTDA com token ativo.",
                 'lida' => false,
                 'data' => now()->subHours(4),
             ],
             [
                 'destinatario' => $root->id,
                 'categoria' => 'cotacao',
-                'assunto' => 'Nova proposta recebida na Cotação #201',
-                'mensagem' => 'Tech Sul Distribuidora enviou proposta comercial de R$ 26.050,00 para a Cotação #201.',
+                'assunto' => "Nova proposta recebida na Cotação {$cotacao201->codigo}",
+                'mensagem' => "Tech Sul Distribuidora enviou proposta comercial de R$ 26.050,00 para a Cotação {$cotacao201->codigo}.",
                 'lida' => false,
                 'data' => now()->subHours(6),
             ],
@@ -942,8 +964,8 @@ class DemonstracaoAquisioSeeder extends Seeder
             [
                 'destinatario' => $root->id,
                 'categoria' => 'ordem',
-                'assunto' => 'Ordem de Compra #20260002 autorizada',
-                'mensagem' => 'Ordem de compra #20260002 autorizada pelo gerente e despachada para o fornecedor.',
+                'assunto' => "Ordem de Compra {$ocAutorizada->codigo} autorizada",
+                'mensagem' => "Ordem de compra {$ocAutorizada->codigo} autorizada pelo gerente e despachada para o fornecedor.",
                 'lida' => true,
                 'data' => now()->subDays(1),
             ],

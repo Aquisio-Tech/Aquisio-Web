@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Observers\OrdemCompraObserver;
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -17,6 +18,7 @@ class OrdemCompra extends Model
     protected $fillable = [
         'empresa_id',
         'estabelecimento_id',
+        'exercicio',
         'numero',
         'cotacao_id',
         'solicitacao_produto_id',
@@ -40,6 +42,10 @@ class OrdemCompra extends Model
         'observacao',
     ];
 
+    protected $appends = [
+        'codigo',
+    ];
+
     public $timestamps = true;
 
     const CREATED_AT = 'criado_em';
@@ -48,11 +54,24 @@ class OrdemCompra extends Model
 
     const DELETED_AT = 'deletado_em';
 
+    protected static function booted(): void
+    {
+        static::creating(function (OrdemCompra $ordem): void {
+            if (empty($ordem->exercicio)) {
+                $ordem->exercicio = CodigoPadrao::resolverExercicio($ordem->data_emissao, $ordem->criado_em);
+            }
+        });
+    }
+
     public function getCodigoAttribute(): string
     {
-        $ano = $this->data_emissao ? $this->data_emissao->format('Y') : ($this->criado_em ? $this->criado_em->format('Y') : date('Y'));
-
-        return 'OC-'.$ano.'-'.str_pad((string) $this->numero, 3, '0', STR_PAD_LEFT);
+        return CodigoPadrao::documento(
+            'OC',
+            $this->numero ?: $this->id,
+            $this->exercicio,
+            $this->data_emissao,
+            $this->criado_em,
+        );
     }
 
     public function casts(): array

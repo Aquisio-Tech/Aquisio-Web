@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -17,6 +18,15 @@ class Departamento extends Model
         'nome',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Departamento $departamento): void {
+            if (empty($departamento->codigo)) {
+                $departamento->codigo = CodigoPadrao::proximoSequencial('departamento', 'codigo', 'DEP', $departamento->empresa_id ? (int) $departamento->empresa_id : null, 3);
+            }
+        });
+    }
 
     public $timestamps = true;
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -12,11 +13,22 @@ class UnidadeMedida extends Model
     protected $table = 'unidade_medida';
 
     protected $fillable = [
+        'empresa_id',
+        'codigo',
         'sigla',
         'descricao',
         'tipo',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (UnidadeMedida $unidade): void {
+            if (empty($unidade->codigo)) {
+                $unidade->codigo = CodigoPadrao::proximoSequencial('unidade_medida', 'codigo', 'UM', $unidade->empresa_id ? (int) $unidade->empresa_id : null, 3, true);
+            }
+        });
+    }
 
     public function empresa()
     {

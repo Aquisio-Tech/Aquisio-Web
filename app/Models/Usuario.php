@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PerfilUsuario;
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -41,6 +42,18 @@ class Usuario extends Authenticatable
     const UPDATED_AT = 'modificado_em';
 
     const DELETED_AT = 'deletado_em';
+
+    protected static function booted(): void
+    {
+        static::creating(function (Usuario $usuario): void {
+            if (empty($usuario->matricula)) {
+                $ehGlobal = $usuario->empresa_id === null && $usuario->perfil === PerfilUsuario::Superadmin->value;
+                $usuario->matricula = $ehGlobal
+                    ? CodigoPadrao::proximoSequencial('usuario', 'matricula', 'ROOT', null, 3)
+                    : CodigoPadrao::proximoSequencial('usuario', 'matricula', 'US', $usuario->empresa_id ? (int) $usuario->empresa_id : null, 3);
+            }
+        });
+    }
 
     public function casts(): array
     {
@@ -142,7 +155,7 @@ class Usuario extends Authenticatable
         }
 
         return $this->departamento()
-            ->whereRaw('LOWER(codigo) IN (?, ?)', ['compras', 'ti'])
+            ->whereRaw('LOWER(codigo) IN (?, ?, ?, ?)', ['com', 'compras', 'ti', 'depti'])
             ->exists();
     }
 

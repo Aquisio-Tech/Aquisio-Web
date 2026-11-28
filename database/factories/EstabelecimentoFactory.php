@@ -13,6 +13,6 @@ class EstabelecimentoFactory extends Factory
 
     public function definition(): array
     {
-        return ['empresa_id' => Empresa::factory(), 'codigo' => fake()->unique()->numerify('FIL-###'), 'nome' => fake()->company(), 'cnpj' => fake()->unique()->numerify('##############'), 'matriz' => false, 'status' => true];
+        return ['empresa_id' => Empresa::factory(), 'codigo' => fake()->unique()->numerify('FIL###'), 'nome' => fake()->company(), 'cnpj' => fake()->unique()->numerify('##############'), 'matriz' => false, 'status' => true];
     }
 }

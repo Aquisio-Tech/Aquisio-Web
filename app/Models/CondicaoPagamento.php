@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -12,11 +13,21 @@ class CondicaoPagamento extends Model
     protected $table = 'condicao_pagamento';
 
     protected $fillable = [
+        'empresa_id',
         'codigo',
         'descricao',
         'dias_medio',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (CondicaoPagamento $condicao): void {
+            if (empty($condicao->codigo)) {
+                $condicao->codigo = CodigoPadrao::proximoSequencial('condicao_pagamento', 'codigo', 'CP', $condicao->empresa_id ? (int) $condicao->empresa_id : null, 3, true);
+            }
+        });
+    }
 
     public function empresa()
     {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoPadrao;
 use App\Traits\HasEndereco;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -21,6 +22,7 @@ class Fornecedor extends Model
 
     protected $fillable = [
         'empresa_id',
+        'codigo',
         'tipo_documento',        // 'cnpj' | 'cpf'
         'razao_social',
         'nome_fantasia',
@@ -33,6 +35,25 @@ class Fornecedor extends Model
         'fornecedor_matriz_id',  // FK auto-referencial (filial → matriz)
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Fornecedor $fornecedor): void {
+            if (empty($fornecedor->codigo)) {
+                $fornecedor->codigo = CodigoPadrao::proximoSequencial('fornecedor', 'codigo', 'FOR', $fornecedor->empresa_id ? (int) $fornecedor->empresa_id : null, 3);
+            }
+        });
+
+        static::updated(function (Fornecedor $fornecedor): void {
+            if ($fornecedor->wasChanged(['codigo', 'razao_social', 'nome_fantasia', 'cnpj', 'cpf', 'tipo_documento', 'status'])) {
+                CodigoPadrao::sincronizarTransportadora($fornecedor);
+            }
+        });
+
+        static::deleted(function (Fornecedor $fornecedor): void {
+            CodigoPadrao::sincronizarTransportadora($fornecedor);
+        });
+    }
 
     public $timestamps = true;
 
@@ -96,5 +117,10 @@ class Fornecedor extends Model
     public function cotacoesFornecedor()
     {
         return $this->hasMany(CotacaoFornecedor::class, 'fornecedor_id', 'id');
+    }
+
+    public function transportadora()
+    {
+        return $this->hasOne(Transportadora::class, 'fornecedor_id', 'id');
     }
 }

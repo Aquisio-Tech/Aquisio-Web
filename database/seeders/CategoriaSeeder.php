@@ -11,21 +11,21 @@ use Illuminate\Support\Facades\DB;
  */
 class CategoriaSeeder extends Seeder
 {
-    /** @var array<int, array{nome: string, reservada: bool}> */
+    /** @var array<int, array{codigo: string, nome: string, reservada: bool}> */
     private const CATEGORIAS = [
         // Categoria reservada (RF19) — não pode ser usada em produtos
-        ['nome' => 'Transportadora', 'reservada' => true],
+        ['codigo' => 'CAT001', 'nome' => 'Transportadora',           'reservada' => true],
         // Categorias de mercadoria e serviço
-        ['nome' => 'Material de Escritório',      'reservada' => false],
-        ['nome' => 'Material de Limpeza',         'reservada' => false],
-        ['nome' => 'Informática e Tecnologia',    'reservada' => false],
-        ['nome' => 'Mobiliário e Decoração',      'reservada' => false],
-        ['nome' => 'Equipamentos Industriais',    'reservada' => false],
-        ['nome' => 'Serviços Gerais',             'reservada' => false],
-        ['nome' => 'Manutenção e Reparo',         'reservada' => false],
-        ['nome' => 'Alimentos e Bebidas',         'reservada' => false],
-        ['nome' => 'Segurança e EPI',             'reservada' => false],
-        ['nome' => 'Construção Civil',            'reservada' => false],
+        ['codigo' => 'CAT002', 'nome' => 'Material de Escritório',   'reservada' => false],
+        ['codigo' => 'CAT003', 'nome' => 'Material de Limpeza',      'reservada' => false],
+        ['codigo' => 'CAT004', 'nome' => 'Informática e Tecnologia', 'reservada' => false],
+        ['codigo' => 'CAT005', 'nome' => 'Mobiliário e Decoração',   'reservada' => false],
+        ['codigo' => 'CAT006', 'nome' => 'Equipamentos Industriais', 'reservada' => false],
+        ['codigo' => 'CAT007', 'nome' => 'Serviços Gerais',          'reservada' => false],
+        ['codigo' => 'CAT008', 'nome' => 'Manutenção e Reparo',      'reservada' => false],
+        ['codigo' => 'CAT009', 'nome' => 'Alimentos e Bebidas',      'reservada' => false],
+        ['codigo' => 'CAT010', 'nome' => 'Segurança e EPI',          'reservada' => false],
+        ['codigo' => 'CAT011', 'nome' => 'Construção Civil',         'reservada' => false],
     ];
 
     public function run(): void

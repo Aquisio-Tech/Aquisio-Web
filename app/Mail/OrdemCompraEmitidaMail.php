@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\OrdemCompra;
+use App\Support\CodigoPadrao;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -37,12 +38,9 @@ class OrdemCompraEmitidaMail extends Mailable
             ]);
         }
 
-        $ano = $this->ordem->data_emissao
-            ? $this->ordem->data_emissao->format('Y')
-            : ($this->ordem->criado_em ? $this->ordem->criado_em->format('Y') : date('Y'));
         $this->codigoOrdem = $this->ordem->numero
             ? $this->ordem->codigo
-            : ('OC-'.$ano.'-'.str_pad((string) $this->ordem->id, 3, '0', STR_PAD_LEFT));
+            : CodigoPadrao::documento('OC', $this->ordem->id, $this->ordem->exercicio, $this->ordem->data_emissao, $this->ordem->criado_em);
 
         $baseUrl = request()->hasHeader('host')
             ? rtrim(request()->getSchemeAndHttpHost(), '/')

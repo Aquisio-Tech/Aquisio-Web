@@ -97,6 +97,6 @@ class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
 
     private function numero(SolicitacaoProduto $solicitacao): string
     {
-        return '#'.($solicitacao->numero ?: $solicitacao->id);
+        return $solicitacao->codigo;
     }
 }

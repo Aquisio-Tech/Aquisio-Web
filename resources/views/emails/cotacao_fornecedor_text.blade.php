@@ -1,8 +1,8 @@
-AQUISIO — CONVITE PARA COTAÇÃO #{{ $cotacao->numero }}
+AQUISIO — CONVITE PARA COTAÇÃO {{ $cotacao->codigo }}
 
 Prezado(a) {{ $fornecedor->nome_fantasia ?: $fornecedor->razao_social }},
 
-Você foi convidado a enviar uma proposta comercial para a Cotação #{{ $cotacao->numero }}.
+Você foi convidado a enviar uma proposta comercial para a Cotação {{ $cotacao->codigo }}.
 
 1. DADOS DA COTAÇÃO
 - Empresa Compradora: {{ $cotacao->empresa?->nome_fantasia ?: $cotacao->empresa?->razao_social }}

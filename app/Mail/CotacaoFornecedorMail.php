@@ -51,7 +51,7 @@ class CotacaoFornecedorMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Convite para Cotação #'.$this->cotacao->numero.' - AQUISIO');
+        return new Envelope(subject: 'Convite para Cotação '.$this->cotacao->codigo.' - AQUISIO');
     }
 
     public function content(): Content
