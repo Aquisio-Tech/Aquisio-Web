@@ -188,10 +188,20 @@ class PortalCotacaoController extends Controller
             ->orderBy('id')
             ->get();
 
+        $transportadoras = DB::table('transportadora')
+            ->where('empresa_id', $convite->cotacao->empresa_id)
+            ->where('status', true)
+            ->whereNull('deletado_em')
+            ->select(['id', 'codigo', 'razao_social', 'nome_fantasia', 'cnpj'])
+            ->orderBy('razao_social')
+            ->get();
+
         return response()->json([
             'data' => [
-                'cotacao_numero' => $convite->cotacao->numero,
+                'cotacao_numero' => $convite->cotacao->codigo,
+                'cotacao_codigo' => $convite->cotacao->codigo,
                 'fornecedor' => $convite->fornecedor->razao_social,
+                'fornecedor_codigo' => $convite->fornecedor->codigo,
                 'fornecedor_tipo_documento' => $convite->fornecedor->tipo_documento,
                 'fornecedor_documento' => $convite->fornecedor->tipo_documento === 'cpf'
                     ? $convite->fornecedor->cpf
@@ -202,6 +212,7 @@ class PortalCotacaoController extends Controller
                 'itens' => $itens,
                 'propostas' => $propostas,
                 'condicoes_pagamento' => $condicoes,
+                'transportadoras' => $transportadoras,
             ],
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
             ->header('Pragma', 'no-cache');

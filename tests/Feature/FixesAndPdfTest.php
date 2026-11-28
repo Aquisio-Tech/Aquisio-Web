@@ -31,14 +31,14 @@ class FixesAndPdfTest extends TestCase
     {
         $dep = Departamento::create([
             'empresa_id' => $this->empresa->id,
-            'codigo' => 'DEP-'.uniqid(),
-            'nome' => 'Compras Teste',
+            'codigo' => 'DEP'.rand(1000, 9999),
+            'nome' => 'Compras Teste '.uniqid(),
             'status' => true,
         ]);
 
         $admin = Usuario::create([
             'empresa_id' => $this->empresa->id,
-            'matricula' => 'ADM-'.rand(100, 999),
+            'matricula' => 'ADM'.rand(100, 999),
             'departamento_id' => $dep->id,
             'nome' => 'Admin Teste',
             'email' => 'admin.'.uniqid().'@aquisio.test',
@@ -68,7 +68,8 @@ class FixesAndPdfTest extends TestCase
         ])->assertCreated();
 
         $matAuto = (string) $respAuto->json('data.matricula');
-        $this->assertStringStartsWith('US-', $matAuto);
+        $this->assertMatchesRegularExpression('/^US\d{3,}$/', $matAuto);
+        $this->assertStringNotContainsString('-', $matAuto);
 
         Mail::assertSent(BoasVindasUsuarioMail::class, function (BoasVindasUsuarioMail $mail) {
             return ! $mail->isPasswordReset && strlen($mail->senhaProvisoria) >= 12;
@@ -116,21 +117,21 @@ class FixesAndPdfTest extends TestCase
         ]);
 
         $categoria = Categoria::firstOrCreate(
-            ['empresa_id' => null, 'codigo' => 'CAT-TEST-PDF'],
+            ['empresa_id' => null, 'codigo' => 'CATPDF'],
             ['nome' => 'Equipamentos PDF', 'status' => true]
         );
 
         $produto = Produto::create([
             'empresa_id' => $this->empresa->id,
             'categoria_id' => $categoria->id,
-            'codigo' => 'PRD-'.uniqid(),
+            'codigo' => 'PRD'.rand(1000, 9999),
             'nome' => 'Impressora Corporativa',
             'status' => true,
         ]);
 
         $condicao = CondicaoPagamento::firstOrCreate(
-            ['empresa_id' => $this->empresa->id, 'codigo' => 'CP-PDF'],
-            ['nome' => '30 dias', 'descricao' => '30 dias', 'dias_prazo' => 30, 'parcelas' => 1, 'status' => true]
+            ['empresa_id' => $this->empresa->id, 'codigo' => 'CPPDF'],
+            ['descricao' => '30 dias', 'dias_medio' => 30, 'status' => true]
         );
 
         $frete = ModalidadeFrete::firstOrCreate(
@@ -234,7 +235,7 @@ class FixesAndPdfTest extends TestCase
 
         $inativa = Estabelecimento::create([
             'empresa_id' => $this->empresa->id,
-            'codigo' => 'FIL-INAT-'.rand(10, 99),
+            'codigo' => 'FILINAT'.rand(10, 99),
             'nome' => 'Filial Inativa Teste',
             'cnpj' => '33444555000109',
             'matriz' => false,
@@ -246,5 +247,105 @@ class FixesAndPdfTest extends TestCase
 
         $withInactive = $this->withHeaders($headers)->getJson(route('estabelecimentos.index', ['incluir_inativos' => 1]))->assertOk();
         $this->assertNotNull(collect($withInactive->json('data'))->firstWhere('id', $inativa->id));
+    }
+
+    public function test_padronizacao_codigos_sem_hifen_transportadora_compartilhada_e_virada_de_exercicio(): void
+    {
+        [, $admin] = $this->createAdmin();
+        Sanctum::actingAs($admin);
+        $headers = [
+            'X-Empresa-Id' => (string) $this->empresa->id,
+            'X-Estabelecimento-Id' => (string) $this->estabelecimento->id,
+        ];
+
+        // 1. Departamento e Condição de Pagamento geram código sem hífen automaticamente quando omitido (sem 422)
+        $depResp = $this->withHeaders($headers)->postJson(route('departamentos.store'), [
+            'codigo' => '',
+            'nome' => 'Suprimentos Auto '.uniqid(),
+        ])->assertCreated();
+        $this->assertMatchesRegularExpression('/^DEP\d{3,}$/', (string) $depResp->json('data.codigo'));
+
+        $cpResp = $this->withHeaders($headers)->postJson(route('condicoes-pagamento.store'), [
+            'codigo' => '',
+            'descricao' => 'Condicao Auto '.uniqid(),
+            'dias_medio' => 28,
+        ])->assertCreated();
+        $this->assertMatchesRegularExpression('/^CP\d{3,}$/', (string) $cpResp->json('data.codigo'));
+
+        // 2. Categoria, Unidade de Medida e Produto geram códigos CAT00X, UM00X e PRD00X sem hífen
+        $catResp = $this->withHeaders($headers)->postJson(route('categorias.store'), [
+            'nome' => 'Categoria Auto '.uniqid(),
+        ])->assertCreated();
+        $this->assertMatchesRegularExpression('/^CAT\d{3,}$/', (string) $catResp->json('data.codigo'));
+
+        $umResp = $this->withHeaders($headers)->postJson(route('unidades-medida.store'), [
+            'sigla' => 'CX'.rand(10, 99),
+            'descricao' => 'Caixa Teste',
+            'tipo' => 'quantidade',
+        ])->assertCreated();
+        $this->assertMatchesRegularExpression('/^UM\d{3,}$/', (string) $umResp->json('data.codigo'));
+
+        $prodResp = $this->withHeaders($headers)->postJson(route('produtos.store'), [
+            'nome' => 'Produto Auto Sem Hifen',
+            'categoria_id' => $catResp->json('data.id'),
+        ])->assertCreated();
+        $this->assertMatchesRegularExpression('/^PRD\d{3,}$/', (string) $prodResp->json('data.codigo'));
+
+        // 3. Fornecedor com categoria Transportadora sincroniza na tabela transportadora com o MESMO código FOR00X
+        $catTransp = Categoria::firstOrCreate(
+            ['empresa_id' => null, 'nome' => 'Transportadora'],
+            ['codigo' => 'CAT001', 'reservada' => true, 'status' => true]
+        );
+
+        $fornResp = $this->withHeaders($headers)->postJson(route('fornecedores.store'), [
+            'razao_social' => 'Expresso Padrao Transportes SA',
+            'cnpj' => '04252011000110',
+            'categorias' => [$catTransp->id],
+        ])->assertCreated();
+
+        $fornId = (int) $fornResp->json('data.id');
+        $fornCodigo = (string) $fornResp->json('data.codigo');
+        $this->assertMatchesRegularExpression('/^FOR\d{3,}$/', $fornCodigo);
+        $this->assertDatabaseHas('transportadora', [
+            'empresa_id' => $this->empresa->id,
+            'fornecedor_id' => $fornId,
+            'codigo' => $fornCodigo,
+            'status' => 1,
+        ]);
+
+        // Ao remover a categoria Transportadora, inativa o registro em transportadora mantendo o vínculo
+        $this->withHeaders($headers)->putJson(route('fornecedores.update', $fornId), [
+            'categorias' => [$catResp->json('data.id')],
+        ])->assertOk();
+        $this->assertDatabaseHas('transportadora', [
+            'fornecedor_id' => $fornId,
+            'codigo' => $fornCodigo,
+            'status' => 0,
+        ]);
+
+        // 4. Virada de exercício permite reiniciar numero = 1 em anos distintos (SOL20260001 e SOL20270001)
+        $sol2026 = SolicitacaoProduto::create([
+            'empresa_id' => $this->empresa->id,
+            'estabelecimento_id' => $this->estabelecimento->id,
+            'exercicio' => 2026,
+            'numero' => 1,
+            'departamento_solicitante_id' => (int) $depResp->json('data.id'),
+            'usuario_solicitante_id' => $admin->id,
+            'justificativa' => 'Exercicio 2026',
+            'status' => 'aberto',
+        ]);
+        $sol2027 = SolicitacaoProduto::create([
+            'empresa_id' => $this->empresa->id,
+            'estabelecimento_id' => $this->estabelecimento->id,
+            'exercicio' => 2027,
+            'numero' => 1,
+            'departamento_solicitante_id' => (int) $depResp->json('data.id'),
+            'usuario_solicitante_id' => $admin->id,
+            'justificativa' => 'Exercicio 2027',
+            'status' => 'aberto',
+        ]);
+
+        $this->assertSame('SOL20260001', $sol2026->codigo);
+        $this->assertSame('SOL20270001', $sol2027->codigo);
     }
 }

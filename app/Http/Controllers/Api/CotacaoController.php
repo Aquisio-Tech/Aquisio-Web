@@ -12,6 +12,7 @@ use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,7 @@ class CotacaoController extends BaseApiController
             ->select('cotacao.*')
             ->selectRaw('u.nome as comprador_nome')
             ->selectRaw('sp.numero as solicitacao_numero')
+            ->selectRaw('sp.exercicio as solicitacao_exercicio')
             ->selectRaw('(SELECT f2.razao_social FROM cotacao_proposta cp2 JOIN cotacao_fornecedor cf2 ON cf2.id = cp2.cotacao_fornecedor_id JOIN fornecedor f2 ON f2.id = cf2.fornecedor_id WHERE cf2.cotacao_id = cotacao.id AND cp2.vencedora = 1 AND cp2.deletado_em IS NULL LIMIT 1) as vencedor_nome')
             ->selectRaw('(SELECT f2.id FROM cotacao_proposta cp2 JOIN cotacao_fornecedor cf2 ON cf2.id = cp2.cotacao_fornecedor_id JOIN fornecedor f2 ON f2.id = cf2.fornecedor_id WHERE cf2.cotacao_id = cotacao.id AND cp2.vencedora = 1 AND cp2.deletado_em IS NULL LIMIT 1) as vencedor_id')
             ->withCount([
@@ -57,8 +59,21 @@ class CotacaoController extends BaseApiController
 
     protected function storeRules(): array
     {
+        $context = app(EmpresaContext::class);
+        $exercicio = CodigoPadrao::resolverExercicio(request()->input('exercicio'), request()->input('data_abertura'));
+
         return [
-            'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('cotacao', 'numero')->whereNull('deletado_em')],
+            'exercicio' => ['sometimes', 'nullable', 'integer', 'min:1900', 'max:2100'],
+            'numero' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::unique('cotacao', 'numero')
+                    ->where('empresa_id', $context->empresaId())
+                    ->where('estabelecimento_id', $context->estabelecimentoId())
+                    ->where('exercicio', $exercicio)
+                    ->whereNull('deletado_em'),
+            ],
             'solicitacao_produto_id' => ['sometimes', 'nullable', 'integer', 'exists:solicitacao_produto,id'],
             'solicitacao_produto_ids' => ['sometimes', 'nullable', 'array'],
             'solicitacao_produto_ids.*' => ['integer', 'distinct', 'exists:solicitacao_produto,id'],
@@ -129,8 +144,21 @@ class CotacaoController extends BaseApiController
         unset($data['solicitacao_produto_ids']);
         $data = $this->mapCodigoParaNumero(parent::prepareData($data, $isUpdate), $isUpdate);
 
-        if (! $isUpdate && empty($data['numero'])) {
-            $data['numero'] = $this->nextNumero('cotacao');
+        if (! empty($data['periodo']) && is_string($data['periodo'])) {
+            $parts = explode(' a ', $data['periodo']);
+            if (count($parts) === 2) {
+                $data['data_abertura'] = $data['data_abertura'] ?? trim($parts[0]);
+                $data['data_encerramento'] = $data['data_encerramento'] ?? trim($parts[1]);
+            }
+        }
+
+        if (! $isUpdate) {
+            $data['data_abertura'] ??= today()->toDateString();
+            $data['data_encerramento'] ??= today()->addDays(10)->toDateString();
+            $data['exercicio'] = CodigoPadrao::resolverExercicio($data['exercicio'] ?? null, $data['data_abertura']);
+            if (empty($data['numero'])) {
+                $data['numero'] = $this->nextNumero('cotacao', (int) $data['exercicio']);
+            }
         }
 
         if (! $isUpdate) {
@@ -148,11 +176,6 @@ class CotacaoController extends BaseApiController
             $data['status'] = 'aberto';
         }
 
-        if (! $isUpdate) {
-            $data['data_abertura'] ??= today()->toDateString();
-            $data['data_encerramento'] ??= today()->addDays(10)->toDateString();
-        }
-
         if (! empty($data['status'])) {
             $st = mb_strtolower(trim($data['status']));
             $map = ['aberta' => 'aberto', 'fechada' => 'fechado', 'concluída' => 'concluido', 'concluida' => 'concluido', 'cancelada' => 'cancelado'];
@@ -161,13 +184,6 @@ class CotacaoController extends BaseApiController
 
         $this->validateBuyer($data);
         $this->validateDates($data);
-        if (! empty($data['periodo']) && is_string($data['periodo'])) {
-            $parts = explode(' a ', $data['periodo']);
-            if (count($parts) === 2) {
-                $data['data_abertura'] = $data['data_abertura'] ?? trim($parts[0]);
-                $data['data_encerramento'] = $data['data_encerramento'] ?? trim($parts[1]);
-            }
-        }
 
         return $data;
     }
@@ -620,7 +636,7 @@ class CotacaoController extends BaseApiController
             ->where('cf.cotacao_id', $record->id)
             ->whereNull('cf.deletado_em')
             ->whereNull('f.deletado_em')
-            ->select('cf.id', 'cf.fornecedor_id', 'f.razao_social', 'f.nome_fantasia', 'f.email', 'cf.status_convite', 'cf.data_envio', 'cf.data_visualizacao', 'cf.data_resposta', 'cf.validade_proposta', 'cf.numero_envios')
+            ->select('cf.id', 'cf.fornecedor_id', 'f.codigo as fornecedor_codigo', 'f.razao_social', 'f.nome_fantasia', 'f.email', 'cf.status_convite', 'cf.data_envio', 'cf.data_visualizacao', 'cf.data_resposta', 'cf.validade_proposta', 'cf.numero_envios')
             ->get();
 
         $itens = DB::table('cotacao_item as ci')
@@ -636,14 +652,17 @@ class CotacaoController extends BaseApiController
             ->leftJoin('solicitacao_produto_item as spi', 'spi.id', '=', 'ci.solicitacao_produto_item_id')
             ->leftJoin('solicitacao_produto as sp', 'sp.id', '=', 'spi.solicitacao_produto_id')
             ->leftJoin('condicao_pagamento as cp', 'cp.id', '=', 'ci.condicao_pagamento_sugerida_id')
+            ->leftJoin('categoria as cat', 'cat.id', '=', 'p.categoria_id')
             ->select(
                 'ci.id',
                 'ci.solicitacao_produto_item_id',
                 'ci.produto_id',
                 'p.codigo as produto_codigo',
                 'p.nome as produto_nome',
+                'cat.nome as categoria_nome',
                 'um.sigla as unidade_sigla',
                 'sp.numero as solicitacao_numero',
+                'sp.exercicio as solicitacao_exercicio',
                 'ci.quantidade_solicitada',
                 'ci.condicao_pagamento_sugerida_id',
                 'cp.descricao as condicao_pagamento_sugerida_label',
@@ -729,8 +748,8 @@ class CotacaoController extends BaseApiController
             Notificacao::create([
                 'usuario_destinatario_id' => $cotacao->comprador_responsavel_id,
                 'estabelecimento_id' => $cotacao->estabelecimento_id,
-                'assunto' => "Vencedor definido na cotação #{$cotacao->numero}",
-                'mensagem' => 'A proposta de '.($fornecedorVencedor?->razao_social ?? "Fornecedor #{$fornecedorId}")." foi selecionada como vencedora da cotação #{$cotacao->numero}.",
+                'assunto' => "Vencedor definido na cotação {$cotacao->codigo}",
+                'mensagem' => 'A proposta de '.($fornecedorVencedor?->razao_social ?? 'Fornecedor')." foi selecionada como vencedora da cotação {$cotacao->codigo}.",
                 'categoria' => 'cotacao',
                 'lida' => false,
                 'data' => now(),
@@ -778,12 +797,19 @@ class CotacaoController extends BaseApiController
             $primeiraProp = $propostasVencedoras->first();
             $condicaoId = $primeiraProp?->condicao_pagamento_ofertada_id;
             $frete = (float) $propostasVencedoras->sum('valor_frete');
+            $exercicioOc = (int) now()->year;
 
-            $proximoNumero = (int) (OrdemCompra::max('numero') ?? 0) + 1;
+            $proximoNumero = $this->nextNumero(
+                'ordem_compra',
+                $exercicioOc,
+                (int) $cotacao->empresa_id,
+                $cotacao->estabelecimento_id ? (int) $cotacao->estabelecimento_id : null,
+            );
 
             $ordem = OrdemCompra::create([
                 'empresa_id' => $cotacao->empresa_id,
                 'estabelecimento_id' => $cotacao->estabelecimento_id,
+                'exercicio' => $exercicioOc,
                 'numero' => $proximoNumero,
                 'cotacao_id' => $cotacao->id,
                 'solicitacao_produto_id' => $cotacao->solicitacao_produto_id,
@@ -870,7 +896,7 @@ class CotacaoController extends BaseApiController
         $fornecedor = DB::table('fornecedor')->where('id', $fornecedorId)->first();
         $this->recordHistory($cotacao, 'envio', null, null, null, [
             'acao' => 'Convite enviado/reenviado',
-            'fornecedor' => $fornecedor?->razao_social ?? "Fornecedor #{$fornecedorId}",
+            'fornecedor' => $fornecedor?->razao_social ?? ($fornecedor?->codigo ?? 'FOR'.str_pad((string) $fornecedorId, 3, '0', STR_PAD_LEFT)),
             'envio' => $numeroEnvios,
         ]);
 
@@ -886,8 +912,8 @@ class CotacaoController extends BaseApiController
         Notificacao::create([
             'usuario_destinatario_id' => auth()->id() ?? $cotacao->comprador_responsavel_id,
             'estabelecimento_id' => $cotacao->estabelecimento_id,
-            'assunto' => "Convite enviado na cotação #{$cotacao->numero}",
-            'mensagem' => "Convite de cotação #{$cotacao->numero} enviado com sucesso para {$fornecedor?->razao_social}.",
+            'assunto' => "Convite enviado na cotação {$cotacao->codigo}",
+            'mensagem' => "Convite de cotação {$cotacao->codigo} enviado com sucesso para {$fornecedor?->razao_social}.",
             'categoria' => 'cotacao',
             'lida' => false,
             'data' => now(),

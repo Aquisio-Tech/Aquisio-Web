@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\CondicaoPagamento;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Validation\Rule;
 
@@ -40,6 +41,21 @@ class CondicaoPagamentoController extends BaseApiController
 
     protected function prepareData(array $data, bool $isUpdate = false): array
     {
-        return $this->normalizeStatus(parent::prepareData($data, $isUpdate));
+        $data = $this->normalizeStatus(parent::prepareData($data, $isUpdate));
+
+        if (! $isUpdate && (! isset($data['codigo']) || trim((string) $data['codigo']) === '')) {
+            $data['codigo'] = CodigoPadrao::proximoSequencial(
+                'condicao_pagamento',
+                'codigo',
+                'CP',
+                app(EmpresaContext::class)->empresaId(),
+                3,
+                true,
+            );
+        } elseif ($isUpdate && array_key_exists('codigo', $data) && trim((string) $data['codigo']) === '') {
+            unset($data['codigo']);
+        }
+
+        return $data;
     }
 }

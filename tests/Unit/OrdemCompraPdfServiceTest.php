@@ -48,7 +48,7 @@ final class OrdemCompraPdfServiceTest extends TestCase
         $itens = new EloquentCollection;
         for ($i = 1; $i <= 32; $i++) {
             $produto = (new Produto)->setRawAttributes([
-                'codigo' => sprintf('PRD-%03d', $i),
+                'codigo' => sprintf('PRD%03d', $i),
                 'nome' => "Monitor Corporativo IPS 27 Polegadas Lote {$i} com Ajuste de Altura",
             ], true);
             $produto->setRelation('unidadeMedida', $unidade);
@@ -95,9 +95,9 @@ final class OrdemCompraPdfServiceTest extends TestCase
         $this->assertStringStartsWith('%PDF-1.4', $pdf);
         $this->assertStringEndsWith('%%EOF', $pdf);
         $this->assertStringContainsString('/Count 2', $pdf);
-        $this->assertStringContainsString('OC-2026-045', $pdf);
+        $this->assertStringContainsString('OC20260045', $pdf);
         $this->assertStringContainsString('Fornecedor Exemplo', $pdf);
-        $this->assertStringContainsString('PRD-032', $pdf);
+        $this->assertStringContainsString('PRD032', $pdf);
         $this->assertStringContainsString('R$ 68.190,00', $pdf);
         $this->assertStringContainsString('CONTRATANTE / COMPRADOR', $pdf);
         $this->assertStringContainsString('TOTAL DA ORDEM', $pdf);

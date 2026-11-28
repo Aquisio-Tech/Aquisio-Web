@@ -46,12 +46,16 @@ class NotaFiscalController extends BaseApiController
             'nota_fiscal.natureza_operacao',
             'nota_fiscal.modalidade_frete_id',
             'nota_fiscal.transportadora_id',
+            'nota_fiscal.peso',
             'nota_fiscal.valor_produtos',
             'nota_fiscal.valor_desconto',
             'nota_fiscal.valor_impostos',
             'nota_fiscal.taxas_adicionais',
             'nota_fiscal.valor_total',
+            'nota_fiscal.observacao',
+            'nota_fiscal.protocolo_autorizacao',
             'nota_fiscal.status',
+            'nota_fiscal.xml_path',
             'nota_fiscal.xml_tamanho_bytes',
             'nota_fiscal.xml_hash_sha256',
             'nota_fiscal.criado_em',
@@ -341,12 +345,13 @@ class NotaFiscalController extends BaseApiController
             $ordensInvalidas = OrdemCompra::where('empresa_id', app(EmpresaContext::class)->empresaId())
                 ->whereIn('id', $data['ordens_compra'])
                 ->where('fornecedor_id', '!=', $fornecedorId)
-                ->pluck('numero');
+                ->get();
 
             if ($ordensInvalidas->isNotEmpty()) {
+                $codigoInvalido = $ordensInvalidas->first()->codigo;
                 throw ValidationException::withMessages([
-                    'ordem_compra_id' => ['A Ordem de Compra #'.$ordensInvalidas->first().' pertence a outro fornecedor.'],
-                    'ordens_compra' => ['A Ordem de Compra #'.$ordensInvalidas->first().' pertence a outro fornecedor.'],
+                    'ordem_compra_id' => ['A Ordem de Compra '.$codigoInvalido.' pertence a outro fornecedor.'],
+                    'ordens_compra' => ['A Ordem de Compra '.$codigoInvalido.' pertence a outro fornecedor.'],
                 ]);
             }
         }
@@ -649,7 +654,7 @@ class NotaFiscalController extends BaseApiController
 
         if ($ordemCompra) {
             if ((int) $ordemCompra->fornecedor_id !== (int) $validated['fornecedor_id']) {
-                $divergencias[] = 'Fornecedor da NF-e diverge do fornecedor da OC #'.$ordemCompra->numero.'.';
+                $divergencias[] = 'Fornecedor da NF-e diverge do fornecedor da OC '.$ordemCompra->codigo.'.';
             }
 
             $valorOc = round((float) $ordemCompra->valor_total, 2);

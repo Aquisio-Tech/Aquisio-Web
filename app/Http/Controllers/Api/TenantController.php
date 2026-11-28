@@ -275,11 +275,40 @@ final class TenantController extends BaseApiController
         }
         $endereco = $data['endereco'] ?? null;
         unset($data['endereco']);
+        $original = $record->getOriginal();
         $record->update($data);
+        $changes = $record->getChanges();
+        unset($changes['modificado_em'], $changes['updated_at']);
         if ($endereco !== null) {
             $record->salvarEndereco($endereco);
         }
-        $this->writeAudit($request, 'estabelecimento', $record->id, $wasActive && $record->status === false ? 'inativacao' : 'edicao', $record->getOriginal(), $record->fresh()->toArray());
+        if (array_key_exists('status', $changes)) {
+            $novoStatus = (bool) $record->status;
+            HistoricoAlteracao::create([
+                'entidade' => 'estabelecimento',
+                'entidade_id' => $record->id,
+                'usuario_responsavel_id' => $request->user()->id,
+                'evento' => $novoStatus ? 'reativacao' : 'inativacao',
+                'campo_alterado' => 'status',
+                'valor_anterior' => $wasActive ? 'Ativo' : 'Inativo',
+                'valor_atual' => $novoStatus ? 'Ativo' : 'Inativo',
+                'detalhes' => ['acao' => $novoStatus ? 'Ativação de estabelecimento' : 'Inativação de estabelecimento'],
+            ]);
+            unset($changes['status']);
+        }
+        foreach ($changes as $field => $newValue) {
+            $oldValue = $original[$field] ?? null;
+            HistoricoAlteracao::create([
+                'entidade' => 'estabelecimento',
+                'entidade_id' => $record->id,
+                'usuario_responsavel_id' => $request->user()->id,
+                'evento' => 'edicao',
+                'campo_alterado' => $field,
+                'valor_anterior' => is_scalar($oldValue) ? (string) $oldValue : null,
+                'valor_atual' => is_scalar($newValue) ? (string) $newValue : null,
+                'detalhes' => ['campo' => $field],
+            ]);
+        }
         if ($wasActive && $record->status === false) {
             event(new EstabelecimentoInativado($record->fresh()));
         } elseif (! $wasActive && $record->status === true) {

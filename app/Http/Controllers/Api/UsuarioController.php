@@ -9,6 +9,7 @@ use App\Models\Departamento;
 use App\Models\Estabelecimento;
 use App\Models\Notificacao;
 use App\Models\Usuario;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -67,7 +68,7 @@ class UsuarioController extends BaseApiController
             $query->where('departamento_id', $actor->departamento_id);
         }
 
-        if ($estabelecimentoId !== null && ! $actor?->hasPerfil(PerfilUsuario::Superadmin->value)) {
+        if ($estabelecimentoId !== null && ! $actor?->hasPerfil([PerfilUsuario::Superadmin->value, PerfilUsuario::Administrador->value])) {
             $query->whereHas('estabelecimentos', fn (Builder $establishmentQuery) => $establishmentQuery
                 ->whereKey($estabelecimentoId)->where('usuario_estabelecimento.status', true));
         }
@@ -196,8 +197,14 @@ class UsuarioController extends BaseApiController
             $data['senha'] = 'Aq#9'.Str::random(7).'a!';
         }
         if (! $isUpdate && empty($data['matricula'])) {
-            $nextNum = (int) Usuario::withTrashed()->max('id') + 1;
-            $data['matricula'] = 'US-'.str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
+            $ehRoot = ($data['perfil'] ?? null) === PerfilUsuario::Superadmin->value && $empresaId === null;
+            $data['matricula'] = CodigoPadrao::proximoSequencial(
+                'usuario',
+                'matricula',
+                $ehRoot ? 'ROOT' : 'US',
+                $empresaId,
+                3,
+            );
         }
 
         return $data;
@@ -352,7 +359,7 @@ class UsuarioController extends BaseApiController
             $estabelecimento->id => [
                 'departamento_id' => $record->departamento_id,
                 'perfil' => $record->perfil,
-                'status' => true,
+                'status' => (bool) $record->status,
             ],
         ]);
     }
@@ -367,11 +374,20 @@ class UsuarioController extends BaseApiController
             $dirty = true;
         }
         if ($isPrivileged && $request->has('status')) {
-            $record->status = filter_var($request->input('status'), FILTER_VALIDATE_BOOLEAN);
+            $novoStatus = filter_var($request->input('status'), FILTER_VALIDATE_BOOLEAN);
+            $record->status = $novoStatus;
+            if ($novoStatus) {
+                $record->tentativas_falhas = 0;
+                $record->ultima_tentativa = null;
+            }
             $dirty = true;
         }
         if ($dirty) {
             $record->save();
+            $this->pendingChangedAttributes = array_merge($this->pendingChangedAttributes, $record->getChanges());
+        }
+        if ($record instanceof Usuario && ! $record->status) {
+            $record->tokens()->delete();
         }
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Fornecedor;
 use App\Rules\ValidCnpj;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -38,8 +39,8 @@ class FornecedorController extends BaseApiController
     protected function indexQuery(): Builder
     {
         $relations = [
-            'categorias:id,nome,reservada',
-            'matriz:id,razao_social,nome_fantasia,cnpj,cpf,fornecedor_matriz_id',
+            'categorias:id,codigo,nome,reservada',
+            'matriz:id,codigo,razao_social,nome_fantasia,cnpj,cpf,fornecedor_matriz_id',
         ];
         if (Schema::hasColumns('endereco', ['enderecavel_id', 'enderecavel_type'])) {
             $relations[] = 'endereco';
@@ -50,7 +51,11 @@ class FornecedorController extends BaseApiController
 
     protected function loadRelations(Model $record): Model
     {
-        $relations = ['categorias:id,nome,reservada', 'matriz:id,razao_social,cnpj,cpf,fornecedor_matriz_id', 'filiais:id,razao_social,cnpj,cpf,fornecedor_matriz_id'];
+        $relations = [
+            'categorias:id,codigo,nome,reservada',
+            'matriz:id,codigo,razao_social,cnpj,cpf,fornecedor_matriz_id',
+            'filiais:id,codigo,razao_social,cnpj,cpf,fornecedor_matriz_id',
+        ];
         if (Schema::hasColumns('endereco', ['enderecavel_id', 'enderecavel_type'])) {
             $relations[] = 'endereco';
         }
@@ -63,6 +68,15 @@ class FornecedorController extends BaseApiController
         $empresaId = app(EmpresaContext::class)->empresaId();
 
         return [
+            'codigo' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:30',
+                Rule::unique('fornecedor', 'codigo')
+                    ->where('empresa_id', $empresaId)
+                    ->whereNull('deletado_em'),
+            ],
             'tipo_documento' => ['sometimes', 'string', Rule::in(['cnpj', 'cpf'])],
             'razao_social' => ['required', 'string', 'max:255'],
             'nome_fantasia' => ['nullable', 'string', 'max:255'],
@@ -116,6 +130,16 @@ class FornecedorController extends BaseApiController
         $empresaId = app(EmpresaContext::class)->empresaId();
 
         return [
+            'codigo' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:30',
+                Rule::unique('fornecedor', 'codigo')
+                    ->where('empresa_id', $empresaId)
+                    ->whereNull('deletado_em')
+                    ->ignore($id),
+            ],
             'tipo_documento' => ['sometimes', 'string', Rule::in(['cnpj', 'cpf'])],
             'razao_social' => ['sometimes', 'string', 'max:255'],
             'nome_fantasia' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -181,6 +205,18 @@ class FornecedorController extends BaseApiController
             $data['tipo_documento'] = 'cnpj';
         }
 
+        if (! $isUpdate && (! isset($data['codigo']) || trim((string) $data['codigo']) === '')) {
+            $data['codigo'] = CodigoPadrao::proximoSequencial(
+                'fornecedor',
+                'codigo',
+                'FOR',
+                app(EmpresaContext::class)->empresaId(),
+                3,
+            );
+        } elseif ($isUpdate && array_key_exists('codigo', $data) && trim((string) $data['codigo']) === '') {
+            unset($data['codigo']);
+        }
+
         if (isset($data['fornecedor_matriz_id']) && $isUpdate && (int) $data['fornecedor_matriz_id'] === (int) request()->route('id')) {
             throw ValidationException::withMessages([
                 'fornecedor_matriz_id' => ['O fornecedor não pode ser sua própria matriz.'],
@@ -212,6 +248,8 @@ class FornecedorController extends BaseApiController
     {
         if ($request->has('categorias')) {
             $this->syncCategorias($record, $request->input('categorias', []));
+        } elseif ($record instanceof Fornecedor) {
+            CodigoPadrao::sincronizarTransportadora($record);
         }
 
         if ($request->has('endereco')) {
@@ -230,5 +268,6 @@ class FornecedorController extends BaseApiController
     private function syncCategorias(Fornecedor $fornecedor, array $categoriaIds): void
     {
         $fornecedor->categorias()->sync($categoriaIds);
+        CodigoPadrao::sincronizarTransportadora($fornecedor);
     }
 }

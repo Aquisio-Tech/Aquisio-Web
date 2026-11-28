@@ -82,11 +82,14 @@ class FornecedorCategoriaTest extends TestCase
         ]);
         $this->autenticar();
 
+        $this->assertMatchesRegularExpression('/^FOR\d{3,}$/', (string) $cpf->codigo);
+        $this->assertStringNotContainsString('-', (string) $cpf->codigo);
+
         $this->withHeaders($this->contexto())
             ->getJson(route('fornecedores.index').'?per_page=all&search=12345678901')
             ->assertOk()
             ->assertJsonPath('data.0.id', $cpf->id)
-            ->assertJsonMissingPath('data.0.codigo');
+            ->assertJsonPath('data.0.codigo', $cpf->codigo);
 
         $this->withHeaders($this->contexto())
             ->getJson(route('fornecedores.index').'?per_page=all&search=AQUISIO')

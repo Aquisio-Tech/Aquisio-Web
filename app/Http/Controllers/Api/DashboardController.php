@@ -8,6 +8,7 @@ use App\Models\Cotacao;
 use App\Models\NotaFiscal;
 use App\Models\OrdemCompra;
 use App\Models\SolicitacaoProduto;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,7 +92,7 @@ class DashboardController extends Controller
             };
             $acoesImediatas[] = [
                 'id' => 'SOL-'.$sol->id,
-                'codigo' => 'SOL-'.str_pad((string) ($sol->numero ?? $sol->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $sol->codigo,
                 'tipo' => 'Solicitação de Compra',
                 'departamento' => $sol->departamento?->nome ?? 'Meu Setor',
                 'valor' => count($sol->itens ?? []).' item(ns)',
@@ -161,7 +162,7 @@ class DashboardController extends Controller
         foreach ($pendentes as $sol) {
             $acoesImediatas[] = [
                 'id' => 'SOL-'.$sol->id,
-                'codigo' => 'SOL-'.str_pad((string) ($sol->numero ?? $sol->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $sol->codigo,
                 'tipo' => 'Autorização de Solicitação',
                 'departamento' => $sol->departamento?->nome ?? 'Setor',
                 'valor' => 'Pendente Aprovação',
@@ -174,7 +175,7 @@ class DashboardController extends Controller
         foreach ($ordens as $oc) {
             $acoesImediatas[] = [
                 'id' => 'OC-'.$oc->id,
-                'codigo' => 'OC-'.str_pad((string) ($oc->numero ?? $oc->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $oc->codigo,
                 'tipo' => 'Liberação de Pedido',
                 'departamento' => 'Diretoria / Financeiro',
                 'valor' => 'R$ '.number_format((float) ($oc->valor_total ?? 0), 2, ',', '.'),
@@ -237,7 +238,7 @@ class DashboardController extends Controller
         foreach ($cotacoes as $cot) {
             $acoesImediatas[] = [
                 'id' => 'COT-'.$cot->id,
-                'codigo' => 'COT-'.str_pad((string) ($cot->numero ?? $cot->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $cot->codigo,
                 'tipo' => 'Cotação em Aberto',
                 'departamento' => 'Suprimentos',
                 'valor' => 'Aguardando Proposta',
@@ -250,7 +251,7 @@ class DashboardController extends Controller
         foreach ($ordens as $oc) {
             $acoesImediatas[] = [
                 'id' => 'OC-'.$oc->id,
-                'codigo' => 'OC-'.str_pad((string) ($oc->numero ?? $oc->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $oc->codigo,
                 'tipo' => 'Ordem de Compra',
                 'departamento' => 'Suprimentos',
                 'valor' => 'R$ '.number_format((float) ($oc->valor_total ?? 0), 2, ',', '.'),
@@ -259,7 +260,10 @@ class DashboardController extends Controller
             ];
         }
 
-        $categorias = Categoria::where('empresa_id', $empresaId)->withCount('produtos')
+        $categorias = Categoria::where(fn ($q) => $q->whereNull('empresa_id')->orWhere('empresa_id', $empresaId))
+            ->where('reservada', false)
+            ->withCount(['produtos' => fn ($q) => $q->where('empresa_id', $empresaId)->whereNull('deletado_em')])
+            ->having('produtos_count', '>', 0)
             ->orderByDesc('produtos_count')
             ->take(5)
             ->get()
@@ -317,16 +321,16 @@ class DashboardController extends Controller
     private function resumoContabilidade($scoped): array
     {
         $totalNotas = $scoped(NotaFiscal::query())->count();
-        $notasConferencia = $scoped(NotaFiscal::query())->whereIn('status', ['aberto', 'conferencia'])->count();
+        $notasConferencia = $scoped(NotaFiscal::query())->whereIn('status', ['nao_lancada', 'aberto', 'conferencia'])->count();
         $valorNotas = (float) $scoped(NotaFiscal::query())->sum('valor_total');
-        $ordensSemNf = $scoped(OrdemCompra::query())->where('status', 'autorizado')->count();
+        $ordensSemNf = $scoped(OrdemCompra::query())->whereIn('status', ['autorizado', 'enviado', 'parcialmente_atendido'])->count();
 
         $acoesImediatas = [];
-        $pendentes = $scoped(NotaFiscal::query())->whereIn('status', ['aberto', 'conferencia'])->take(5)->get();
+        $pendentes = $scoped(NotaFiscal::query())->whereIn('status', ['nao_lancada', 'aberto', 'conferencia'])->take(5)->get();
         foreach ($pendentes as $nf) {
             $acoesImediatas[] = [
                 'id' => 'NF-'.$nf->id,
-                'codigo' => 'NF-'.str_pad((string) ($nf->numero ?? $nf->id), 6, '0', STR_PAD_LEFT),
+                'codigo' => CodigoPadrao::notaFiscal($nf->numero ?? $nf->id),
                 'tipo' => 'Conferência Fiscal de Entrada',
                 'departamento' => 'Fiscal / Contabilidade',
                 'valor' => 'R$ '.number_format((float) ($nf->valor_total ?? 0), 2, ',', '.'),
@@ -398,7 +402,10 @@ class DashboardController extends Controller
             $gastoTotalMes = $valorOrdens;
         }
 
-        $categorias = Categoria::where('empresa_id', $empresaId)->withCount('produtos')
+        $categorias = Categoria::where(fn ($q) => $q->whereNull('empresa_id')->orWhere('empresa_id', $empresaId))
+            ->where('reservada', false)
+            ->withCount(['produtos' => fn ($q) => $q->where('empresa_id', $empresaId)->whereNull('deletado_em')])
+            ->having('produtos_count', '>', 0)
             ->orderByDesc('produtos_count')
             ->take(5)
             ->get()
@@ -417,7 +424,7 @@ class DashboardController extends Controller
         foreach ($cotacoesPendentes as $cot) {
             $acoesImediatas[] = [
                 'id' => 'COT-'.$cot->id,
-                'codigo' => 'COT-'.str_pad((string) ($cot->numero ?? $cot->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $cot->codigo,
                 'tipo' => 'Aprovação de Cotação',
                 'departamento' => 'Compras',
                 'valor' => 'Pendente',
@@ -430,7 +437,7 @@ class DashboardController extends Controller
         foreach ($ordensPendentes as $oc) {
             $acoesImediatas[] = [
                 'id' => 'OC-'.$oc->id,
-                'codigo' => 'OC-'.str_pad((string) ($oc->numero ?? $oc->id), 4, '0', STR_PAD_LEFT),
+                'codigo' => $oc->codigo,
                 'tipo' => 'Liberação de Pedido',
                 'departamento' => 'Diretoria / Financeiro',
                 'valor' => 'R$ '.number_format((float) ($oc->valor_total ?? 0), 2, ',', '.'),

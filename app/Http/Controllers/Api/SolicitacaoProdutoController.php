@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
 use App\Models\Usuario;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -58,8 +59,21 @@ class SolicitacaoProdutoController extends BaseApiController
 
     protected function storeRules(): array
     {
+        $context = app(EmpresaContext::class);
+        $exercicio = CodigoPadrao::resolverExercicio(request()->input('exercicio'));
+
         return [
-            'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('solicitacao_produto', 'numero')->whereNull('deletado_em')],
+            'exercicio' => ['sometimes', 'nullable', 'integer', 'min:1900', 'max:2100'],
+            'numero' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::unique('solicitacao_produto', 'numero')
+                    ->where('empresa_id', $context->empresaId())
+                    ->where('estabelecimento_id', $context->estabelecimentoId())
+                    ->where('exercicio', $exercicio)
+                    ->whereNull('deletado_em'),
+            ],
             'departamento_solicitante_id' => ['required', 'integer', 'exists:departamento,id'],
             'usuario_solicitante_id' => ['required', 'integer', 'exists:usuario,id'],
             'gerente_responsavel_id' => ['nullable', 'integer', 'exists:usuario,id'],
@@ -100,12 +114,21 @@ class SolicitacaoProdutoController extends BaseApiController
             $data['departamento_solicitante_id'] = $user->departamento_id;
             unset($data['gerente_responsavel_id'], $data['data_autorizacao'], $data['status']);
         } elseif (! $isUpdate) {
+            if (empty($data['usuario_solicitante_id']) && $user !== null) {
+                $data['usuario_solicitante_id'] = $user->id;
+            }
+            if (empty($data['departamento_solicitante_id']) && $user?->departamento_id !== null) {
+                $data['departamento_solicitante_id'] = $user->departamento_id;
+            }
             $data['status'] = 'aberto';
             $data['data_autorizacao'] = null;
         }
 
-        if (! $isUpdate && empty($data['numero'])) {
-            $data['numero'] = $this->nextNumero('solicitacao_produto');
+        if (! $isUpdate) {
+            $data['exercicio'] = CodigoPadrao::resolverExercicio($data['exercicio'] ?? null);
+            if (empty($data['numero'])) {
+                $data['numero'] = $this->nextNumero('solicitacao_produto', (int) $data['exercicio']);
+            }
         }
 
         return $data;
@@ -194,8 +217,10 @@ class SolicitacaoProdutoController extends BaseApiController
         if ($departamento === null) {
             throw ValidationException::withMessages(['departamento_solicitante_id' => ['O departamento deve pertencer à empresa selecionada e estar ativo.']]);
         }
+        $actor = auth()->user();
+        $canDelegate = $actor instanceof Usuario && $this->canCreateDelegatedSolicitacao($actor);
         $isGlobalOrRoot = $usuario !== null && ($usuario->empresa_id === null || in_array(mb_strtolower(trim((string) $usuario->email)), ['root@scopi.com', 'root@aquisio.com'], true));
-        if ($usuario === null || (! $isGlobalOrRoot && $usuario->departamento_id !== null && (int) $usuario->departamento_id !== $departamentoId)) {
+        if ($usuario === null || (! $isGlobalOrRoot && ! $canDelegate && $usuario->departamento_id !== null && (int) $usuario->departamento_id !== $departamentoId)) {
             throw ValidationException::withMessages(['usuario_solicitante_id' => ['O usuário deve pertencer à empresa, estar ativo e estar vinculado ao departamento informado.']]);
         }
 

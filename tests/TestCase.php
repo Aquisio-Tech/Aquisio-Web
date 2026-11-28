@@ -72,7 +72,7 @@ abstract class TestCase extends BaseTestCase
     {
         return Usuario::where('email', 'root@scopi.com')->first() ?? Usuario::forceCreate([
             'nome' => 'Root AQUISIO',
-            'matricula' => 'ROOT-001',
+            'matricula' => 'ROOT001',
             'email' => 'root@scopi.com',
             'senha' => Hash::make('Senha@123456'),
             'perfil' => 'superadmin',

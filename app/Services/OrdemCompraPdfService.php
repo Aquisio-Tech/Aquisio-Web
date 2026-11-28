@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\OrdemCompra;
+use App\Support\CodigoPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Response;
 
@@ -129,17 +130,13 @@ class OrdemCompraPdfService
     }
 
     /**
-     * Gera o código padronizado (OC-ANO-NNN) utilizado em cabeçalhos e nomes de arquivo.
+     * Gera o código padronizado sem hífen (OC20260001) utilizado em cabeçalhos e nomes de arquivo.
      */
     public function resolveCodigo(OrdemCompra $ordem): string
     {
-        $ano = $ordem->data_emissao
-            ? $ordem->data_emissao->format('Y')
-            : ($ordem->criado_em ? $ordem->criado_em->format('Y') : date('Y'));
-
         return $ordem->numero
             ? $ordem->codigo
-            : ('OC-'.$ano.'-'.str_pad((string) $ordem->id, 3, '0', STR_PAD_LEFT));
+            : CodigoPadrao::documento('OC', $ordem->id, $ordem->exercicio, $ordem->data_emissao, $ordem->criado_em);
     }
 
     public function buildFilename(OrdemCompra $ordem): string
@@ -235,7 +232,7 @@ class OrdemCompraPdfService
                 $this->addLine($stream, self::MARGIN_LEFT, $y, self::MARGIN_LEFT, $y - $rowHeight, self::COLOR_BORDER, 0.5);
                 $this->addLine($stream, self::MARGIN_LEFT + self::CONTENT_WIDTH, $y, self::MARGIN_LEFT + self::CONTENT_WIDTH, $y - $rowHeight, self::COLOR_BORDER, 0.5);
 
-                $codigoProd = (string) ($produto?->codigo ?: 'ITEM-'.$item->id);
+                $codigoProd = (string) ($produto?->codigo ?: 'ITEM'.$item->id);
                 $unidadeSigla = (string) ($unidade?->sigla ?: 'UN');
                 $qtd = number_format((float) $item->quantidade, 2, ',', '.');
                 $unit = $this->formatCurrency((float) $item->preco_unitario);
@@ -504,17 +501,16 @@ class OrdemCompraPdfService
         $prazo = $ordem->prazo_entrega !== null ? "{$ordem->prazo_entrega} dias" : '-';
         $condicaoDesc = (string) ($condicao?->descricao ?: '-');
         $freteDesc = (string) ($frete?->descricao ?: '-');
-        $transportadoraDesc = (string) ($transportadora?->nome_fantasia ?: $transportadora?->razao_social ?: '-');
+        $transportadoraNome = $transportadora?->nome_fantasia ?: $transportadora?->razao_social;
+        $transportadoraDesc = $transportadoraNome
+            ? (($transportadora?->codigo ? $transportadora->codigo.' - ' : '').$transportadoraNome)
+            : '-';
 
         $origem = 'Compra direta';
         if ($cotacao && $cotacao->numero) {
-            $anoCot = $cotacao->data_abertura
-                ? $cotacao->data_abertura->format('Y')
-                : ($cotacao->criado_em ? $cotacao->criado_em->format('Y') : date('Y'));
-            $origem = 'Cotação COT-'.$anoCot.'-'.str_pad((string) $cotacao->numero, 3, '0', STR_PAD_LEFT);
+            $origem = 'Cotação '.$cotacao->codigo;
         } elseif ($solicitacao && $solicitacao->numero) {
-            $anoSol = $solicitacao->criado_em ? $solicitacao->criado_em->format('Y') : date('Y');
-            $origem = 'Solicitação SOL-'.$anoSol.'-'.str_pad((string) $solicitacao->numero, 3, '0', STR_PAD_LEFT);
+            $origem = 'Solicitação '.$solicitacao->codigo;
         }
 
         $obsLines = filled($ordem->observacao)

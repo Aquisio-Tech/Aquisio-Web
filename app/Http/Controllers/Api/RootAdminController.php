@@ -23,7 +23,11 @@ final class RootAdminController extends BaseApiController
 
     protected function fillAndSave(Model $record, array $data): Model
     {
-        return $record->fill($data)->save() ? $record->refresh() : $record;
+        $record->fill($data);
+        $saved = $record->save();
+        $this->pendingChangedAttributes = array_merge($this->pendingChangedAttributes, $record->getChanges());
+
+        return $saved ? $record->refresh() : $record;
     }
 
     protected function model(): string
@@ -66,13 +70,13 @@ final class RootAdminController extends BaseApiController
 
     protected function afterUpdate(Model $record, Request $request): void
     {
-        if ($record->wasChanged('cliente_saas_id')) {
+        if (array_key_exists('cliente_saas_id', $this->pendingChangedAttributes)) {
             $cliente = ClienteSaas::query()->lockForUpdate()->findOrFail($record->cliente_saas_id);
             if ($cliente->status->value !== 'ativo' || $cliente->empresas()->count() > $cliente->max_empresas) {
                 throw ValidationException::withMessages(['cliente_saas_id' => ['O cliente SaaS está inativo ou atingiu o limite de empresas.']]);
             }
         }
-        $this->writeAudit($request, 'empresa', $record->id, 'edicao', $record->getOriginal(), $record->getAttributes());
+        parent::afterUpdate($record, $request);
     }
 
     protected function afterDestroy(Model $record): void
@@ -124,9 +128,38 @@ final class RootAdminController extends BaseApiController
         if (($data['matriz'] ?? false) && $empresa->estabelecimentos()->where('matriz', true)->where('id', '!=', $estabelecimento->id)->exists()) {
             throw ValidationException::withMessages(['matriz' => ['A empresa já possui uma matriz.']]);
         }
-        $before = $estabelecimento->toArray();
+        $original = $estabelecimento->getOriginal();
+        $wasActive = (bool) $estabelecimento->status;
         $estabelecimento->update($data);
-        $this->writeAudit($request, 'estabelecimento', $estabelecimento->id, 'edicao', $before, $estabelecimento->fresh()->toArray());
+        $changes = $estabelecimento->getChanges();
+        unset($changes['modificado_em'], $changes['updated_at']);
+        if (array_key_exists('status', $changes)) {
+            $novoStatus = (bool) $estabelecimento->status;
+            HistoricoAlteracao::create([
+                'entidade' => 'estabelecimento',
+                'entidade_id' => $estabelecimento->id,
+                'usuario_responsavel_id' => $request->user()->id,
+                'evento' => $novoStatus ? 'reativacao' : 'inativacao',
+                'campo_alterado' => 'status',
+                'valor_anterior' => $wasActive ? 'Ativo' : 'Inativo',
+                'valor_atual' => $novoStatus ? 'Ativo' : 'Inativo',
+                'detalhes' => ['acao' => $novoStatus ? 'Ativação de estabelecimento' : 'Inativação de estabelecimento'],
+            ]);
+            unset($changes['status']);
+        }
+        foreach ($changes as $field => $newValue) {
+            $oldValue = $original[$field] ?? null;
+            HistoricoAlteracao::create([
+                'entidade' => 'estabelecimento',
+                'entidade_id' => $estabelecimento->id,
+                'usuario_responsavel_id' => $request->user()->id,
+                'evento' => 'edicao',
+                'campo_alterado' => $field,
+                'valor_anterior' => is_scalar($oldValue) ? (string) $oldValue : null,
+                'valor_atual' => is_scalar($newValue) ? (string) $newValue : null,
+                'detalhes' => ['campo' => $field],
+            ]);
+        }
 
         return response()->json(['data' => $estabelecimento->fresh()]);
     }

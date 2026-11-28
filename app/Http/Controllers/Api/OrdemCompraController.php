@@ -12,6 +12,7 @@ use App\Models\Produto;
 use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
 use App\Services\OrdemCompraPdfService;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +36,15 @@ class OrdemCompraController extends BaseApiController
 
     protected function indexQuery(): Builder
     {
-        return $this->newQuery()->with(['fornecedor', 'compradorResponsavel', 'aprovador', 'itens.produto']);
+        return $this->newQuery()->with([
+            'fornecedor',
+            'compradorResponsavel',
+            'aprovador',
+            'cotacao:id,numero,exercicio,data_abertura,criado_em',
+            'solicitacaoProduto:id,numero,exercicio,criado_em',
+            'transportadora',
+            'itens.produto',
+        ]);
     }
 
     public function pdf(int|string $id, OrdemCompraPdfService $pdfService): Response
@@ -49,8 +58,21 @@ class OrdemCompraController extends BaseApiController
 
     protected function storeRules(): array
     {
+        $context = app(EmpresaContext::class);
+        $exercicio = CodigoPadrao::resolverExercicio(request()->input('exercicio'), request()->input('data_emissao'));
+
         return [
-            'numero' => ['sometimes', 'nullable', 'integer', Rule::unique('ordem_compra', 'numero')->whereNull('deletado_em')],
+            'exercicio' => ['sometimes', 'nullable', 'integer', 'min:1900', 'max:2100'],
+            'numero' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::unique('ordem_compra', 'numero')
+                    ->where('empresa_id', $context->empresaId())
+                    ->where('estabelecimento_id', $context->estabelecimentoId())
+                    ->where('exercicio', $exercicio)
+                    ->whereNull('deletado_em'),
+            ],
             'cotacao_id' => ['nullable', 'integer', 'exists:cotacao,id'],
             'solicitacao_produto_id' => ['sometimes', 'nullable', 'integer'],
             'fornecedor_id' => ['sometimes', 'nullable', 'integer'],
@@ -130,8 +152,11 @@ class OrdemCompraController extends BaseApiController
     {
         $data = $this->mapCodigoParaNumero(parent::prepareData($data, $isUpdate), $isUpdate);
 
-        if (! $isUpdate && empty($data['numero'])) {
-            $data['numero'] = $this->nextNumero('ordem_compra');
+        if (! $isUpdate) {
+            $data['exercicio'] = CodigoPadrao::resolverExercicio($data['exercicio'] ?? null, $data['data_emissao'] ?? null);
+            if (empty($data['numero'])) {
+                $data['numero'] = $this->nextNumero('ordem_compra', (int) $data['exercicio']);
+            }
         }
 
         $empresaId = app(EmpresaContext::class)->empresaId();
@@ -339,8 +364,19 @@ class OrdemCompraController extends BaseApiController
     {
         $record->setRelation(
             'itens',
-            OrdemCompraItem::with('produto')->where('ordem_compra_id', $record->id)->get()
+            OrdemCompraItem::with(['produto', 'condicaoPagamentoConfirmada'])->where('ordem_compra_id', $record->id)->get()
         );
+
+        $record->load([
+            'fornecedor',
+            'compradorResponsavel',
+            'aprovador',
+            'condicaoPagamento',
+            'modalidadeFrete',
+            'transportadora',
+            'cotacao:id,numero,exercicio,data_abertura,criado_em',
+            'solicitacaoProduto:id,numero,exercicio,criado_em',
+        ]);
 
         return $record;
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\HistoricoAlteracao;
 use App\Models\NumeracaoDocumento;
+use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -56,23 +57,38 @@ abstract class BaseApiController extends Controller
         if ($search !== '') {
             $columns = match ($table) {
                 'usuario' => ['nome', 'email', 'matricula'],
-                'fornecedor' => ['razao_social', 'nome_fantasia', 'cnpj', 'cpf'],
+                'fornecedor' => ['codigo', 'razao_social', 'nome_fantasia', 'cnpj', 'cpf'],
                 'produto' => ['codigo', 'nome', 'descricao', 'ncm'],
-                'categoria' => ['nome'],
+                'categoria' => ['codigo', 'nome'],
                 'departamento' => ['codigo', 'nome'],
                 'nota_fiscal' => ['chave_acesso', 'numero', 'serie'],
                 'solicitacao_produto', 'cotacao', 'ordem_compra' => ['numero', 'status'],
                 'condicao_pagamento' => ['codigo', 'descricao'],
-                'unidade_medida' => ['sigla', 'descricao'],
+                'unidade_medida' => ['codigo', 'sigla', 'descricao'],
                 'modalidade_frete' => ['codigo', 'descricao'],
                 'transportadora' => ['codigo', 'razao_social', 'nome_fantasia', 'cnpj'],
                 default => [],
             };
 
             if ($columns !== []) {
-                $query->where(function (Builder $searchQuery) use ($columns, $search, $table): void {
+                $searchLimpo = CodigoPadrao::limpar($search);
+                $query->where(function (Builder $searchQuery) use ($columns, $search, $searchLimpo, $table): void {
                     foreach ($columns as $column) {
                         $searchQuery->orWhere($table.'.'.$column, 'like', '%'.$search.'%');
+                        if ($searchLimpo !== '' && $searchLimpo !== mb_strtoupper($search) && in_array($column, ['codigo', 'matricula'], true)) {
+                            $searchQuery->orWhere($table.'.'.$column, 'like', '%'.$searchLimpo.'%');
+                        }
+                    }
+
+                    if (in_array($table, ['solicitacao_produto', 'cotacao', 'ordem_compra'], true)) {
+                        if (preg_match('/^(?:SOL|COT|OC)?-?(\d{4})-?(\d{1,6})$/i', $search, $m) === 1 && (int) $m[1] >= 1900 && (int) $m[1] <= 2100) {
+                            $searchQuery->orWhere(function (Builder $docQuery) use ($table, $m): void {
+                                $docQuery->where($table.'.exercicio', (int) $m[1])
+                                    ->where($table.'.numero', (int) $m[2]);
+                            });
+                        } elseif (preg_match('/^(?:SOL|COT|OC)-?0*(\d+)$/i', $search, $m) === 1) {
+                            $searchQuery->orWhere($table.'.numero', (int) $m[1]);
+                        }
                     }
                 });
             }
@@ -164,9 +180,11 @@ abstract class BaseApiController extends Controller
 
     protected array $pendingOriginalAttributes = [];
 
+    protected array $pendingChangedAttributes = [];
+
     protected function afterUpdate(Model $record, Request $request): void
     {
-        $changes = $record->getChanges();
+        $changes = array_merge($this->pendingChangedAttributes, $record->getChanges());
         unset($changes['modificado_em'], $changes['updated_at']);
 
         if (array_key_exists('status', $changes)) {
@@ -307,9 +325,11 @@ abstract class BaseApiController extends Controller
 
         DB::transaction(function () use ($record, $data, $request) {
             $this->pendingOriginalAttributes = $record->getOriginal();
+            $this->pendingChangedAttributes = [];
             $this->fillAndSave($record, $this->persistData($data));
             $this->afterUpdate($record, $request);
             $this->pendingOriginalAttributes = [];
+            $this->pendingChangedAttributes = [];
         });
 
         return response()->json(['data' => $this->serialize($this->loadRelations($record))]);
@@ -446,9 +466,18 @@ abstract class BaseApiController extends Controller
     {
         $empresaId = app(EmpresaContext::class)->empresaId();
 
-        if (in_array($record->getTable(), ['categoria', 'condicao_pagamento', 'unidade_medida'], true)
-            && ($empresaId === null || (int) $record->empresa_id !== $empresaId)) {
-            throw new AccessDeniedHttpException('Registros globais são somente leitura.');
+        if (! in_array($record->getTable(), ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
+            return;
+        }
+
+        if ($record->getTable() === 'categoria' && (bool) ($record->getAttribute('reservada') ?? false)) {
+            throw ValidationException::withMessages([
+                'nome' => ['A categoria reservada Transportadora não pode ser alterada ou inativada.'],
+            ]);
+        }
+
+        if ($empresaId === null || ($record->empresa_id !== null && (int) $record->empresa_id !== $empresaId)) {
+            throw new AccessDeniedHttpException('O registro selecionado não pertence à empresa ativa.');
         }
     }
 
@@ -468,7 +497,9 @@ abstract class BaseApiController extends Controller
     {
         $user = Auth::user();
         $context = app(EmpresaContext::class);
-        if ($user !== null && in_array($record->getTable(), ['usuario', 'departamento', 'categoria', 'produto', 'fornecedor', 'condicao_pagamento', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
+        $isNew = ! $record->exists;
+
+        if ($user !== null && in_array($record->getTable(), ['usuario', 'departamento', 'produto', 'fornecedor', 'modalidade_frete', 'transportadora', 'solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
             $ownership = ['empresa_id' => $context->empresaId() ?? $user->empresa_id];
             if (in_array($record->getTable(), ['solicitacao_produto', 'cotacao', 'ordem_compra', 'nota_fiscal'], true)) {
                 if ($context->estabelecimentoId() === null) {
@@ -478,29 +509,36 @@ abstract class BaseApiController extends Controller
             }
             $record->forceFill(array_filter($ownership, static fn ($value): bool => $value !== null));
         }
+
         // PK nativa 'id' + timestamps criado_em/modificado_em via consts
         // dos models: Eloquent gerencia chaves e datas sem workarounds.
         $record->fill($data);
-        if (in_array($record->getTable(), ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
+        if ($isNew && in_array($record->getTable(), ['categoria', 'condicao_pagamento', 'unidade_medida'], true)) {
             $record->forceFill(['empresa_id' => $context->empresaId() ?? $user?->empresa_id]);
         }
         $record->save();
+        $this->pendingChangedAttributes = array_merge($this->pendingChangedAttributes, $record->getChanges());
 
         // Rehidrata campos com default do banco (ex.: status) apos salvar.
         return $record->refresh();
     }
 
-    protected function nextNumero(string $table): int
-    {
+    protected function nextNumero(
+        string $table,
+        ?int $exercicio = null,
+        ?int $empresaIdOverride = null,
+        ?int $estabelecimentoIdOverride = null,
+    ): int {
         $context = app(EmpresaContext::class);
-        $empresaId = $context->empresaId();
+        $empresaId = $empresaIdOverride ?? $context->empresaId();
         if ($empresaId === null) {
             throw ValidationException::withMessages([
                 'empresa_id' => ['O contexto da empresa é obrigatório para gerar a numeração.'],
             ]);
         }
 
-        $estabelecimentoId = $context->estabelecimentoId();
+        $estabelecimentoId = $estabelecimentoIdOverride ?? $context->estabelecimentoId();
+        $ano = $exercicio ?: (int) now()->year;
         $tipo = match ($table) {
             'solicitacao_produto' => 'solicitacao',
             'cotacao' => 'cotacao',
@@ -509,19 +547,19 @@ abstract class BaseApiController extends Controller
             default => throw new \InvalidArgumentException('Tabela sem numeração configurada: '.$table),
         };
 
-        return DB::transaction(function () use ($empresaId, $estabelecimentoId, $tipo): int {
+        return DB::transaction(function () use ($empresaId, $estabelecimentoId, $tipo, $ano): int {
             DB::table('numeracao_documento')->insertOrIgnore([
                 'empresa_id' => $empresaId,
                 'estabelecimento_id' => $estabelecimentoId,
                 'tipo' => $tipo,
-                'exercicio' => now()->year,
+                'exercicio' => $ano,
                 'proximo_numero' => 1,
             ]);
             $sequence = NumeracaoDocumento::query()
                 ->where('empresa_id', $empresaId)
                 ->where('estabelecimento_id', $estabelecimentoId)
                 ->where('tipo', $tipo)
-                ->where('exercicio', now()->year)
+                ->where('exercicio', $ano)
                 ->lockForUpdate()
                 ->firstOrFail();
             $number = $sequence->proximo_numero;
