@@ -7,8 +7,8 @@ use App\Services\NotificacaoService;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 /**
- * Avisa o comprador responsável quando um fornecedor responde ao convite
- * de cotação pelo portal.
+ * Avisa o comprador responsável, o solicitante e o gerente do departamento
+ * quando um fornecedor responde ao convite de cotação pelo portal.
  */
 class CotacaoFornecedorObserver implements ShouldHandleEventsAfterCommit
 {
@@ -32,7 +32,7 @@ class CotacaoFornecedorObserver implements ShouldHandleEventsAfterCommit
         $versao = (int) $convite->numero_envios;
 
         $this->notificacoes->notificar(
-            [$cotacao->comprador_responsavel_id],
+            $this->notificacoes->envolvidosDaCotacao($cotacao),
             'cotacao',
             $versao > 1 ? "Proposta revisada na cotação {$numero}" : "Nova proposta na cotação {$numero}",
             $versao > 1

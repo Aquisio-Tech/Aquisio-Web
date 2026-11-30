@@ -400,6 +400,12 @@ class NotaFiscalController extends BaseApiController
         $this->replaceItens($record, (array) $request->input('itens', []));
         $this->replaceOrdensCompra($record, (array) ($ordensCompra ?? []));
         $this->recalcularAtendimento(collect((array) $request->input('itens', []))->pluck('ordem_compra_item_id'));
+        if ($record instanceof NotaFiscal) {
+            $record->unsetRelation('ordensCompra')->unsetRelation('itens');
+            $divs = $record->calcularDivergenciasContraOrdens();
+            NotaFiscal::whereKey($record->id)->update(['divergencias' => $divs !== [] ? json_encode($divs, JSON_UNESCAPED_UNICODE) : null]);
+            $record->divergencias = $divs !== [] ? $divs : null;
+        }
         parent::afterStore($record, $request);
     }
 
@@ -442,6 +448,12 @@ class NotaFiscalController extends BaseApiController
         if ($request->has('itens') || $record->wasChanged('status')) {
             $ocItensDepois = NotaFiscalItem::where('nota_fiscal_id', $record->id)->pluck('ordem_compra_item_id');
             $this->recalcularAtendimento($ocItensAntes->merge($ocItensDepois));
+        }
+        if ($record instanceof NotaFiscal) {
+            $record->unsetRelation('ordensCompra')->unsetRelation('itens');
+            $divs = $record->calcularDivergenciasContraOrdens();
+            NotaFiscal::whereKey($record->id)->update(['divergencias' => $divs !== [] ? json_encode($divs, JSON_UNESCAPED_UNICODE) : null]);
+            $record->divergencias = $divs !== [] ? $divs : null;
         }
         parent::afterUpdate($record, $request);
     }
@@ -674,7 +686,7 @@ class NotaFiscalController extends BaseApiController
         Storage::disk('local')->put($path, $validated['xml']);
 
         try {
-            $nota = DB::transaction(function () use ($validated, $parsed, $ordemCompra, $path, $request, $empresaId) {
+            $nota = DB::transaction(function () use ($validated, $parsed, $ordemCompra, $path, $request, $empresaId, $divergencias) {
                 $nota = NotaFiscal::create([
                     'empresa_id' => $empresaId,
                     'estabelecimento_id' => app(EmpresaContext::class)->estabelecimentoId(),
@@ -692,6 +704,7 @@ class NotaFiscalController extends BaseApiController
                     'valor_impostos' => $parsed['valor_impostos'] ?? 0,
                     'taxas_adicionais' => $parsed['taxas_adicionais'] ?? 0,
                     'valor_total' => $parsed['valor_total'],
+                    'divergencias' => $divergencias !== [] ? $divergencias : null,
                     'status' => 'nao_lancada',
                     'xml_path' => $path,
                     'xml_tamanho_bytes' => strlen($validated['xml']),

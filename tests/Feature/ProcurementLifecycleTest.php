@@ -22,8 +22,8 @@ class ProcurementLifecycleTest extends TestCase
     private function criarUsuario(string $perfil, ?Departamento $dep = null): Usuario
     {
         $dep = $dep ?? Departamento::firstOrCreate(
-            ['codigo' => 'DEP-FLOW', 'empresa_id' => $this->empresa->id],
-            ['nome' => 'Departamento de Suprimentos', 'status' => true]
+            ['codigo' => 'COM', 'empresa_id' => $this->empresa->id],
+            ['nome' => 'Compras', 'status' => true]
         );
 
         $usuario = Usuario::forceCreate([
@@ -65,6 +65,7 @@ class ProcurementLifecycleTest extends TestCase
         $solicitante = $this->criarUsuario('usuario', $departamento);
         $comprador = $this->criarUsuario('comprador', $departamento);
         $gerente = $this->criarUsuario('gerente', $departamento);
+        $gerenteCompras = $this->criarUsuario('gerente');
         $admin = $this->criarUsuario('administrador', $departamento);
 
         $categoria = Categoria::create([
@@ -300,13 +301,13 @@ class ProcurementLifecycleTest extends TestCase
         $this->assertEquals('aberto', $resOrdem->json('data.status'));
 
         // -------------------------------------------------------------
-        // ETAPA 8: Autorização da Ordem de Compra
+        // ETAPA 8: Autorização da Ordem de Compra (Gerente de Compras)
         // -------------------------------------------------------------
-        Sanctum::actingAs($gerente);
+        Sanctum::actingAs($gerenteCompras);
 
         $resAuthOrdem = $this->putJson(route('ordens-compra.update', $ordemId), [
             'status' => 'autorizado',
-            'aprovador_id' => $gerente->id,
+            'aprovador_id' => $gerenteCompras->id,
             'data_autorizacao' => now()->toDateString(),
         ]);
 

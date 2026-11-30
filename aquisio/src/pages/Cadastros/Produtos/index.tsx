@@ -1,5 +1,6 @@
 import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry';
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
@@ -45,11 +46,32 @@ function Produtos() {
 
   // Modals state
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
+  const [searchParams, setSearchParams] = useSearchParams()
   const [cadastroOpen, setCadastroOpen] = useState(false)
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedProd, setSelectedProd] = useState<Produto | null>(null)
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    const novo = searchParams.get('novo')
+    if (novo === '1') {
+      setCadastroOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('novo')
+      setSearchParams(next, { replace: true })
+    } else if (openId && dbRows.length > 0) {
+      const p = dbRows.find((row) => row.id === openId)
+      if (p) {
+        setSelectedProd(p)
+        setEdicaoOpen(true)
+      }
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, dbRows, setSearchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: PRD001' },
@@ -64,6 +86,16 @@ function Produtos() {
       },
     },
     { type: 'text', key: 'ncm', label: 'NCM', placeholder: 'NCM...' },
+    {
+      type: 'select',
+      key: 'pendencia',
+      label: 'Qualidade do Cadastro',
+      options: [
+        { value: 'sem_categoria', label: 'Sem Categoria' },
+        { value: 'sem_fiscal', label: 'Sem Dados Fiscais' },
+        { value: 'sem_unidade', label: 'Sem Unidade Principal' },
+      ],
+    },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
 
@@ -114,6 +146,12 @@ function Produtos() {
       const categoriaDisplays = resolveLookupDisplays('categorias', filters.categoria);
       if (filters.categoria && !categoriaDisplays.some(d => cat.toLowerCase().includes(d)) && !cat.toLowerCase().includes(filters.categoria.toLowerCase())) return false
       if (filters.ncm && !ncm.toLowerCase().includes(filters.ncm.toLowerCase())) return false
+      if (filters.pendencia === 'sem_categoria' && cat !== '-' && cat !== '—' && cat.trim() !== '') return false
+      if (filters.pendencia === 'sem_fiscal' && ncm !== '-' && ncm !== '—' && ncm.trim() !== '') return false
+      if (filters.pendencia === 'sem_unidade') {
+        const prodObj = dbRows.find((p) => p.id === row.id)
+        if (prodObj && prodObj.unidade && prodObj.unidade !== '-' && prodObj.unidade !== '—') return false
+      }
       if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
     })

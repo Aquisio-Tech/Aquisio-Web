@@ -40,7 +40,7 @@ class PortalCotacaoController extends Controller
 
         $hash = hash('sha256', strtolower($token), true);
 
-        $convite = CotacaoFornecedor::with(['cotacao', 'fornecedor'])
+        $convite = CotacaoFornecedor::with(['cotacao.empresa', 'fornecedor'])
             ->where('token_acesso_hash', $hash)
             ->first();
 
@@ -170,12 +170,44 @@ class PortalCotacaoController extends Controller
                     'quantidade_disponivel' => $proposta->quantidade_disponivel,
                     'disponivel' => $proposta->disponivel,
                     'preco_unitario' => $proposta->preco_unitario,
+                    'aliquota_icms' => $proposta->aliquota_icms,
+                    'aliquota_ipi' => $proposta->aliquota_ipi,
+                    'valor_impostos' => $proposta->valor_impostos,
+                    'valor_frete' => $proposta->valor_frete,
+                    'taxas_adicionais' => $proposta->taxas_adicionais,
                     'prazo_entrega' => $proposta->prazo_entrega,
                     'garantia' => $proposta->garantia,
                     'observacao' => $proposta->observacao,
                     'condicao_pagamento_ofertada_id' => $proposta->condicao_pagamento_ofertada_id,
                 ],
             ]);
+
+        $historicoRows = DB::table('cotacao_proposta_historico')
+            ->where('cotacao_fornecedor_id', $convite->id)
+            ->orderBy('numero_envio')
+            ->get();
+
+        $historicoEnvios = $historicoRows
+            ->groupBy('numero_envio')
+            ->map(function ($grupo, $numEnvio) {
+                $disponiveis = $grupo->filter(fn ($row) => (bool) $row->disponivel && (float) ($row->preco_unitario ?? 0) > 0);
+                $valorTotal = $disponiveis->sum(function ($row) {
+                    $qtd = (float) ($row->quantidade_disponivel ?? 0);
+                    $preco = (float) ($row->preco_unitario ?? 0);
+                    $imp = (float) ($row->valor_impostos ?? 0);
+                    $taxas = (float) ($row->taxas_adicionais ?? 0);
+
+                    return ($qtd * $preco) + $imp + $taxas;
+                });
+
+                return [
+                    'numero_envio' => (int) $numEnvio,
+                    'data_arquivamento' => $grupo->max('data_arquivamento'),
+                    'itens_cotados' => $disponiveis->count(),
+                    'valor_total' => round((float) $valorTotal, 2),
+                ];
+            })
+            ->values();
 
         $condicoes = DB::table('condicao_pagamento')
             ->where(function ($query) use ($convite) {
@@ -200,6 +232,9 @@ class PortalCotacaoController extends Controller
             'data' => [
                 'cotacao_numero' => $convite->cotacao->codigo,
                 'cotacao_codigo' => $convite->cotacao->codigo,
+                'empresa' => $convite->cotacao->empresa?->nome_fantasia
+                    ?? $convite->cotacao->empresa?->razao_social
+                    ?? 'Empresa Compradora',
                 'fornecedor' => $convite->fornecedor->razao_social,
                 'fornecedor_codigo' => $convite->fornecedor->codigo,
                 'fornecedor_tipo_documento' => $convite->fornecedor->tipo_documento,
@@ -207,10 +242,16 @@ class PortalCotacaoController extends Controller
                     ? $convite->fornecedor->cpf
                     : $convite->fornecedor->cnpj,
                 'status_convite' => $convite->status_convite,
+                'numero_envios' => (int) ($convite->numero_envios ?? 0),
+                'data_abertura' => $convite->cotacao->data_abertura,
                 'data_encerramento' => $convite->cotacao->data_encerramento,
+                'token_expira_em' => $convite->token_expira_em,
+                'data_envio' => $convite->data_envio,
+                'data_resposta' => $convite->data_resposta,
                 'observacao' => $convite->cotacao->observacao,
                 'itens' => $itens,
                 'propostas' => $propostas,
+                'historico_envios' => $historicoEnvios,
                 'condicoes_pagamento' => $condicoes,
                 'transportadoras' => $transportadoras,
             ],

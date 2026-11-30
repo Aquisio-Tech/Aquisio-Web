@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import IconeDownload from '../../../assets/iconeDownload.svg'
 import IconeNotas from '../../../assets/iconeNotas.svg'
@@ -22,9 +22,20 @@ const CABECALHO = ['Número', 'Série', 'Ordem', 'Fornecedor', 'Itens', 'Emissã
 const STATUS_OPTIONS = [
   { value: 'nao_lancada', label: 'Não lançada' },
   { value: 'conferencia', label: 'Em conferência' },
+  { value: 'divergencia', label: 'Com divergência' },
   { value: 'lancada', label: 'Lançada' },
   { value: 'cancelada', label: 'Cancelada' },
 ]
+
+function temDivergenciaNota(raw: NotaFiscal | undefined): boolean {
+  if (!raw || raw.status === 'cancelada') return false
+  const divs = (raw as { divergencias?: unknown[] }).divergencias
+  if (Array.isArray(divs) && divs.length > 0) return true
+  const ordens = raw.ordens_compra ?? []
+  if (ordens.length === 0) return false
+  const somaOc = ordens.reduce((acc, oc) => acc + Number(oc.valor_total ?? 0), 0)
+  return somaOc > 0 && Math.abs(somaOc - Number(raw.valor_total ?? 0)) > 0.01
+}
 
 function situacaoDaLinha(raw: NotaFiscal | undefined): SituacaoNota {
   if (!raw) return 'nao_lancada'
@@ -42,6 +53,7 @@ function situacaoDaLinha(raw: NotaFiscal | undefined): SituacaoNota {
 function NotasEntradaListagem() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [rawRows, setRawRows] = useState<NotaFiscal[]>([])
   const [dbRows, setDbRows] = useState<NotaEntrada[]>([])
@@ -77,6 +89,16 @@ function NotasEntradaListagem() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só na montagem da página
   }, [])
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    if (openId) {
+      setAbertura({ acao: 'ver', id: openId, base: rawRows.find((r) => String(r.id) === openId) ?? null })
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, rawRows, setSearchParams])
 
   const abrir = (acao: AberturaNota['acao'], id: string) => {
     setAbertura({ acao, id, base: rawRows.find((r) => String(r.id) === id) ?? null })
@@ -144,7 +166,13 @@ function NotasEntradaListagem() {
           const oc = (n.ordemCompra ?? '').toLowerCase()
           if (!displays.some((d) => oc.includes(d)) && !oc.includes(filters.ordem.toLowerCase())) return false
         }
-        if (filters.status && situacaoDaLinha(raw) !== filters.status) return false
+        if (filters.status) {
+          if (filters.status === 'divergencia') {
+            if (!temDivergenciaNota(raw)) return false
+          } else if (situacaoDaLinha(raw) !== filters.status) {
+            return false
+          }
+        }
         if (filters.cnpj && !(n.cnpjFornecedor ?? '').replace(/\D/g, '').includes(filters.cnpj.replace(/\D/g, ''))) return false
         if (filters.chave && !chave.includes(filters.chave.replace(/\D/g, ''))) return false
         if (filters.de && emissaoIso < filters.de) return false

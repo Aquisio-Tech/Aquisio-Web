@@ -1,226 +1,330 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import PageHeader from '../../components/PageHeader'
-import KpiCard from '../../components/KpiCard'
-import PipelineStep from '../../components/PipelineStep'
-import ChartBar from '../../components/ChartBar'
-import DataTable, { type DataTableRow } from '../../components/DataTable'
-import BotaoExportar from '../../components/BotaoExportar'
-import { getDashboardResumo, type DashboardResumo } from '../../services/dashboardService'
-import { exportarDataTableXlsx } from '../../utils/exportarPlanilha'
+import GlobalLoader from '../../components/GlobalLoader'
+import StatusPill from '../../components/StatusPill'
+import {
+  DashboardService,
+  type DashboardEscopo,
+  type DashboardPeriodo,
+  type DashboardResumo,
+} from '../../services/dashboardService'
 import './style.css'
 
-const CABECALHO_ACOES = ['Código', 'Operação', 'Setor Responsável', 'Detalhe / Valor', 'Status']
+const PERIODOS: Array<{ id: DashboardPeriodo; label: string }> = [
+  { id: 'hoje', label: 'Hoje' },
+  { id: '7d', label: '7 dias' },
+  { id: 'mes', label: 'Mês' },
+  { id: 'trimestre', label: 'Trimestre' },
+]
+
+const ETAPAS_SOLICITACAO = ['Criada', 'Autorizada', 'Em Cotação', 'Ordem Emitida', 'Recebida']
 
 function Inicio() {
   const navigate = useNavigate()
+
+  const [periodo, setPeriodo] = useState<DashboardPeriodo>('mes')
+  const [escopo, setEscopo] = useState<DashboardEscopo>('minhas')
   const [data, setData] = useState<DashboardResumo | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let isMounted = true
-
-    async function carregarDashboard() {
+  const carregar = useCallback(
+    async (silencioso = false) => {
+      if (!silencioso) setLoading(true)
+      setError(null)
       try {
-        setLoading(true)
-        setError(null)
-        const resumo = await getDashboardResumo()
-        if (isMounted) {
-          setData(resumo)
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setError(err?.message || 'Falha ao carregar indicadores.')
-        }
+        setData(await DashboardService.getResumo(periodo, escopo))
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Erro ao carregar o painel inicial.')
       } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
+        if (!silencioso) setLoading(false)
       }
-    }
+    },
+    [periodo, escopo],
+  )
 
-    carregarDashboard()
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
 
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  const rowsAcoes: DataTableRow[] = (data?.acoesImediatas || []).map((acao) => ({
-    id: acao.id,
-    cells: [
-      {
-        type: 'link',
-        label: acao.codigo,
-        onClick: () => {
-          if (acao.id.startsWith('SOL-')) {
-            navigate('/solicitacoes')
-          } else if (acao.id.startsWith('COT-')) {
-            navigate('/cotacoes')
-          } else if (acao.id.startsWith('OC-')) {
-            navigate('/ordens-compra')
-          } else if (acao.id.startsWith('NF-')) {
-            navigate('/notas-fiscais')
-          }
-        },
-      },
-      acao.tipo,
-      acao.departamento,
-      acao.valor,
-      {
-        type: 'status',
-        label: acao.status,
-        variant: acao.variant as any,
-      },
-    ],
-  }))
-
-  const kpis = data?.kpis
-  const perfil = data?.perfil || 'admin'
-
-  const getKpiLabel = (pos: 1 | 2 | 3 | 4) => {
-    if (perfil === 'usuario' || perfil === 'cadastrador') {
-      if (pos === 1) return 'Minhas Solicitações'
-      if (pos === 2) return 'Taxa de Aprovação'
-      if (pos === 3) return 'Aguardando Gerência'
-      return 'Aprovadas / Compras'
-    }
-    if (perfil === 'gerente') {
-      if (pos === 1) return 'Aprovações Pendentes'
-      if (pos === 2) return 'SLA de Atendimento'
-      if (pos === 3) return 'Ordens Pendentes'
-      return 'Solicitações do Setor'
-    }
-    if (perfil === 'contabilidade') {
-      if (pos === 1) return 'Notas em Conferência'
-      if (pos === 2) return 'Conformidade Fiscal'
-      if (pos === 3) return 'Ordens a Faturar'
-      return 'Total Escriturado (Mês)'
-    }
-    if (perfil === 'comprador') {
-      if (pos === 1) return 'Economia Negociada'
-      if (pos === 2) return 'SLA de Compras'
-      if (pos === 3) return 'Cotações em Aberto'
-      return 'Ordens Pendentes'
-    }
-    // Admin / Diretor
-    if (pos === 1) return 'Economia Gerada (Mês)'
-    if (pos === 2) return 'SLA de Compras'
-    if (pos === 3) return 'Cotações em Aberto'
-    return 'Gasto Consolidado'
+  if (loading && !data) {
+    return (
+      <div className="page-container">
+        <GlobalLoader variant="inline" />
+      </div>
+    )
   }
 
-  const kpiList = [
-    {
-      label: getKpiLabel(1),
-      value: kpis?.economiaMes?.valor ?? '—',
-      subtext: kpis?.economiaMes?.detalhe ?? '',
-      trend: (kpis?.economiaMes?.direcao === 'down' ? 'down' : 'up') as 'up' | 'down',
-      trendValue: kpis?.economiaMes?.variacao ?? '+0%',
-    },
-    {
-      label: getKpiLabel(2),
-      value: String(kpis?.slaCompras?.valor ?? '100%'),
-      subtext: kpis?.slaCompras?.detalhe ?? '',
-      trend: 'up' as const,
-      trendValue: kpis?.slaCompras?.variacao ?? '0%',
-    },
-    {
-      label: getKpiLabel(3),
-      value: String(kpis?.cotacoesAbertas?.valor ?? 0),
-      subtext: kpis?.cotacoesAbertas?.detalhe ?? '',
-      trend: (kpis?.cotacoesAbertas?.direcao === 'warning' ? 'down' : 'neutral') as any,
-      trendValue: kpis?.cotacoesAbertas?.variacao ?? '=',
-    },
-    {
-      label: getKpiLabel(4),
-      value: String(kpis?.gastoTotal?.valor ?? '—'),
-      subtext: kpis?.gastoTotal?.detalhe ?? '',
-      trend: (kpis?.gastoTotal?.direcao === 'down' ? 'down' : 'up') as any,
-      trendValue: kpis?.gastoTotal?.variacao ?? '0%',
-    },
-  ]
+  if (error || !data) {
+    return (
+      <div className="page-container">
+        <div className="home-error-state" role="alert">
+          <p className="home-error-title">Não foi possível carregar o painel inicial</p>
+          <p className="home-error-desc">{error || 'Verifique sua conexão e tente novamente.'}</p>
+          <button type="button" className="home-btn-primary" onClick={() => void carregar()}>
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    )
+  }
 
-  const hasCategorias = Boolean(data?.categorias && data.categorias.length > 0)
+  const isUsuario = data.perfil === 'usuario'
+  const isSuperadmin = data.perfil === 'superadmin'
+  const acaoPrimaria = data.acaoPrimaria
 
   return (
-    <div className="page-container dashboard">
-      <PageHeader
-        title="Página Inicial"
-        description="Demonstrativos e indicadores executivos consolidados para acompanhamento do ciclo de compras e suprimentos."
-      />
-
-      {error && (
-        <div role="alert" style={{ padding: '12px 16px', background: '#fee2e2', color: '#991b1b', borderRadius: 6, marginBottom: 20 }}>
-          {error}
-        </div>
-      )}
-
-      {/* Indicadores Principais (KPIs) */}
-      <div className="dashboard-grid dashboard-grid--4" style={{ marginBottom: 24 }}>
-        {kpiList.map((kpi, i) => (
-          <KpiCard key={i} {...kpi} />
-        ))}
-      </div>
-
-      {/* Ciclo / Funil de Compras */}
-      <div className="dashboard-pipeline-wrap" style={{ marginBottom: 24 }}>
-        <h3 className="dashboard-section-title">
-          {perfil === 'usuario' ? 'Fluxo das Minhas Solicitações' : perfil === 'gerente' ? 'Status de Solicitações do Departamento' : perfil === 'contabilidade' ? 'Fluxo de Recebimento e Conferência Fiscal' : 'Fluxo do Ciclo de Suprimentos'}
-        </h3>
-        <div className="dashboard-pipeline">
-          {(data?.pipeline || []).map((step, i, arr) => (
-            <PipelineStep
-              key={step.label}
-              label={step.label}
-              count={step.count}
-              value={step.valor}
-              isActive={step.isActive}
-              isLast={i === arr.length - 1}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* Grid com Pendências Críticas e Distribuição de Categorias */}
-      <div className={hasCategorias ? 'dashboard-grid dashboard-grid--2-1' : 'dashboard-grid'}>
-        <div className="dashboard-card">
-          <div className="dashboard-card__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-            <h3 className="dashboard-card__title">
-              {perfil === 'usuario' ? 'Minhas Solicitações Recentes' : perfil === 'gerente' ? 'Aprovações & Pendências Críticas' : 'Ações Imediatas & Pendências'}
-            </h3>
-            {rowsAcoes.length > 0 && (
-              <BotaoExportar
-                onClick={() => exportarDataTableXlsx('pendencias-inicio.xlsx', CABECALHO_ACOES, rowsAcoes, 'Pendências')}
-              />
+    <div className="page-container home-page">
+      <header className="home-context-header">
+        <div className="home-context-header__left">
+          <div className="home-context-breadcrumbs">
+            <span className="home-role-badge">{data.tituloPerfil}</span>
+            <span className="home-context-sep">•</span>
+            <span className="home-context-tenant">{data.contexto.empresaNome}</span>
+            <span className="home-context-sep">/</span>
+            <span>{data.contexto.estabelecimentoNome}</span>
+            {data.contexto.departamentoNome && !isSuperadmin && (
+              <>
+                <span className="home-context-sep">•</span>
+                <span>Setor: {data.contexto.departamentoNome}</span>
+              </>
             )}
           </div>
-          {rowsAcoes.length > 0 ? (
-            <DataTable
-              headers={CABECALHO_ACOES}
-              rows={rowsAcoes}
-            />
-          ) : (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
-              Nenhuma pendência crítica ou ação imediata no momento.
+          <h1 className="home-title">Início</h1>
+        </div>
+
+        <div className="home-context-header__right">
+          <div className="home-segmented-control" role="group" aria-label="Período">
+            {PERIODOS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`home-segmented-btn ${periodo === p.id ? 'is-active' : ''}`}
+                onClick={() => setPeriodo(p.id)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {acaoPrimaria && (
+            <div className="home-primary-actions">
+              <button
+                type="button"
+                className="home-btn-primary"
+                onClick={() => navigate(acaoPrimaria.rota)}
+              >
+                {acaoPrimaria.label}
+              </button>
             </div>
           )}
         </div>
+      </header>
 
-        {hasCategorias && (
-          <div className="dashboard-card">
-            <div className="dashboard-card__header">
-              <h3 className="dashboard-card__title">Distribuição por Categoria</h3>
+      {data.atalhos && data.atalhos.length > 0 && (
+        <section className="home-shortcuts-bar" aria-label="Atalhos">
+          <span className="home-shortcuts-label">Atalhos:</span>
+          <div className="home-shortcuts-list">
+            {data.atalhos.map((a) => (
+              <button key={a.label} type="button" className="home-shortcut-chip" onClick={() => navigate(a.rota)}>
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="home-kpi-grid" aria-label="Quantidades por status">
+        {data.widgets.map((w) => {
+          const zerado = w.valor === '0'
+          return (
+            <article
+              key={w.id}
+              className={`home-kpi-card ${w.rota ? 'is-clickable' : ''} is-${zerado ? 'neutral' : w.direcao === 'warning' ? 'warning' : w.direcao === 'down' ? 'error' : 'info'}`}
+              onClick={() => w.rota && navigate(w.rota)}
+            >
+              <div className="home-kpi-card__top">
+                <span className="home-kpi-card__title">{w.titulo}</span>
+              </div>
+              <div className="home-kpi-card__value">{w.valor}</div>
+              <span className={`home-kpi-card__trend is-${zerado ? 'neutral' : (w.direcao ?? 'neutral')}`}>
+                {zerado ? 'Em dia' : (w.comparativo ?? 'Ver lista')}
+              </span>
+              {w.detalhe && <div className="home-kpi-card__sub">{w.detalhe}</div>}
+            </article>
+          )
+        })}
+      </section>
+
+      <div className="home-main-grid">
+        <section className="home-card home-queue-card" aria-label={data.filaTitulo}>
+          <div className="home-card__header">
+            <div>
+              <h2 className="home-card__title">{data.filaTitulo}</h2>
+              <p className="home-card__subtitle">Clique em uma linha para abrir o documento na tela correspondente.</p>
             </div>
-            <div style={{ padding: 20 }}>
-              <ChartBar
-                title="Itens Cadastrados por Categoria"
-                items={data!.categorias}
-              />
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              {isUsuario && data.contagensEscopo && (
+                <div className="home-segmented-control" role="tablist" aria-label="Escopo">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={escopo === 'minhas'}
+                    className={`home-segmented-btn ${escopo === 'minhas' ? 'is-active' : ''}`}
+                    onClick={() => setEscopo('minhas')}
+                  >
+                    Minhas ({data.contagensEscopo.minhas})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={escopo === 'setor'}
+                    className={`home-segmented-btn ${escopo === 'setor' ? 'is-active' : ''}`}
+                    onClick={() => setEscopo('setor')}
+                  >
+                    Do meu setor ({data.contagensEscopo.setor})
+                  </button>
+                </div>
+              )}
+
+              {data.filaVerTodosRota && (
+                <button
+                  type="button"
+                  className="home-btn-secondary"
+                  onClick={() => navigate(data.filaVerTodosRota!)}
+                >
+                  Ver todos →
+                </button>
+              )}
             </div>
           </div>
-        )}
+
+          {data.acoesImediatas.length === 0 ? (
+            <div className="home-empty-state">
+              <p className="home-empty-state__title">{data.filaVazia.titulo}</p>
+              <p className="home-empty-state__desc">{data.filaVazia.descricao}</p>
+              <button type="button" className="home-btn-secondary" onClick={() => navigate(data.filaVazia.acaoRota)}>
+                {data.filaVazia.acaoLabel}
+              </button>
+            </div>
+          ) : (
+            <div className="home-table-wrapper">
+              <table className="home-queue-table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Operação / Contraparte</th>
+                    <th className="is-num">{isUsuario ? 'Itens' : 'Itens / Valor'}</th>
+                    <th className="is-num">Dias parado</th>
+                    <th>Responsável</th>
+                    <th>Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.acoesImediatas.map((item) => (
+                    <tr
+                      key={`${item.documentoTipo}-${item.documentoId}-${item.id}`}
+                      className="home-queue-row"
+                      onClick={() => navigate(item.rota)}
+                    >
+                      <td className="home-queue-cell-code">
+                        <span className="home-doc-code">{item.codigo}</span>
+                        <span className="home-doc-type">{item.tipo}</span>
+                      </td>
+                      <td>
+                        <div className="home-doc-counterparty">{item.contraparte}</div>
+                        {item.operacao && <div className="home-doc-detail">{item.operacao}</div>}
+                        {isUsuario && typeof item.etapaIndice === 'number' && item.etapaIndice >= 0 && (
+                          <div className="home-sol-timeline">
+                            {(item.etapas ?? ETAPAS_SOLICITACAO).map((rotulo, idx) => (
+                              <span
+                                key={rotulo}
+                                className={`home-sol-step ${idx < item.etapaIndice! ? 'is-done' : ''} ${idx === item.etapaIndice ? 'is-current' : ''}`}
+                              >
+                                {rotulo}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {item.motivoCancelamento && (
+                          <div className="home-cancel-reason">
+                            <strong>Motivo do cancelamento:</strong> {item.motivoCancelamento}
+                          </div>
+                        )}
+                      </td>
+                      <td className="home-queue-cell-num">{item.valor}</td>
+                      <td className="home-queue-cell-num">
+                        <span className={`home-days-badge ${item.diasParado >= 2 ? 'is-delayed' : ''}`}>
+                          {item.tempoParadoTexto}
+                        </span>
+                      </td>
+                      <td className="home-queue-cell-resp">{item.responsavel}</td>
+                      <td>
+                        <StatusPill label={item.status} type={item.variant} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <aside className="home-analytics-column">
+          <section className="home-card">
+            <div className="home-card__header">
+              <h2 className="home-card__title">{data.categoriasTitulo}</h2>
+            </div>
+            <div className="home-chart-list">
+              {data.categorias.length === 0 ? (
+                <p className="home-muted-note">Sem registros para exibir.</p>
+              ) : (
+                data.categorias.map((c) => (
+                  <div key={c.label} className="home-bar">
+                    <div className="home-bar__head">
+                      <span>{c.label}</span>
+                      <strong>{c.valorTexto}</strong>
+                    </div>
+                    <div className="home-bar__track">
+                      <div className="home-bar__fill" style={{ width: `${Math.min(100, Math.max(0, c.pct))}%` }} />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {data.painelSecundario && data.painelSecundario.itens.length > 0 && (
+            <section className="home-card">
+              <div className="home-card__header">
+                <h2 className="home-card__title">{data.painelSecundario.titulo}</h2>
+              </div>
+              <ul className="home-mini-list">
+                {data.painelSecundario.itens.map((it) => (
+                  <li
+                    key={it.id}
+                    className={`home-mini-list__item ${it.rota ? 'is-clickable' : ''}`}
+                    onClick={() => it.rota && navigate(it.rota)}
+                  >
+                    <div>
+                      <div className="home-mini-list__label">{it.titulo}</div>
+                      {it.subtitulo && <div className="home-mini-list__sub">{it.subtitulo}</div>}
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      {it.metrica && <strong className="home-mini-list__val">{it.metrica}</strong>}
+                      {it.badge && (
+                        <div>
+                          <StatusPill label={it.badge} type={it.variant ?? 'neutral'} />
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
       </div>
     </div>
   )

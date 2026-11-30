@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
@@ -40,11 +41,23 @@ function SolicitacoesAutorizacoes() {
   }, [])
 
   // Modals state
+  const [searchParams, setSearchParams] = useSearchParams()
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
   const [authOpen, setAuthOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedSol, setSelectedSol] = useState<Solicitacao | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    if (openId) {
+      void handleEdit(openId)
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL20260001' },
@@ -86,12 +99,13 @@ function SolicitacoesAutorizacoes() {
     message: '',
   })
 
-  const handleAprovar = async (id: string, _obs: string) => {
+  const handleAprovar = async (id: string, obs: string) => {
     try {
       await SolicitacoesService.update(id, {
         status: 'autorizado',
         data_autorizacao: new Date().toISOString().split('T')[0],
-      })
+        ...(obs.trim() ? { motivo_cancelamento: obs.trim() } : {}),
+      } as any)
       setFeedback({
         open: true,
         title: 'Solicitação Autorizada!',
@@ -103,9 +117,12 @@ function SolicitacoesAutorizacoes() {
     }
   }
 
-  const handleRejeitar = async (id: string, _obs: string) => {
+  const handleRejeitar = async (id: string, obs: string) => {
     try {
-      await SolicitacoesService.update(id, { status: 'cancelado' })
+      await SolicitacoesService.update(id, {
+        status: 'cancelado',
+        motivo_cancelamento: obs.trim(),
+      } as any)
       setFeedback({
         open: true,
         title: 'Solicitação Rejeitada',

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
@@ -17,8 +18,9 @@ const CABECALHO = ['Número', 'Departamento', 'Solicitante', 'Itens', 'Data', 'S
 const STATUS_OPTIONS = [
   { value: 'aberto', label: 'Aberto' },
   { value: 'autorizado', label: 'Autorizado' },
-  { value: 'em cotação', label: 'Em Cotação' },
-  { value: 'concluído', label: 'Concluído' },
+  { value: 'em_cotacao', label: 'Em Cotação' },
+  { value: 'em_andamento', label: 'Em Andamento (Ativas)' },
+  { value: 'concluido', label: 'Concluído' },
   { value: 'cancelado', label: 'Cancelado' },
 ]
 
@@ -46,9 +48,26 @@ function SolicitacoesListagem() {
   }, [])
 
   // Modals state
+  const [searchParams, setSearchParams] = useSearchParams()
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
   const [cadastroOpen, setCadastroOpen] = useState(false)
   const [abertura, setAbertura] = useState<AberturaSolicitacao | null>(null)
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    const novo = searchParams.get('novo')
+    if (openId) {
+      setAbertura({ acao: 'ver', id: openId })
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    } else if (novo === '1') {
+      setCadastroOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('novo')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: SOL20260001' },
@@ -113,7 +132,18 @@ function SolicitacoesListagem() {
         const solicDisplays = resolveLookupDisplays('usuarios', filters.solicitante)
         if (!solicDisplays.some((s) => solic.toLowerCase().includes(s))) return false
       }
-      if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      if (filters.status) {
+        const stLower = status.toLowerCase()
+        if (filters.status === 'em_andamento') {
+          if (!['aberto', 'autorizado', 'em cotação'].includes(stLower)) return false
+        } else {
+          const stNorm = filters.status
+            .toLowerCase()
+            .replace('em_cotacao', 'em cotação')
+            .replace('concluido', 'concluído')
+          if (!stLower.startsWith(stNorm)) return false
+        }
+      }
       return true
     })
   }, [filters, dbRows])

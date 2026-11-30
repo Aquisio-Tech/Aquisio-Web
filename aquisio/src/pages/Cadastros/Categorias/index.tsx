@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
@@ -43,12 +44,33 @@ function Categorias() {
   }, [])
 
   // Modals state
+  const [searchParams, setSearchParams] = useSearchParams()
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
   const [cadastroOpen, setCadastroOpen] = useState(false)
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedCat, setSelectedCat] = useState<Categoria | null>(null)
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    const novo = searchParams.get('novo')
+    if (novo === '1') {
+      setCadastroOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('novo')
+      setSearchParams(next, { replace: true })
+    } else if (openId && dbRows.length > 0) {
+      const c = dbRows.find((row) => row.id === openId)
+      if (c) {
+        setSelectedCat(c)
+        setEdicaoOpen(true)
+      }
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, dbRows, setSearchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: CAT001' },

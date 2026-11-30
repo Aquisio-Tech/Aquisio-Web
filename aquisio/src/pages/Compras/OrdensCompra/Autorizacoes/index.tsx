@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../../components/FilterPanel'
 import ActionBar from '../../../../components/ActionBar'
@@ -35,9 +36,24 @@ function OrdensCompraAutorizacoes() {
     loadData()
   }, [])
 
+  const [searchParams, setSearchParams] = useSearchParams()
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
   const [authOpen, setAuthOpen] = useState(false)
   const [selectedOC, setSelectedOC] = useState<OrdemCompra | null>(null)
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    if (openId && dbRows.length > 0) {
+      const oc = dbRows.find((row) => row.id === openId)
+      if (oc) {
+        setSelectedOC(oc)
+        setAuthOpen(true)
+      }
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, dbRows, setSearchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número da OC', placeholder: 'Ex: OC20260001' },
@@ -69,7 +85,10 @@ function OrdensCompraAutorizacoes() {
   })
 
   const handleAprovar = async (id: string, obs: string) => {
-    await OrdensCompraService.update(id, { status: 'autorizado' })
+    await OrdensCompraService.update(id, {
+      status: 'autorizado',
+      ...(obs.trim() ? { observacao: obs.trim(), motivo_cancelamento: obs.trim() } : {}),
+    } as any)
     setFeedback({
       open: true,
       title: 'Ordem de Compra Autorizada!',
@@ -79,7 +98,11 @@ function OrdensCompraAutorizacoes() {
   }
 
   const handleRejeitar = async (id: string, obs: string) => {
-    await OrdensCompraService.update(id, { status: 'cancelado' })
+    await OrdensCompraService.update(id, {
+      status: 'cancelado',
+      observacao: obs.trim(),
+      motivo_cancelamento: obs.trim(),
+    } as any)
     setFeedback({
       open: true,
       title: 'Ordem de Compra Rejeitada',

@@ -41,7 +41,8 @@ function toSessionUser(usuario: UsuarioAutenticado | null): SessionUser | null {
     perfil,
     departamentoId: usuario.departamento?.id ?? 0,
     departamentoCodigo: usuario.departamento?.codigo ?? '',
-    eGerenteDoDepartamento: false,
+    departamentoEhCompras: Boolean((usuario.departamento as { eh_compras?: boolean } | undefined)?.eh_compras),
+    eGerenteDoDepartamento: perfil === 'gerente',
   }
 }
 

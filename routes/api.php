@@ -82,12 +82,12 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
     Route::post('auth/contexto', [TenantController::class, 'selecionar'])->name('auth.contexto.selecionar');
     Route::post('onboarding/empresa', [OnboardingController::class, 'store'])->name('onboarding.empresa.store');
     Route::post('empresas', [TenantController::class, 'storeEmpresa'])->middleware('perfil:administrador')->name('empresas.store');
+    Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
     Route::middleware('tenant')->group(function () {
         Route::get('estabelecimentos', [TenantController::class, 'estabelecimentos'])->name('estabelecimentos.index');
         Route::post('estabelecimentos', [TenantController::class, 'storeEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.store');
         Route::match(['put', 'patch'], 'estabelecimentos/{id}', [TenantController::class, 'updateEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.update');
         Route::delete('estabelecimentos/{id}', [TenantController::class, 'destroyEstabelecimento'])->middleware('perfil:administrador,superadmin')->name('estabelecimentos.destroy');
-        Route::get('dashboard/resumo', [DashboardController::class, 'resumo'])->name('dashboard.resumo');
         Route::get('historico/{entidade}/{id}', [HistoricoController::class, 'show'])->name('historico.show');
         Route::get('notificacoes', [NotificacaoController::class, 'index'])->name('notificacoes.index');
         Route::get('notificacoes/count', [NotificacaoController::class, 'count'])->name('notificacoes.count');

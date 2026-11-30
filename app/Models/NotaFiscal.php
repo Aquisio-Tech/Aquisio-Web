@@ -37,6 +37,7 @@ class NotaFiscal extends Model
         'valor_total',
         'observacao',
         'status',
+        'divergencias',
         'xml_path',
         'xml_conteudo',
         'xml_hash_sha256',
@@ -121,7 +122,61 @@ class NotaFiscal extends Model
             'taxas_adicionais' => 'decimal:2',
             'valor_total' => 'decimal:2',
             'xml_tamanho_bytes' => 'integer',
+            'divergencias' => 'array',
         ];
+    }
+
+    /**
+     * Calcula divergências reais entre a Nota Fiscal e suas Ordens de Compra vinculadas.
+     *
+     * @return list<string>
+     */
+    public function calcularDivergencias(): array
+    {
+        $stored = is_array($this->divergencias) ? array_values(array_filter($this->divergencias)) : [];
+        $ordens = $this->relationLoaded('ordensCompra') ? $this->ordensCompra : $this->ordensCompra()->with('itens')->get();
+
+        if ($ordens->isEmpty()) {
+            return $stored;
+        }
+
+        $calculadas = [];
+        foreach ($ordens as $oc) {
+            if ((int) $oc->fornecedor_id !== (int) $this->fornecedor_id) {
+                $calculadas[] = 'Fornecedor da NF-e diverge do fornecedor da OC '.$oc->codigo.'.';
+            }
+        }
+
+        $valorOrdens = round((float) $ordens->sum(fn ($oc) => (float) $oc->valor_total), 2);
+        $valorNota = round((float) $this->valor_total, 2);
+        if ($valorOrdens > 0 && abs($valorOrdens - $valorNota) > 0.01) {
+            $calculadas[] = 'Valor da NF-e (R$ '.number_format($valorNota, 2, ',', '.').') diverge da OC (R$ '.number_format($valorOrdens, 2, ',', '.').').';
+        }
+
+        $itensNota = $this->relationLoaded('itens') ? $this->itens : $this->itens()->get();
+        if ($itensNota->isNotEmpty()) {
+            $qtdNota = (float) $itensNota->sum(fn ($i) => (float) $i->quantidade);
+            $qtdOc = (float) $ordens->sum(function ($oc) {
+                $itensOc = $oc->relationLoaded('itens') ? $oc->itens : $oc->itens()->get();
+
+                return $itensOc->where('status', '!=', 'cancelado')->sum(fn ($i) => (float) $i->quantidade);
+            });
+            if ($qtdOc > 0 && abs($qtdOc - $qtdNota) > 0.0001) {
+                $calculadas[] = 'Quantidade faturada ('.number_format($qtdNota, 0, ',', '.').') diverge da OC ('.number_format($qtdOc, 0, ',', '.').').';
+            }
+        }
+
+        return array_values(array_unique(array_merge($stored, $calculadas)));
+    }
+
+    /**
+     * Alias usado pelo dashboard: divergências persistidas + cálculo ao vivo contra as OCs vinculadas.
+     *
+     * @return list<string>
+     */
+    public function calcularDivergenciasContraOrdens(): array
+    {
+        return $this->calcularDivergencias();
     }
 
     public function fornecedor()

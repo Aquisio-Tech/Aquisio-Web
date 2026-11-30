@@ -115,15 +115,14 @@ class DepartamentoController extends BaseApiController
             $this->syncGerenteResponsavel($record, $request);
             $estabelecimentoId = app(EmpresaContext::class)->estabelecimentoId();
             $statusLabel = $record->status ? 'Ativo' : 'Inativo';
-            $gerentes = Usuario::query()
+            $destinatarios = Usuario::query()
                 ->where('departamento_id', $record->id)
-                ->where('perfil', PerfilUsuario::Gerente->value)
                 ->where('status', true)
                 ->get();
 
-            foreach ($gerentes as $gerente) {
+            foreach ($destinatarios as $destinatario) {
                 Notificacao::create([
-                    'usuario_destinatario_id' => $gerente->id,
+                    'usuario_destinatario_id' => $destinatario->id,
                     'estabelecimento_id' => $estabelecimentoId,
                     'assunto' => "Departamento {$record->nome} atualizado",
                     'mensagem' => "Os dados do departamento {$record->codigo} - {$record->nome} foram atualizados (Status: {$statusLabel}).",

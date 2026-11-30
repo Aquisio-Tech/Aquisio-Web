@@ -217,13 +217,20 @@ abstract class BaseApiController extends Controller
             $oldValue = array_key_exists($field, $this->pendingOriginalAttributes)
                 ? $this->pendingOriginalAttributes[$field]
                 : $record->getOriginal($field);
+            $detalhes = ['campo' => $field];
+            if ($field === 'status') {
+                $motivo = $request->input('motivo_cancelamento') ?? $request->input('observacao');
+                if (is_string($motivo) && trim($motivo) !== '') {
+                    $detalhes['motivo'] = trim($motivo);
+                }
+            }
             $this->recordHistory(
                 $record,
                 'edicao',
                 $field,
                 is_scalar($oldValue) ? (string) $oldValue : null,
                 is_scalar($newValue) ? (string) $newValue : null,
-                ['campo' => $field]
+                $detalhes
             );
         }
     }

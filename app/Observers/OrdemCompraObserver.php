@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Notifica aprovadores e compradores sobre a evolução das ordens de compra.
+ * Notifica aprovadores, compradores, solicitantes e gerentes dos departamentos
+ * solicitantes sobre a evolução das ordens de compra.
  */
 class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
 {
@@ -25,6 +26,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
 
         $numero = $this->numero($ordem);
 
+        // Notifica gerentes/aprovadores para autorização
         $this->notificacoes->notificar(
             $this->notificacoes->responsaveisDoEstabelecimento($ordem->estabelecimento_id, [PerfilUsuario::Gerente]),
             'ordem',
@@ -32,18 +34,29 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
             "A ordem de compra {$numero} para {$this->fornecedor($ordem)}, no valor de {$this->valor($ordem)}, aguarda autorização.",
             $ordem->estabelecimento_id,
         );
+
+        // Notifica solicitante e gerente do departamento de origem que a OC foi emitida
+        $envolvidosOrigem = $this->notificacoes->envolvidosDaOrdem($ordem);
+        $this->notificacoes->notificar(
+            $envolvidosOrigem,
+            'ordem',
+            "Ordem de compra {$numero} emitida",
+            "A ordem de compra {$numero} ({$this->valor($ordem)}) foi gerada para {$this->fornecedor($ordem)} e aguarda autorização.",
+            $ordem->estabelecimento_id,
+            excluirAutor: true,
+        );
     }
 
     public function updated(OrdemCompra $ordem): void
     {
         $numero = $this->numero($ordem);
-        $comprador = [$ordem->comprador_responsavel_id];
+        $envolvidos = $this->notificacoes->envolvidosDaOrdem($ordem);
         $estabelecimentoId = $ordem->estabelecimento_id;
 
         if ($ordem->wasChanged('aceite_fornecedor') && $ordem->aceite_fornecedor !== null) {
             $aceite = (bool) $ordem->aceite_fornecedor;
             $this->notificacoes->notificar(
-                $comprador,
+                $envolvidos,
                 $aceite ? 'ordem' : 'alerta',
                 $aceite
                     ? "Aceite confirmado na ordem de compra {$numero}"
@@ -72,23 +85,16 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
 
         match ($ordem->status) {
             'autorizado' => $this->notificacoes->notificar(
-                $comprador,
+                $envolvidos,
                 'ordem',
                 "Ordem de compra {$numero} autorizada",
                 "A ordem de compra {$numero} ({$this->valor($ordem)}) foi autorizada e pode ser enviada para {$this->fornecedor($ordem)}.",
                 $estabelecimentoId,
                 excluirAutor: true,
             ),
-            'enviado' => $this->notificacoes->notificar(
-                $this->notificacoes->responsaveisDoEstabelecimento($estabelecimentoId, [PerfilUsuario::Contabilidade], comFallback: false),
-                'ordem',
-                "Ordem de compra {$numero} enviada ao fornecedor",
-                "A ordem de compra {$numero} foi enviada para {$this->fornecedor($ordem)}. Aguarde a nota fiscal de entrada.",
-                $estabelecimentoId,
-                excluirAutor: true,
-            ),
+            'enviado' => $this->notificarEnvio($ordem, $numero, $envolvidos, $estabelecimentoId),
             'parcialmente_atendido' => $this->notificacoes->notificar(
-                $comprador,
+                $envolvidos,
                 'ordem',
                 "Ordem de compra {$numero} parcialmente atendida",
                 "Parte dos itens da ordem de compra {$numero} foi recebida e vinculada em nota fiscal.",
@@ -96,7 +102,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
                 excluirAutor: true,
             ),
             'concluido' => $this->notificacoes->notificar(
-                $comprador,
+                $envolvidos,
                 'ordem',
                 "Ordem de compra {$numero} concluída",
                 "Todos os itens da ordem de compra {$numero} foram recebidos.",
@@ -104,7 +110,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
                 excluirAutor: true,
             ),
             'cancelado' => $this->notificacoes->notificar(
-                $comprador,
+                $envolvidos,
                 'alerta',
                 "Ordem de compra {$numero} cancelada",
                 "A ordem de compra {$numero} para {$this->fornecedor($ordem)} foi cancelada.",
@@ -113,6 +119,26 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
             ),
             default => null,
         };
+    }
+
+    /**
+     * @param  list<int>  $envolvidos
+     */
+    private function notificarEnvio(OrdemCompra $ordem, string $numero, array $envolvidos, ?int $estabelecimentoId): void
+    {
+        $destinatarios = array_values(array_unique(array_merge(
+            $envolvidos,
+            $this->notificacoes->responsaveisDoEstabelecimento($estabelecimentoId, [PerfilUsuario::Contabilidade], comFallback: false)
+        )));
+
+        $this->notificacoes->notificar(
+            $destinatarios,
+            'ordem',
+            "Ordem de compra {$numero} enviada ao fornecedor",
+            "A ordem de compra {$numero} foi enviada para {$this->fornecedor($ordem)}. Aguarde a nota fiscal de entrada.",
+            $estabelecimentoId,
+            excluirAutor: true,
+        );
     }
 
     private function numero(OrdemCompra $ordem): string
@@ -124,7 +150,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
     {
         return $ordem->fornecedor?->nome_fantasia
             ?: $ordem->fornecedor?->razao_social
-            ?: 'o fornecedor';
+            ?: 'fornecedor não identificado';
     }
 
     private function valor(OrdemCompra $ordem): string

@@ -16,6 +16,7 @@ class Departamento extends Model
         'codigo',
         'empresa_id',
         'nome',
+        'eh_compras',
         'status',
     ];
 
@@ -39,6 +40,7 @@ class Departamento extends Model
     protected function casts(): array
     {
         return [
+            'eh_compras' => 'boolean',
             'status' => 'boolean',
         ];
     }

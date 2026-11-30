@@ -8,8 +8,8 @@ use App\Services\NotificacaoService;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 /**
- * Avisa a contabilidade sobre notas recebidas e o responsável quando a nota
- * é lançada ou cancelada.
+ * Avisa a contabilidade sobre notas recebidas e atualiza o responsável fiscal,
+ * o comprador, o solicitante e o departamento quando a nota é lançada ou cancelada.
  */
 class NotaFiscalObserver implements ShouldHandleEventsAfterCommit
 {
@@ -37,18 +37,25 @@ class NotaFiscalObserver implements ShouldHandleEventsAfterCommit
         }
 
         $numero = $this->numero($nota);
+        $nota->loadMissing('ordensCompra');
+
+        $envolvidos = [$nota->usuario_responsavel_id];
+        foreach ($nota->ordensCompra as $oc) {
+            $envolvidos = array_merge($envolvidos, $this->notificacoes->envolvidosDaOrdem($oc));
+        }
+        $envolvidos = array_values(array_unique(array_filter($envolvidos)));
 
         match ($nota->status) {
             'lancada' => $this->notificacoes->notificar(
-                [$nota->usuario_responsavel_id],
+                $envolvidos,
                 'nota',
                 "NF-e {$numero} lançada",
-                "A NF-e {$numero} de {$this->fornecedor($nota)} ({$this->valor($nota)}) foi lançada com sucesso.",
+                "A NF-e {$numero} de {$this->fornecedor($nota)} ({$this->valor($nota)}) foi conferida e lançada com sucesso.",
                 $nota->estabelecimento_id,
                 excluirAutor: true,
             ),
             'cancelada' => $this->notificacoes->notificar(
-                [$nota->usuario_responsavel_id],
+                $envolvidos,
                 'alerta',
                 "NF-e {$numero} cancelada",
                 "A NF-e {$numero} de {$this->fornecedor($nota)} foi cancelada.",

@@ -1,5 +1,6 @@
 import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry';
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
@@ -44,6 +45,7 @@ function Departamentos() {
   }, [])
 
   // Modals state
+  const [searchParams, setSearchParams] = useSearchParams()
   const [lookupState, setLookupState] = useState<{ open: boolean, entity: string, cb: any }>({ open: false, entity: '', cb: null })
   const [cadastroOpen, setCadastroOpen] = useState(false)
   const [edicaoOpen, setEdicaoOpen] = useState(false)
@@ -51,8 +53,28 @@ function Departamentos() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedDep, setSelectedDep] = useState<Departamento | null>(null)
 
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    const novo = searchParams.get('novo')
+    if (novo === '1') {
+      setCadastroOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('novo')
+      setSearchParams(next, { replace: true })
+    } else if (openId && dbRows.length > 0) {
+      const d = dbRows.find((row) => row.id === openId)
+      if (d) {
+        setSelectedDep(d)
+        setEdicaoOpen(true)
+      }
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, dbRows, setSearchParams])
+
   const filterFields: FilterFieldDef[] = [
-    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: D-001' },
+    { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: DEP001' },
     { type: 'text', key: 'nome', label: 'Nome do Departamento', placeholder: 'Buscar por nome...' },
     {
       type: 'lookup', lookupEntity: 'usuarios',

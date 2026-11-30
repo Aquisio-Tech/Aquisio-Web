@@ -332,6 +332,15 @@ export function mapearCotacaoApi(data: ApiRecord): {
     : []
   const propostas = (data.propostas ?? {}) as Record<string, ApiRecord>
 
+  const historicoEnvios = Array.isArray(data.historico_envios)
+    ? (data.historico_envios as ApiRecord[]).map((h) => ({
+        numeroEnvio: Number(h.numero_envio ?? 1),
+        dataArquivamento: formatDataBR(str(h.data_arquivamento)),
+        itensCotados: Number(h.itens_cotados ?? 0),
+        valorTotal: Number(h.valor_total ?? 0),
+      }))
+    : []
+
   const info: CotacaoInfo = {
     cotacaoNumero: str(data.cotacao_numero),
     fornecedorNome: str(data.fornecedor),
@@ -341,11 +350,15 @@ export function mapearCotacaoApi(data: ApiRecord): {
     statusConvite: str(data.status_convite),
     dataAbertura: formatDataBR(str(data.data_abertura)),
     dataEncerramento: formatDataBR(str(data.data_encerramento)),
+    tokenExpiraEm: formatDataBR(str(data.token_expira_em)),
+    dataEnvioConvite: formatDataBR(str(data.data_envio)),
+    dataResposta: formatDataBR(str(data.data_resposta)),
     observacao: str(data.observacao),
     transportadoraRecomendadaId: str(data.transportadora_recomendada_id),
     transportadoraRecomendadaNome: str(data.transportadora_recomendada_nome),
     transportadoraRecomendadaCnpj: str(data.transportadora_recomendada_cnpj),
     numeroEnvios: Number(data.numero_envios ?? 0) || undefined,
+    historicoEnvios,
   }
 
   const itens: PropostaItem[] = (Array.isArray(data.itens) ? (data.itens as ApiRecord[]) : []).map((i) => {

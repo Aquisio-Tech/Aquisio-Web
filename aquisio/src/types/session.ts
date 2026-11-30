@@ -7,9 +7,11 @@ export type SessionUser = {
   perfil: UserRole
   departamentoId: number
   departamentoCodigo: string
+  departamentoEhCompras?: boolean
   eGerenteDoDepartamento: boolean
 }
 
 export function isGerenteDeCompras(user: SessionUser) {
-  return user.eGerenteDoDepartamento && user.departamentoCodigo === 'compras'
+  const codigo = (user.departamentoCodigo || '').toLowerCase()
+  return user.eGerenteDoDepartamento && (Boolean(user.departamentoEhCompras) || ['com', 'compras'].includes(codigo))
 }

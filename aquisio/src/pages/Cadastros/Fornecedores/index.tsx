@@ -1,5 +1,6 @@
 import { resolveLookupDisplays } from '../../../components/LookupModal/entityRegistry';
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
@@ -53,11 +54,32 @@ function Fornecedores() {
     isMulti?: boolean;
     selectedItems?: {id: string, display: string}[];
   }>({ open: false, entity: '' })
+  const [searchParams, setSearchParams] = useSearchParams()
   const [cadastroOpen, setCadastroOpen] = useState(false)
   const [edicaoOpen, setEdicaoOpen] = useState(false)
   const [viewOpen, setViewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedFornecedor, setSelectedFornecedor] = useState<Fornecedor | null>(null)
+
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    const novo = searchParams.get('novo')
+    if (novo === '1') {
+      setCadastroOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('novo')
+      setSearchParams(next, { replace: true })
+    } else if (openId && dbRows.length > 0) {
+      const f = dbRows.find((row) => row.id === openId)
+      if (f) {
+        setSelectedFornecedor(f)
+        setEdicaoOpen(true)
+      }
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, dbRows, setSearchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'codigo', label: 'Código', placeholder: 'Ex: FOR001' },
@@ -72,6 +94,15 @@ function Fornecedores() {
       onLookup: (_v, cb) => {
         setLookupState({ open: true, entity: 'categorias', cb })
       },
+    },
+    {
+      type: 'select',
+      key: 'pendencia',
+      label: 'Qualidade do Cadastro',
+      options: [
+        { value: 'sem_categoria', label: 'Sem Categoria' },
+        { value: 'incompleto', label: 'Cadastro Incompleto' },
+      ],
     },
     { type: 'select', key: 'status', label: 'Status', options: STATUS_OPTIONS },
   ]
@@ -131,6 +162,13 @@ function Fornecedores() {
       if (filters.cidadeUF && !cidade.toLowerCase().includes(filters.cidadeUF.toLowerCase())) return false
       const categoriaDisplays = resolveLookupDisplays('categorias', filters.categoria);
       if (filters.categoria && !categoriaDisplays.some(d => cat.toLowerCase().includes(d)) && !cat.toLowerCase().includes(filters.categoria.toLowerCase())) return false
+      if (filters.pendencia === 'sem_categoria' && cat !== '-' && cat !== '—' && cat.trim() !== '') return false
+      if (filters.pendencia === 'incompleto') {
+        const fornObj = dbRows.find((f) => f.id === row.id)
+        const semEnd = !cidade || cidade === '-' || cidade === '—' || cidade.trim() === ''
+        const semEmail = !fornObj?.email || fornObj.email.trim() === ''
+        if (!semEnd && !semEmail) return false
+      }
       if (filters.status && !status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
       return true
     })

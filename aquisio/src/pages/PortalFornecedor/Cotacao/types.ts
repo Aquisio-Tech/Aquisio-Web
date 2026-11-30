@@ -63,6 +63,13 @@ export interface DadosGeraisPropostaForm {
   formaDestaque: FormaDestaqueTributos
 }
 
+export interface HistoricoEnvioProposta {
+  numeroEnvio: number
+  dataArquivamento: string
+  itensCotados: number
+  valorTotal: number
+}
+
 export interface CotacaoInfo {
   cotacaoNumero: string | number
   fornecedorNome: string
@@ -73,11 +80,16 @@ export interface CotacaoInfo {
   dataAbertura?: string
   /** Data de encerramento já formatada em dd/mm/aaaa. */
   dataEncerramento?: string
+  /** Validade do link de acesso (token_expira_em) formatada em dd/mm/aaaa. */
+  tokenExpiraEm?: string
+  dataEnvioConvite?: string
+  dataResposta?: string
   observacao?: string
   transportadoraRecomendadaId?: string
   transportadoraRecomendadaNome?: string
   transportadoraRecomendadaCnpj?: string
   numeroEnvios?: number
+  historicoEnvios?: HistoricoEnvioProposta[]
 }
 
 export interface TotaisItem {

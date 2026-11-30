@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Enums\PerfilUsuario;
+use App\Models\Cotacao;
 use App\Models\Notificacao;
+use App\Models\OrdemCompra;
+use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -11,7 +14,8 @@ use Throwable;
 
 /**
  * Centraliza a geração de notificações disparadas pelos eventos reais do
- * ciclo de compras (solicitação → cotação → ordem → nota fiscal).
+ * ciclo de compras (solicitação → cotação → ordem → nota fiscal) e
+ * cadastros organizacionais (usuário, departamento, estabelecimento).
  */
 class NotificacaoService
 {
@@ -70,6 +74,105 @@ class NotificacaoService
         }
 
         return $criadas;
+    }
+
+    /**
+     * Retorna os gerentes ativos responsáveis por um departamento específico.
+     *
+     * @return list<int>
+     */
+    public function gerentesDoDepartamento(?int $departamentoId, ?int $estabelecimentoId = null, bool $comFallback = true): array
+    {
+        $ids = [];
+
+        if ($departamentoId) {
+            $ids = Usuario::query()
+                ->where('usuario.status', true)
+                ->where('usuario.departamento_id', $departamentoId)
+                ->where('usuario.perfil', PerfilUsuario::Gerente->value)
+                ->pluck('usuario.id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+        }
+
+        if ($ids === [] && $comFallback && $estabelecimentoId) {
+            $ids = $this->responsaveisDoEstabelecimento($estabelecimentoId, [PerfilUsuario::Gerente]);
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Retorna os envolvidos diretos de uma solicitação (usuário solicitante + gerente do departamento).
+     *
+     * @return list<int>
+     */
+    public function envolvidosDaSolicitacao(?SolicitacaoProduto $solicitacao): array
+    {
+        if (! $solicitacao) {
+            return [];
+        }
+
+        $gerentes = $this->gerentesDoDepartamento(
+            $solicitacao->departamento_solicitante_id,
+            $solicitacao->estabelecimento_id,
+            comFallback: false
+        );
+
+        return array_values(array_unique(array_filter(array_merge(
+            [$solicitacao->usuario_solicitante_id, $solicitacao->gerente_responsavel_id],
+            $gerentes
+        ))));
+    }
+
+    /**
+     * Retorna os envolvidos diretos de uma cotação (comprador + solicitantes e gerentes dos departamentos das solicitações vinculadas).
+     *
+     * @return list<int>
+     */
+    public function envolvidosDaCotacao(?Cotacao $cotacao): array
+    {
+        if (! $cotacao) {
+            return [];
+        }
+
+        $cotacao->loadMissing(['solicitacaoProduto', 'solicitacoesProduto']);
+        $ids = [$cotacao->comprador_responsavel_id];
+
+        if ($cotacao->solicitacaoProduto) {
+            $ids = array_merge($ids, $this->envolvidosDaSolicitacao($cotacao->solicitacaoProduto));
+        }
+
+        foreach ($cotacao->solicitacoesProduto as $sol) {
+            $ids = array_merge($ids, $this->envolvidosDaSolicitacao($sol));
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    /**
+     * Retorna os envolvidos diretos de uma ordem de compra (comprador + aprovador + solicitantes e gerentes dos departamentos de origem).
+     *
+     * @return list<int>
+     */
+    public function envolvidosDaOrdem(?OrdemCompra $ordem): array
+    {
+        if (! $ordem) {
+            return [];
+        }
+
+        $ordem->loadMissing(['solicitacaoProduto', 'cotacao.solicitacaoProduto', 'cotacao.solicitacoesProduto']);
+        $ids = [$ordem->comprador_responsavel_id, $ordem->aprovador_id];
+
+        if ($ordem->solicitacaoProduto) {
+            $ids = array_merge($ids, $this->envolvidosDaSolicitacao($ordem->solicitacaoProduto));
+        }
+
+        if ($ordem->cotacao) {
+            $ids = array_merge($ids, $this->envolvidosDaCotacao($ordem->cotacao));
+        }
+
+        return array_values(array_unique(array_filter($ids)));
     }
 
     /**

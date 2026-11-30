@@ -1,5 +1,6 @@
 import { resolveLookupDisplays, formatSystemCode } from '../../../components/LookupModal/entityRegistry'
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import PageHeader from '../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
@@ -60,6 +61,24 @@ function Cotacoes() {
   useEffect(() => {
     void loadData()
   }, [])
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    const compararId = searchParams.get('comparar')
+    if (openId) {
+      setAbertura({ acao: 'ver', id: openId })
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    } else if (compararId) {
+      void abrirComparacao(compararId)
+      const next = new URLSearchParams(searchParams)
+      next.delete('comparar')
+      setSearchParams(next, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   const filterFields: FilterFieldDef[] = [
     { type: 'text', key: 'numero', label: 'Número', placeholder: 'Ex: COT20260001' },

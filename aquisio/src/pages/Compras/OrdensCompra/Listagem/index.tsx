@@ -1,5 +1,6 @@
 import { resolveLookupDisplays } from '../../../../components/LookupModal/entityRegistry'
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import PageHeader from '../../../../components/PageHeader'
 import FilterPanel, { FilterFieldDef } from '../../../../components/FilterPanel'
@@ -20,6 +21,8 @@ const STATUS_OPTIONS = [
   { value: 'autorizado', label: 'Autorizado' },
   { value: 'enviado', label: 'Enviado' },
   { value: 'parcialmente', label: 'Parcialmente Atendido' },
+  { value: 'em_andamento', label: 'Em Andamento (Aberto / Aut. / Enviado)' },
+  { value: 'aguardando_nf', label: 'Aguardando NF-e' },
   { value: 'concluído', label: 'Concluído' },
   { value: 'cancelado', label: 'Cancelado' },
 ]
@@ -57,6 +60,17 @@ function OrdensCompraListagem() {
   useEffect(() => {
     void loadData()
   }, [])
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const openId = searchParams.get('open')
+    if (openId) {
+      setAbertura({ acao: 'ver', id: openId, base: null })
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   const abrir = (acao: 'ver' | 'editar' | 'itens', id: string) => {
     const linha = dbRows.find((row) => row.id === id)
@@ -111,7 +125,16 @@ function OrdensCompraListagem() {
         const forn = oc.fornecedor.toLowerCase()
         if (!displays.some((d) => forn.includes(d)) && !forn.includes(filters.fornecedor.toLowerCase())) return false
       }
-      if (filters.status && !oc.status.toLowerCase().startsWith(filters.status.toLowerCase())) return false
+      if (filters.status) {
+        const stLower = oc.status.toLowerCase()
+        if (filters.status === 'em_andamento') {
+          if (!['aberto', 'autorizado', 'enviado'].some((s) => stLower.startsWith(s))) return false
+        } else if (filters.status === 'aguardando_nf') {
+          if (!['autorizado', 'enviado', 'parcialmente'].some((s) => stLower.startsWith(s))) return false
+        } else if (!stLower.startsWith(filters.status.toLowerCase())) {
+          return false
+        }
+      }
       return true
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `abrir` só lê dbRows, já listado

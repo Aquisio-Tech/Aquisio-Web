@@ -8,8 +8,8 @@ use App\Services\NotificacaoService;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 /**
- * Notifica gerentes, solicitantes e compradores conforme a solicitação
- * avança no fluxo de aprovação.
+ * Notifica gerentes do departamento solicitante, solicitantes e compradores
+ * conforme a solicitação avança ou é atualizada no fluxo.
  */
 class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
 {
@@ -21,34 +21,53 @@ class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
             return;
         }
 
-        $aprovadores = $solicitacao->gerente_responsavel_id
-            ? [$solicitacao->gerente_responsavel_id]
-            : $this->notificacoes->responsaveisDoEstabelecimento($solicitacao->estabelecimento_id, [PerfilUsuario::Gerente]);
+        $aprovadores = array_values(array_unique(array_filter(array_merge(
+            [$solicitacao->gerente_responsavel_id],
+            $this->notificacoes->gerentesDoDepartamento(
+                $solicitacao->departamento_solicitante_id,
+                $solicitacao->estabelecimento_id,
+                comFallback: true
+            )
+        ))));
 
         $solicitante = $solicitacao->usuarioSolicitante?->nome ?? 'Um colaborador';
+        $depto = $solicitacao->departamentoSolicitante?->nome;
+        $setorTexto = $depto ? " pelo departamento {$depto}" : '';
 
         $this->notificacoes->notificar(
             $aprovadores,
             'solicitacao',
             "Solicitação {$this->numero($solicitacao)} aguardando autorização",
-            "{$solicitante} abriu a solicitação {$this->numero($solicitacao)} e ela aguarda sua análise para seguir para cotação.",
+            "{$solicitante} abriu a solicitação {$this->numero($solicitacao)}{$setorTexto} e ela aguarda sua análise para seguir para cotação.",
             $solicitacao->estabelecimento_id,
         );
     }
 
     public function updated(SolicitacaoProduto $solicitacao): void
     {
+        $numero = $this->numero($solicitacao);
+        $estabelecimentoId = $solicitacao->estabelecimento_id;
+        $envolvidos = $this->notificacoes->envolvidosDaSolicitacao($solicitacao);
+
         if (! $solicitacao->wasChanged('status')) {
+            if ($solicitacao->wasChanged(['justificativa', 'departamento_solicitante_id'])) {
+                $this->notificacoes->notificar(
+                    $envolvidos,
+                    'solicitacao',
+                    "Solicitação {$numero} atualizada",
+                    "Os dados da solicitação {$numero} foram atualizados.",
+                    $estabelecimentoId,
+                    excluirAutor: true,
+                );
+            }
+
             return;
         }
 
-        $numero = $this->numero($solicitacao);
-        $estabelecimentoId = $solicitacao->estabelecimento_id;
-
         match ($solicitacao->status) {
-            'autorizado' => $this->notificarAutorizacao($solicitacao, $numero),
+            'autorizado' => $this->notificarAutorizacao($solicitacao, $numero, $envolvidos),
             'em_cotacao' => $this->notificacoes->notificar(
-                [$solicitacao->usuario_solicitante_id],
+                $envolvidos,
                 'cotacao',
                 "Solicitação {$numero} em cotação",
                 "O setor de compras iniciou a cotação dos itens da solicitação {$numero}.",
@@ -56,15 +75,15 @@ class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
                 excluirAutor: true,
             ),
             'concluido' => $this->notificacoes->notificar(
-                [$solicitacao->usuario_solicitante_id],
+                $envolvidos,
                 'solicitacao',
                 "Solicitação {$numero} concluída",
-                "A solicitação {$numero} foi concluída e os itens seguiram para pedido de compra.",
+                "A solicitação {$numero} foi concluída e atendida no ciclo de compras.",
                 $estabelecimentoId,
                 excluirAutor: true,
             ),
             'cancelado' => $this->notificacoes->notificar(
-                [$solicitacao->usuario_solicitante_id],
+                $envolvidos,
                 'alerta',
                 "Solicitação {$numero} cancelada",
                 "A solicitação {$numero} foi cancelada. Consulte o histórico para ver o motivo.",
@@ -75,13 +94,16 @@ class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
         };
     }
 
-    private function notificarAutorizacao(SolicitacaoProduto $solicitacao, string $numero): void
+    /**
+     * @param  list<int>  $envolvidos
+     */
+    private function notificarAutorizacao(SolicitacaoProduto $solicitacao, string $numero, array $envolvidos): void
     {
         $this->notificacoes->notificar(
-            [$solicitacao->usuario_solicitante_id],
+            $envolvidos,
             'solicitacao',
             "Solicitação {$numero} autorizada",
-            "Sua solicitação {$numero} foi autorizada e foi encaminhada ao setor de compras.",
+            "A solicitação {$numero} foi autorizada pela gerência e encaminhada ao setor de compras.",
             $solicitacao->estabelecimento_id,
             excluirAutor: true,
         );

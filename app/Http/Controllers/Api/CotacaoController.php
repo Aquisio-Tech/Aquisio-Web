@@ -12,6 +12,7 @@ use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
+use App\Services\NotificacaoService;
 use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Carbon\Carbon;
@@ -745,15 +746,21 @@ class CotacaoController extends BaseApiController
             ]);
 
             $fornecedorVencedor = Fornecedor::find($fornecedorId);
-            Notificacao::create([
-                'usuario_destinatario_id' => $cotacao->comprador_responsavel_id,
-                'estabelecimento_id' => $cotacao->estabelecimento_id,
-                'assunto' => "Vencedor definido na cotação {$cotacao->codigo}",
-                'mensagem' => 'A proposta de '.($fornecedorVencedor?->razao_social ?? 'Fornecedor')." foi selecionada como vencedora da cotação {$cotacao->codigo}.",
-                'categoria' => 'cotacao',
-                'lida' => false,
-                'data' => now(),
-            ]);
+            $envolvidosCotacao = app(NotificacaoService::class)->envolvidosDaCotacao($cotacao);
+            if (empty($envolvidosCotacao)) {
+                $envolvidosCotacao = [$cotacao->comprador_responsavel_id];
+            }
+            foreach (array_unique(array_filter($envolvidosCotacao)) as $destId) {
+                Notificacao::create([
+                    'usuario_destinatario_id' => $destId,
+                    'estabelecimento_id' => $cotacao->estabelecimento_id,
+                    'assunto' => "Vencedor definido na cotação {$cotacao->codigo}",
+                    'mensagem' => 'A proposta de '.($fornecedorVencedor?->razao_social ?? 'Fornecedor')." foi selecionada como vencedora da cotação {$cotacao->codigo}.",
+                    'categoria' => 'cotacao',
+                    'lida' => false,
+                    'data' => now(),
+                ]);
+            }
         });
 
         return response()->json([

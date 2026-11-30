@@ -113,17 +113,48 @@ class Usuario extends Authenticatable
             ])));
         }
 
+        if ($this->isGerenteDeCompras()) {
+            $permissions = array_values(array_unique(array_merge($permissions, [
+                'cotacoes.view', 'ordens.view', 'ordens.authorize', 'notas.view',
+            ])));
+        }
+
         return $permissions;
+    }
+
+    public function isGerenteDeCompras(): bool
+    {
+        if ($this->perfil !== PerfilUsuario::Gerente->value) {
+            return false;
+        }
+
+        if ($this->relationLoaded('departamento') && $this->departamento) {
+            if ($this->departamento->eh_compras) {
+                return true;
+            }
+            $codigo = mb_strtolower(trim((string) $this->departamento->codigo));
+            $nome = mb_strtolower(trim((string) $this->departamento->nome));
+
+            return in_array($codigo, ['com', 'compras'], true) || str_contains($nome, 'compra');
+        }
+
+        return $this->departamento()
+            ->where(function ($query): void {
+                $query->where('eh_compras', true)
+                    ->orWhereRaw('LOWER(codigo) IN (?, ?)', ['com', 'compras'])
+                    ->orWhereRaw('LOWER(nome) LIKE ?', ['%compra%']);
+            })
+            ->exists();
     }
 
     public function podeOperarCompras(): bool
     {
-        return $this->status && ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin', 'comprador', 'gerente']));
+        return $this->status && ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin', 'comprador']) || $this->isGerenteDeCompras());
     }
 
     public function podeGerenciarCompras(): bool
     {
-        return $this->status && ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin', 'gerente']));
+        return $this->status && ($this->isRoot() || $this->hasPerfil(['administrador', 'superadmin']) || $this->isGerenteDeCompras());
     }
 
     /**
