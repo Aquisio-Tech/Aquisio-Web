@@ -15,6 +15,7 @@ use App\Models\Fornecedor;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\Produto;
+use App\Models\ProdutoUnidade;
 use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
 use App\Models\UnidadeMedida;
@@ -48,7 +49,7 @@ class DemoNFeMatelSeeder extends Seeder
         }
 
         $categoria = Categoria::query()->where('status', true)->orderBy('id')->first();
-        $unidade = UnidadeMedida::query()->where('codigo', 'UN')->first()
+        $unidade = UnidadeMedida::query()->where('sigla', 'UN')->first()
             ?? UnidadeMedida::query()->where('status', true)->orderBy('id')->first();
         $condicao = CondicaoPagamento::query()->where('status', true)->orderBy('id')->first();
         $departamento = Departamento::query()->where('status', true)->orderBy('id')->first();
@@ -127,12 +128,15 @@ class DemoNFeMatelSeeder extends Seeder
                     'nome' => 'Resistência Elétrica Aquecedor 10KW 220V',
                     'descricao' => 'Resistência elétrica para aquecedor industrial 10KW 220V (Cód. fabricante 2057955395505)',
                     'categoria_id' => $categoria->id,
-                    'unidade_medida_id' => $unidade->id,
                     'ncm' => '85168010',
-                    'valor_referencia' => 359.00,
                     'status' => true,
                 ]);
             }
+
+            ProdutoUnidade::updateOrCreate(
+                ['produto_id' => $produto->id, 'unidade_medida_id' => $unidade->id],
+                ['fator_conversao' => 1, 'principal' => true]
+            );
 
             $jaExisteOc = OrdemCompra::query()
                 ->where('empresa_id', $empresaId)
