@@ -43,6 +43,13 @@ COPY . .
 
 RUN npm run build
 
+FROM nginx:1.27.5-alpine AS nginx
+
+WORKDIR /var/www/public
+
+COPY public ./
+COPY --from=frontend /app/public/build ./build
+
 FROM php:8.4.12-fpm-bookworm
 
 COPY --from=mlocati/php-extension-installer:2.9.1 /usr/bin/install-php-extensions /usr/local/bin/
