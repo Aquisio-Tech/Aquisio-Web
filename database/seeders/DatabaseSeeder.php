@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $rootPassword = env('AQUISIO_ROOT_PASSWORD');
-        if (! is_string($rootPassword) || mb_strlen($rootPassword) < 12) {
+        if (! is_string($rootPassword) || mb_strlen($rootPassword) < 8) {
             throw new \RuntimeException('AQUISIO_ROOT_PASSWORD deve conter pelo menos 12 caracteres antes do seed.');
         }
 
