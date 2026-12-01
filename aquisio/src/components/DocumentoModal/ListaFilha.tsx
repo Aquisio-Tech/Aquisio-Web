@@ -133,12 +133,15 @@ export default function ListaFilha<T>({
     )
   }
 
+  const ocultaFerramentasNoVazio = visiveis.length === 0 && totalCancelados === 0 && Boolean(vazio) && typeof vazio !== 'string'
+  const ferramentasVisiveis = ocultaFerramentasNoVazio ? null : ferramentas
+
   return (
     <div className="doc-lista">
-      {(ferramentas || podeExportar || totalCancelados > 0) && (
+      {(ferramentasVisiveis || podeExportar || totalCancelados > 0) && (
         <div className="doc-lista__ferramentas">
           <div className="doc-lista__ferramentas-acoes">
-            {ferramentas}
+            {ferramentasVisiveis}
             {podeExportar && <BotaoExportar onClick={handleExportar} rotulo={exportar?.rotulo} />}
           </div>
           {totalCancelados > 0 && (

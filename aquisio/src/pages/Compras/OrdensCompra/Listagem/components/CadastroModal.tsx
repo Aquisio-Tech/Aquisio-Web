@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import IconeOrdensCompra from '../../../../../assets/iconeOrdensCompra.svg'
 import Modal from '../../../../../components/Modal'
-import SuccessFeedbackModal from '../../../../../components/FeedbackModal'
 import FormField from '../../../../../components/FormField'
 import AccordionSection from '../../../../../components/AccordionSection'
 import LookupModal from '../../../../../components/LookupModal'
@@ -31,8 +31,6 @@ export default function CadastroModal({
   const [salvando, setSalvando] = useState(false)
   const [erroGeral, setErroGeral] = useState<string | null>(null)
   const [lookupOpen, setLookupOpen] = useState(false)
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [savedId, setSavedId] = useState<string | null>(null)
 
   const handleReset = () => {
     setForm({
@@ -83,18 +81,13 @@ export default function CadastroModal({
         valorFrete,
         observacao: form.observacao,
       })
-      setSavedId(id)
-      setFeedbackOpen(true)
+      toast.success('Ordem de compra criada. Inclua os itens a seguir.')
+      if (id) onSalvo(id)
     } catch (err) {
       setErroGeral(err instanceof Error ? err.message : 'Não foi possível cadastrar a ordem de compra.')
     } finally {
       setSalvando(false)
     }
-  }
-
-  const handleFeedbackClose = () => {
-    setFeedbackOpen(false)
-    if (savedId) onSalvo(savedId)
   }
 
   return (
@@ -165,48 +158,6 @@ export default function CadastroModal({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="2. Itens da Ordem de Compra" defaultOpen={true} badge="Próxima Etapa">
-            <div
-              style={{
-                padding: '20px 24px',
-                background: 'var(--color-muted-surface, #f8fafc)',
-                border: '1px dashed var(--color-border-strong, #cbd5e1)',
-                borderRadius: '8px',
-                color: 'var(--color-text-muted, #64748b)',
-                fontSize: '13px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '16px',
-              }}
-            >
-              <div
-                style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  background: 'var(--color-info-surface, #eff6ff)',
-                  border: '1px solid var(--color-info-border, #bfdbfe)',
-                  color: 'var(--color-primary, #1e40af)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '18px',
-                  flexShrink: 0,
-                }}
-              >
-                📦
-              </div>
-              <div>
-                <div style={{ fontWeight: 600, color: 'var(--color-text, #0f172a)', marginBottom: '3px' }}>
-                  Inclusão de itens e produtos
-                </div>
-                <div>
-                  Após salvar os dados gerais, a ordem de compra será criada e você poderá incluir produtos, quantidades, prazos e condições comerciais.
-                </div>
-              </div>
-            </div>
-          </AccordionSection>
-
           {erroGeral && (
             <div
               role="alert"
@@ -237,14 +188,6 @@ export default function CadastroModal({
           entity="fornecedores"
         />
       )}
-
-      <SuccessFeedbackModal
-        isOpen={feedbackOpen}
-        onClose={handleFeedbackClose}
-        title="Ordem de Compra Criada com Sucesso!"
-        message="A ordem de compra foi criada com sucesso. Agora inclua os itens necessários."
-        durationSeconds={4}
-      />
     </>
   )
 }

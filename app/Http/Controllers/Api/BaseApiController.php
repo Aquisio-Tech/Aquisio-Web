@@ -16,6 +16,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -554,7 +555,7 @@ abstract class BaseApiController extends Controller
             default => throw new \InvalidArgumentException('Tabela sem numeração configurada: '.$table),
         };
 
-        return DB::transaction(function () use ($empresaId, $estabelecimentoId, $tipo, $ano): int {
+        return DB::transaction(function () use ($table, $empresaId, $estabelecimentoId, $tipo, $ano): int {
             DB::table('numeracao_documento')->insertOrIgnore([
                 'empresa_id' => $empresaId,
                 'estabelecimento_id' => $estabelecimentoId,
@@ -569,8 +570,18 @@ abstract class BaseApiController extends Controller
                 ->where('exercicio', $ano)
                 ->lockForUpdate()
                 ->firstOrFail();
-            $number = $sequence->proximo_numero;
-            $sequence->increment('proximo_numero');
+
+            $maxQuery = DB::table($table)->where('empresa_id', $empresaId);
+            if ($estabelecimentoId !== null && Schema::hasColumn($table, 'estabelecimento_id')) {
+                $maxQuery->where('estabelecimento_id', $estabelecimentoId);
+            }
+            if (Schema::hasColumn($table, 'exercicio')) {
+                $maxQuery->where('exercicio', $ano);
+            }
+            $maxExistente = (int) $maxQuery->max('numero');
+
+            $number = max((int) $sequence->proximo_numero, $maxExistente + 1);
+            $sequence->update(['proximo_numero' => $number + 1]);
 
             return $number;
         });
