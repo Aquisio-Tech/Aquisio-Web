@@ -535,6 +535,9 @@ function Empresas() {
       }))
   }, [allUnits, unitFilters])
 
+  const getCompanyCnpj = (emp: Empresa): string =>
+    emp.cnpj || emp.estabelecimentos?.find((e) => e.matriz)?.cnpj || emp.estabelecimentos?.[0]?.cnpj || ''
+
   const filteredCompanyRows = useMemo<DataTableRow[]>(() => {
     return empresas
       .filter((emp) => {
@@ -544,7 +547,8 @@ function Empresas() {
           const matchesFantasia = (emp.nome_fantasia ?? '').toLowerCase().includes(query)
           if (!matchesRazao && !matchesFantasia) return false
         }
-        if (companyFilters.cnpj && !onlyDigits(emp.cnpj).includes(onlyDigits(companyFilters.cnpj))) return false
+        const companyCnpj = getCompanyCnpj(emp)
+        if (companyFilters.cnpj && !onlyDigits(companyCnpj).includes(onlyDigits(companyFilters.cnpj))) return false
         if (companyFilters.status) {
           const statusLabel = emp.status !== false ? 'ativo' : 'inativo'
           if (statusLabel !== companyFilters.status.toLowerCase()) return false
@@ -554,12 +558,13 @@ function Empresas() {
       .map((emp) => {
         const matrizCount = emp.estabelecimentos.filter((e) => e.matriz).length
         const filialCount = emp.estabelecimentos.filter((e) => !e.matriz).length
+        const companyCnpj = getCompanyCnpj(emp)
         return {
           id: String(emp.id),
           cells: [
             { type: 'link', label: emp.razao_social, onClick: () => openCompanyView(emp) },
             emp.nome_fantasia || '—',
-            maskCnpj(emp.cnpj),
+            companyCnpj ? maskCnpj(companyCnpj) : '—',
             `${matrizCount} matriz · ${filialCount} filial(is)`,
             { type: 'status', label: emp.status !== false ? 'Ativo' : 'Inativo', variant: emp.status !== false ? 'success' : 'error' },
           ],
