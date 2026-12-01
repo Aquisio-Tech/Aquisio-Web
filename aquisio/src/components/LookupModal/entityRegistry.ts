@@ -12,6 +12,7 @@ import {
   UnidadesMedidaService,
   UsuariosService,
 } from '../../services/apiServices'
+import { authService } from '../../services/authService'
 
 const statusOptions = [
   { value: '', label: 'Todos' },
@@ -31,6 +32,20 @@ const activeStatusOptions = [
 
 const statusLabel = (status: boolean | string): string =>
   typeof status === 'boolean' ? (status ? 'Ativo' : 'Inativo') : status
+
+async function fetchUsuariosSafe(): Promise<Awaited<ReturnType<typeof UsuariosService.list>>> {
+  const atual = authService.getUsuario()
+  const perms = atual?.permissions ?? []
+  const canView = perms.includes('*') || perms.includes('usuarios.view') || perms.includes('usuarios.manage')
+  if (!canView) {
+    return atual ? [atual as any] : []
+  }
+  try {
+    return await UsuariosService.list()
+  } catch {
+    return atual ? [atual as any] : []
+  }
+}
 
 function lookupId(item: { id?: unknown; value?: unknown }): string {
   const id = item.id ?? item.value
@@ -385,7 +400,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
       { key: 'perfil', label: 'Perfil', type: 'select', options: [{ value: '', label: 'Todos os Perfis' }, { value: 'administrador', label: 'Administrador' }, { value: 'comprador', label: 'Comprador' }, { value: 'gerente', label: 'Gerente' }, { value: 'contabilidade', label: 'Contabilidade' }, { value: 'usuario', label: 'Usuário' }] },
     ],
-  }, async () => (await UsuariosService.list()).map((item): LookupRow => {
+  }, async () => (await fetchUsuariosSafe()).map((item): LookupRow => {
     const codigo = formatSystemCode('usuarios', item)
     return {
       id: String(item.id),
@@ -416,7 +431,7 @@ export const ENTITY_REGISTRY: Record<string, LookupEntityConfig> = {
       { key: 'departamento', label: 'Departamento', type: 'lookup', placeholder: 'Selecione o depto...', nestedEntity: 'departamentos', nestedTitle: 'Buscar Departamento' },
     ],
   }, async () => {
-    const list = await UsuariosService.list()
+    const list = await fetchUsuariosSafe()
     return list
       .filter((u) => u.status && (u.perfil === 'comprador' || u.perfil === 'administrador'))
       .map((item): LookupRow => {

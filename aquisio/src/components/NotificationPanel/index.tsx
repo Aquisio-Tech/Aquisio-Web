@@ -39,7 +39,7 @@ function getNotificationAction(n: Notification): { path: string; label: string }
   const body = (n.body || '').toLowerCase()
 
   if (cat === 'solicitacao' || title.includes('solicita') || body.includes('solicita')) {
-    if (title.includes('autoriza') || body.includes('autoriza')) {
+    if (title.includes('aguardando autoriza') || body.includes('aguardando autoriza') || title.includes('para autoriza')) {
       return { path: '/solicitacoes/autorizacoes', label: 'Ver Autorizações' }
     }
     return { path: '/solicitacoes', label: 'Acessar Solicitações' }
@@ -48,7 +48,7 @@ function getNotificationAction(n: Notification): { path: string; label: string }
     return { path: '/cotacoes', label: 'Acessar Cotações' }
   }
   if (cat === 'ordem' || title.includes('ordem') || body.includes('ordem')) {
-    if (title.includes('autoriza') || body.includes('autoriza')) {
+    if (title.includes('aguardando autoriza') || body.includes('aguardando autoriza') || title.includes('aguarda autoriza')) {
       return { path: '/ordens-compra/autorizacoes', label: 'Ver Autorizações de OC' }
     }
     return { path: '/ordens-compra', label: 'Acessar Ordens de Compra' }

@@ -181,13 +181,12 @@ class Usuario extends Authenticatable
         if (in_array($this->perfil, [
             PerfilUsuario::Superadmin->value,
             PerfilUsuario::Administrador->value,
+            PerfilUsuario::Comprador->value,
         ], true)) {
             return true;
         }
 
-        return $this->departamento()
-            ->whereRaw('LOWER(codigo) IN (?, ?, ?, ?)', ['com', 'compras', 'ti', 'depti'])
-            ->exists();
+        return $this->isGerenteDeCompras();
     }
 
     public function getAuthPasswordName(): string

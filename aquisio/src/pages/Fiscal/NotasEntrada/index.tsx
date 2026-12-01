@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import IconeDownload from '../../../assets/iconeDownload.svg'
 import IconeNotas from '../../../assets/iconeNotas.svg'
 import IconeImportacao from '../../../assets/iconeImportacao.svg'
+import IconePDF from '../../../assets/iconePDF.svg'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { type DataTableRow } from '../../../components/DataTable'
 import FilterPanel, { type FilterFieldDef } from '../../../components/FilterPanel'
@@ -13,7 +14,7 @@ import PageHeader from '../../../components/PageHeader'
 import { NotasEntradaService, type NotaFiscal } from '../../../services/apiServices'
 import { mapNotaToView, type NotaEntradaView as NotaEntrada } from '../../../services/viewMappers'
 import NotaDocumento, { type AberturaNota } from './documento/NotaDocumento'
-import { ROTULO_SITUACAO, TIPO_SITUACAO, baixarXml, type SituacaoNota } from './documento/notaAdapter'
+import { ROTULO_SITUACAO, TIPO_SITUACAO, baixarDanfe, baixarXml, type SituacaoNota } from './documento/notaAdapter'
 import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Número', 'Série', 'Ordem', 'Fornecedor', 'Itens', 'Emissão', 'Valor', 'Situação']
@@ -102,6 +103,16 @@ function NotasEntradaListagem() {
 
   const abrir = (acao: AberturaNota['acao'], id: string) => {
     setAbertura({ acao, id, base: rawRows.find((r) => String(r.id) === id) ?? null })
+  }
+
+  const baixarPdf = async (id: string) => {
+    const raw = rawRows.find((r) => String(r.id) === id)
+    if (!raw) return
+    try {
+      await baixarDanfe({ id, chave: raw.chave_acesso, numero: String(raw.numero) })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível baixar o DANFE (PDF).')
+    }
   }
 
   const baixar = async (id: string) => {
@@ -244,6 +255,7 @@ function NotasEntradaListagem() {
         onEdit={(id) => abrir('editar', id)}
         actions={[
           { icon: IconeNotas, title: 'Itens e lançamento', onClick: (id) => abrir('itens', id) },
+          { icon: IconePDF, title: 'Baixar DANFE (PDF)', onClick: (id) => void baixarPdf(id) },
           { icon: IconeDownload, title: 'Baixar XML', onClick: (id) => void baixar(id) },
         ]}
       />

@@ -110,8 +110,8 @@ export default function LancarItem({ nota, item, contexto, marcarSujo, onVoltar,
       <div className="doc-lancar">
         <section className="doc-lancar__escolha" aria-labelledby="lancar-escolha">
           <h4 id="lancar-escolha">Item da ordem de compra</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
-            <div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px', marginBottom: '8px' }}>
+            <div style={{ minWidth: 0 }}>
               <label className="doc-filtros__label" htmlFor="lancar-filtro-ordem">
                 Ordem de Compra
               </label>
@@ -136,7 +136,7 @@ export default function LancarItem({ nota, item, contexto, marcarSujo, onVoltar,
               </div>
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="doc-filtros__label" htmlFor="lancar-filtro-produto">
                 Produto
               </label>

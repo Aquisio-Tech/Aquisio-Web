@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PerfilUsuario;
 use App\Http\Controllers\Controller;
 use App\Models\Categoria;
 use App\Models\CondicaoPagamento;
@@ -19,6 +20,7 @@ use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
 use App\Models\UnidadeMedida;
 use App\Models\Usuario;
+use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Http\JsonResponse;
 
 class HistoricoController extends Controller
@@ -158,6 +160,29 @@ class HistoricoController extends Controller
             'nota_fiscal', 'notas_entrada', 'notas-entrada', 'notas' => 'nota_fiscal',
             default => mb_strtolower(trim($entidade)),
         };
+
+        $actor = request()->user();
+        $empresaId = app(EmpresaContext::class)->empresaId();
+
+        if ($table === 'solicitacao_produto') {
+            $sol = SolicitacaoProduto::find((int) $id);
+            if (! $sol || ($empresaId !== null && (int) $sol->empresa_id !== (int) $empresaId)) {
+                abort(404);
+            }
+            if ($actor instanceof Usuario && ! $actor->canViewAllSolicitacoes() && (int) $sol->departamento_solicitante_id !== (int) $actor->departamento_id) {
+                abort(403, 'Sem permissão para visualizar histórico de solicitações de outro departamento.');
+            }
+        } elseif ($table === 'usuario') {
+            $alvo = Usuario::find((int) $id);
+            if (! $alvo || ($empresaId !== null && $alvo->empresa_id !== null && (int) $alvo->empresa_id !== (int) $empresaId)) {
+                abort(404);
+            }
+            if ($actor instanceof Usuario && $actor->perfil === PerfilUsuario::Gerente->value
+                && ! in_array('usuarios.manage', $actor->permissoes, true)
+                && (int) $alvo->departamento_id !== (int) $actor->departamento_id) {
+                abort(403, 'Sem permissão para visualizar histórico de usuário de outro departamento.');
+            }
+        }
 
         $historicos = HistoricoAlteracao::query()
             ->with('usuarioResponsavel')

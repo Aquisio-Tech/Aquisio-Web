@@ -64,7 +64,7 @@ export function AcoesNota({ nota, onEditar, onVerItens, onExcluida }: AcoesNotaP
           Excluir nota
         </button>
       )}
-      <button type="button" className="btn-secondary" onClick={() => void baixarPdfDanfe()} disabled={baixandoDanfe}>
+      <button type="button" className="btn-primary" onClick={() => void baixarPdfDanfe()} disabled={baixandoDanfe}>
         {baixandoDanfe ? 'Gerando DANFE...' : 'Baixar DANFE (PDF)'}
       </button>
       <button type="button" className="btn-secondary" onClick={() => void baixar()} disabled={baixando}>

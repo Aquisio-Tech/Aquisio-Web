@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import GlobalLoader from '../../components/GlobalLoader'
+import PageHeader from '../../components/PageHeader'
 import StatusPill from '../../components/StatusPill'
 import {
   DashboardService,
@@ -61,7 +62,7 @@ function Inicio() {
         <div className="home-error-state" role="alert">
           <p className="home-error-title">Não foi possível carregar o painel inicial</p>
           <p className="home-error-desc">{error || 'Verifique sua conexão e tente novamente.'}</p>
-          <button type="button" className="home-btn-primary" onClick={() => void carregar()}>
+          <button type="button" className="btn-primary" onClick={() => void carregar()}>
             Tentar novamente
           </button>
         </div>
@@ -73,83 +74,73 @@ function Inicio() {
   const isSuperadmin = data.perfil === 'superadmin'
   const acaoPrimaria = data.acaoPrimaria
 
+  const contextoDescricao = [
+    `${data.contexto.empresaNome} / ${data.contexto.estabelecimentoNome}`,
+    data.contexto.departamentoNome && !isSuperadmin ? `Setor: ${data.contexto.departamentoNome}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
     <div className="page-container home-page">
-      <header className="home-context-header">
-        <div className="home-context-header__left">
-          <div className="home-context-breadcrumbs">
-            <span className="home-role-badge">{data.tituloPerfil}</span>
-            <span className="home-context-sep">•</span>
-            <span className="home-context-tenant">{data.contexto.empresaNome}</span>
-            <span className="home-context-sep">/</span>
-            <span>{data.contexto.estabelecimentoNome}</span>
-            {data.contexto.departamentoNome && !isSuperadmin && (
-              <>
-                <span className="home-context-sep">•</span>
-                <span>Setor: {data.contexto.departamentoNome}</span>
-              </>
-            )}
-          </div>
-          <h1 className="home-title">Início</h1>
-        </div>
+      <PageHeader
+        tag={data.tituloPerfil}
+        title="Início"
+        description={contextoDescricao}
+        primaryAction={
+          acaoPrimaria
+            ? {
+                label: acaoPrimaria.label,
+                onClick: () => navigate(acaoPrimaria.rota),
+              }
+            : undefined
+        }
+      />
 
-        <div className="home-context-header__right">
-          <div className="home-segmented-control" role="group" aria-label="Período">
-            {PERIODOS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`home-segmented-btn ${periodo === p.id ? 'is-active' : ''}`}
-                onClick={() => setPeriodo(p.id)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {acaoPrimaria && (
-            <div className="home-primary-actions">
-              <button
-                type="button"
-                className="home-btn-primary"
-                onClick={() => navigate(acaoPrimaria.rota)}
-              >
-                {acaoPrimaria.label}
-              </button>
-            </div>
+      <div className="home-toolbar">
+        <div className="home-toolbar__left">
+          {data.atalhos && data.atalhos.length > 0 && (
+            <nav className="home-shortcuts-list" aria-label="Atalhos rápidos">
+              {data.atalhos.map((a) => (
+                <button key={a.label} type="button" className="home-shortcut-btn" onClick={() => navigate(a.rota)}>
+                  {a.label}
+                </button>
+              ))}
+            </nav>
           )}
         </div>
-      </header>
 
-      {data.atalhos && data.atalhos.length > 0 && (
-        <section className="home-shortcuts-bar" aria-label="Atalhos">
-          <span className="home-shortcuts-label">Atalhos:</span>
-          <div className="home-shortcuts-list">
-            {data.atalhos.map((a) => (
-              <button key={a.label} type="button" className="home-shortcut-chip" onClick={() => navigate(a.rota)}>
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+        <div className="home-segmented-control" role="group" aria-label="Período">
+          {PERIODOS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`home-segmented-btn ${periodo === p.id ? 'is-active' : ''}`}
+              onClick={() => setPeriodo(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <section className="home-kpi-grid" aria-label="Quantidades por status">
         {data.widgets.map((w) => {
           const zerado = w.valor === '0'
+          const estado = zerado ? 'neutral' : w.direcao === 'down' ? 'error' : w.direcao === 'warning' ? 'warning' : 'info'
           return (
             <article
               key={w.id}
-              className={`home-kpi-card ${w.rota ? 'is-clickable' : ''} is-${zerado ? 'neutral' : w.direcao === 'warning' ? 'warning' : w.direcao === 'down' ? 'error' : 'info'}`}
+              className={`home-kpi-card ${w.rota ? 'is-clickable' : ''}`}
               onClick={() => w.rota && navigate(w.rota)}
             >
-              <div className="home-kpi-card__top">
-                <span className="home-kpi-card__title">{w.titulo}</span>
+              <div className="home-kpi-card__title">{w.titulo}</div>
+              <div className="home-kpi-card__bottom">
+                <div className={`home-kpi-card__value is-${estado}`}>{w.valor}</div>
+                <span className={`home-kpi-card__status is-${estado}`}>
+                  {zerado ? 'Em dia' : (w.comparativo ?? 'Ver lista')}
+                </span>
               </div>
-              <div className="home-kpi-card__value">{w.valor}</div>
-              <span className={`home-kpi-card__trend is-${zerado ? 'neutral' : (w.direcao ?? 'neutral')}`}>
-                {zerado ? 'Em dia' : (w.comparativo ?? 'Ver lista')}
-              </span>
               {w.detalhe && <div className="home-kpi-card__sub">{w.detalhe}</div>}
             </article>
           )
@@ -157,14 +148,14 @@ function Inicio() {
       </section>
 
       <div className="home-main-grid">
-        <section className="home-card home-queue-card" aria-label={data.filaTitulo}>
-          <div className="home-card__header">
+        <section className="home-panel home-queue-panel" aria-label={data.filaTitulo}>
+          <div className="home-panel__header">
             <div>
-              <h2 className="home-card__title">{data.filaTitulo}</h2>
-              <p className="home-card__subtitle">Clique em uma linha para abrir o documento na tela correspondente.</p>
+              <h2 className="home-panel__title">{data.filaTitulo}</h2>
+              <p className="home-panel__subtitle">Selecione um registro para abrir o documento na tela correspondente.</p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div className="home-panel__actions">
               {isUsuario && data.contagensEscopo && (
                 <div className="home-segmented-control" role="tablist" aria-label="Escopo">
                   <button
@@ -191,10 +182,10 @@ function Inicio() {
               {data.filaVerTodosRota && (
                 <button
                   type="button"
-                  className="home-btn-secondary"
+                  className="btn-secondary home-btn-compact"
                   onClick={() => navigate(data.filaVerTodosRota!)}
                 >
-                  Ver todos →
+                  Ver todos
                 </button>
               )}
             </div>
@@ -204,7 +195,7 @@ function Inicio() {
             <div className="home-empty-state">
               <p className="home-empty-state__title">{data.filaVazia.titulo}</p>
               <p className="home-empty-state__desc">{data.filaVazia.descricao}</p>
-              <button type="button" className="home-btn-secondary" onClick={() => navigate(data.filaVazia.acaoRota)}>
+              <button type="button" className="btn-secondary" onClick={() => navigate(data.filaVazia.acaoRota)}>
                 {data.filaVazia.acaoLabel}
               </button>
             </div>
@@ -222,49 +213,54 @@ function Inicio() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.acoesImediatas.map((item) => (
-                    <tr
-                      key={`${item.documentoTipo}-${item.documentoId}-${item.id}`}
-                      className="home-queue-row"
-                      onClick={() => navigate(item.rota)}
-                    >
-                      <td className="home-queue-cell-code">
-                        <span className="home-doc-code">{item.codigo}</span>
-                        <span className="home-doc-type">{item.tipo}</span>
-                      </td>
-                      <td>
-                        <div className="home-doc-counterparty">{item.contraparte}</div>
-                        {item.operacao && <div className="home-doc-detail">{item.operacao}</div>}
-                        {isUsuario && typeof item.etapaIndice === 'number' && item.etapaIndice >= 0 && (
-                          <div className="home-sol-timeline">
-                            {(item.etapas ?? ETAPAS_SOLICITACAO).map((rotulo, idx) => (
-                              <span
-                                key={rotulo}
-                                className={`home-sol-step ${idx < item.etapaIndice! ? 'is-done' : ''} ${idx === item.etapaIndice ? 'is-current' : ''}`}
-                              >
-                                {rotulo}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        {item.motivoCancelamento && (
-                          <div className="home-cancel-reason">
-                            <strong>Motivo do cancelamento:</strong> {item.motivoCancelamento}
-                          </div>
-                        )}
-                      </td>
-                      <td className="home-queue-cell-num">{item.valor}</td>
-                      <td className="home-queue-cell-num">
-                        <span className={`home-days-badge ${item.diasParado >= 2 ? 'is-delayed' : ''}`}>
-                          {item.tempoParadoTexto}
-                        </span>
-                      </td>
-                      <td className="home-queue-cell-resp">{item.responsavel}</td>
-                      <td>
-                        <StatusPill label={item.status} type={item.variant} />
-                      </td>
-                    </tr>
-                  ))}
+                  {data.acoesImediatas.map((item) => {
+                    const etapas = item.etapas ?? ETAPAS_SOLICITACAO
+                    const temEtapa = isUsuario && typeof item.etapaIndice === 'number' && item.etapaIndice >= 0
+                    return (
+                      <tr
+                        key={`${item.documentoTipo}-${item.documentoId}-${item.id}`}
+                        className="home-queue-row"
+                        onClick={() => navigate(item.rota)}
+                      >
+                        <td className="home-queue-cell-code">
+                          <span className="home-doc-code">{item.codigo}</span>
+                          <span className="home-doc-type">{item.tipo}</span>
+                        </td>
+                        <td>
+                          <div className="home-doc-counterparty">{item.contraparte}</div>
+                          {item.operacao && <div className="home-doc-detail">{item.operacao}</div>}
+                          {temEtapa && (
+                            <div className="home-sol-progress" aria-label="Etapa da solicitação">
+                              {etapas.map((rotulo, idx) => (
+                                <span
+                                  key={rotulo}
+                                  className={`home-sol-progress__step ${idx < item.etapaIndice! ? 'is-done' : ''} ${idx === item.etapaIndice ? 'is-current' : ''}`}
+                                >
+                                  {idx > 0 && <span className="home-sol-progress__sep">›</span>}
+                                  {rotulo}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {item.motivoCancelamento && (
+                            <div className="home-cancel-reason">
+                              <strong>Motivo:</strong> {item.motivoCancelamento}
+                            </div>
+                          )}
+                        </td>
+                        <td className="home-queue-cell-num">{item.valor}</td>
+                        <td className="home-queue-cell-num">
+                          <span className={item.diasParado >= 2 ? 'home-days-delayed' : 'home-days-normal'}>
+                            {item.tempoParadoTexto}
+                          </span>
+                        </td>
+                        <td className="home-queue-cell-resp">{item.responsavel}</td>
+                        <td>
+                          <StatusPill label={item.status} type={item.variant} />
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -272,9 +268,9 @@ function Inicio() {
         </section>
 
         <aside className="home-analytics-column">
-          <section className="home-card">
-            <div className="home-card__header">
-              <h2 className="home-card__title">{data.categoriasTitulo}</h2>
+          <section className="home-panel">
+            <div className="home-panel__header home-panel__header--compact">
+              <h2 className="home-panel__title">{data.categoriasTitulo}</h2>
             </div>
             <div className="home-chart-list">
               {data.categorias.length === 0 ? (
@@ -296,9 +292,9 @@ function Inicio() {
           </section>
 
           {data.painelSecundario && data.painelSecundario.itens.length > 0 && (
-            <section className="home-card">
-              <div className="home-card__header">
-                <h2 className="home-card__title">{data.painelSecundario.titulo}</h2>
+            <section className="home-panel">
+              <div className="home-panel__header home-panel__header--compact">
+                <h2 className="home-panel__title">{data.painelSecundario.titulo}</h2>
               </div>
               <ul className="home-mini-list">
                 {data.painelSecundario.itens.map((it) => (
@@ -311,13 +307,9 @@ function Inicio() {
                       <div className="home-mini-list__label">{it.titulo}</div>
                       {it.subtitulo && <div className="home-mini-list__sub">{it.subtitulo}</div>}
                     </div>
-                    <div style={{ textAlign: 'right' }}>
+                    <div className="home-mini-list__right">
                       {it.metrica && <strong className="home-mini-list__val">{it.metrica}</strong>}
-                      {it.badge && (
-                        <div>
-                          <StatusPill label={it.badge} type={it.variant ?? 'neutral'} />
-                        </div>
-                      )}
+                      {it.badge && <StatusPill label={it.badge} type={it.variant ?? 'neutral'} />}
                     </div>
                   </li>
                 ))}
