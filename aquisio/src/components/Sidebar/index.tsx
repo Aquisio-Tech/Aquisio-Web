@@ -19,6 +19,7 @@ import IconeOrdensCompra from '../../assets/iconeOrdensCompra.svg'
 import IconeNotas from '../../assets/iconeNotas.svg'
 import IconeImportacao from '../../assets/iconeImportacao.svg'
 import IconeEmpresa from '../../assets/iconeEmpresa.svg'
+import IconeEstabelecimentos from '../../assets/iconeEstabelecimentos.svg'
 import IconeSair from '../../assets/iconeSair.svg'
 import IconeSeta from '../../assets/iconeSeta.svg'
 import { authService } from '../../services/authService'
@@ -29,6 +30,7 @@ const routeIcons: Record<string, string> = {
   '/inicio': IconeHouse,
   '/superadmin': IconeHouse,
   '/superadmin/clientes': IconeEmpresa,
+  '/cadastros/empresas': IconeEstabelecimentos,
   '/cadastros/usuarios': IconeUsuario,
   '/cadastros/departamentos': IconeDepartamentos,
   '/cadastros/fornecedores': IconeFornecedores,

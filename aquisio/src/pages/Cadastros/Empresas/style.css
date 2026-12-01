@@ -1,8 +1,16 @@
+.empresas-page {
+  height: auto;
+  min-height: 100%;
+  padding-bottom: 24px;
+}
+
 .empresas-tabs {
+  flex-shrink: 0;
   display: flex;
   gap: 8px;
   border-bottom: 1px solid var(--color-border, #e2e8f0);
   margin-bottom: 14px;
+  overflow-x: auto;
 }
 
 .empresas-tab {

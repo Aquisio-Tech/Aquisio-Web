@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation, Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, Link } from 'react-router-dom'
 import Logo from '../../assets/iconeLogo.svg'
 import Empresa from '../../assets/iconeEmpresa.svg'
 import Lupa from '../../assets/iconeLupa.svg'
@@ -8,8 +8,8 @@ import Notificacao from '../../assets/iconeNotificacao.svg'
 import Usuario from '../../assets/iconeUsuario.svg'
 import NotificationPanel, { useNotificationCount } from '../NotificationPanel'
 import UserMenuModal from '../UserMenuModal'
-import CustomSelect from '../CustomSelect'
 import { authService } from '../../services/authService'
+import { usePermissions } from '../../hooks/usePermissions'
 import { maskCnpj } from '../../utils/masks'
 import './style.css'
 import { useTenant } from '../../context/TenantContext'
@@ -53,10 +53,14 @@ function TopHeader({ variant, systemName, extraRight, onToggleSidebar, isSidebar
   const [notifOpen, setNotifOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [contextOpen, setContextOpen] = useState(false)
+  const [contextQuery, setContextQuery] = useState('')
+  const [switchingKey, setSwitchingKey] = useState<string | null>(null)
   const contextRef = useRef<HTMLDivElement>(null)
   const unreadCount = useNotificationCount()
   const location = useLocation()
-  const { empresas, empresa, estabelecimento, selectContext } = useTenant()
+  const navigate = useNavigate()
+  const { can } = usePermissions()
+  const { empresas, empresa, estabelecimento, error: contextError, selectContext } = useTenant()
   const isAuthPage = variant === 'auth' || ['/', '/login', '/sobre', '/esqueci-senha', '/redefinir-senha'].includes(location.pathname)
 
   useEffect(() => {
@@ -107,6 +111,44 @@ function TopHeader({ variant, systemName, extraRight, onToggleSidebar, isSidebar
   }
 
   const infoAtual = rotas[location.pathname] || { page: 'Página Inicial' }
+  const totalUnits = useMemo(
+    () => empresas.reduce((acc, item) => acc + (item.estabelecimentos?.length ?? 0), 0),
+    [empresas],
+  )
+  const filteredCompanies = useMemo(() => {
+    const q = contextQuery.trim().toLowerCase()
+    if (!q) return empresas
+    return empresas
+      .map((emp) => {
+        const empMatch =
+          (emp.nome_fantasia ?? '').toLowerCase().includes(q) ||
+          emp.razao_social.toLowerCase().includes(q)
+        const matchingUnits = (emp.estabelecimentos ?? []).filter(
+          (est) =>
+            est.nome.toLowerCase().includes(q) ||
+            est.codigo.toLowerCase().includes(q) ||
+            (est.cnpj ?? '').includes(q.replace(/\D/g, '')),
+        )
+        if (empMatch) return emp
+        if (matchingUnits.length > 0) return { ...emp, estabelecimentos: matchingUnits }
+        return null
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+  }, [empresas, contextQuery])
+
+  const handleSelectUnit = async (empresaId: number, estabelecimentoId: number) => {
+    if (empresa?.id === empresaId && estabelecimento?.id === estabelecimentoId) {
+      setContextOpen(false)
+      return
+    }
+    const key = `${empresaId}-${estabelecimentoId}`
+    setSwitchingKey(key)
+    try {
+      await selectContext(empresaId, estabelecimentoId)
+    } finally {
+      setSwitchingKey(null)
+    }
+  }
 
   return (
     <header className="top-header">
@@ -170,42 +212,102 @@ function TopHeader({ variant, systemName, extraRight, onToggleSidebar, isSidebar
             </button>
             {contextOpen && (
               <div className="top-header__context-menu" role="dialog" aria-label="Selecionar empresa e unidade operacional">
-                <div className="top-header__context-field">
-                  <label htmlFor="header-tenant-company">Empresa</label>
-                  <CustomSelect
-                    id="header-tenant-company"
-                    value={empresa ? String(empresa.id) : ''}
-                    disabled={!empresa}
-                    options={empresas.map((item) => ({
-                      value: String(item.id),
-                      label: `${item.nome_fantasia || item.razao_social}${item.selectable === false ? ' (Inativa)' : ''}`,
-                    }))}
-                    onChange={(val) => {
-                      const picked = empresas.find((item) => String(item.id) === val)
-                      if (picked && picked.selectable !== false) {
-                        void selectContext(picked.id)
-                      }
-                    }}
-                  />
+                <div className="top-header__context-head">
+                  <div>
+                    <strong>Trocar Empresa e Unidade</strong>
+                    <span>{empresas.length} empresa(s) · {totalUnits} unidade(s)</span>
+                  </div>
                 </div>
-                <div className="top-header__context-field">
-                  <label htmlFor="header-tenant-branch">Unidade / Estabelecimento</label>
-                  <CustomSelect
-                    id="header-tenant-branch"
-                    value={estabelecimento ? String(estabelecimento.id) : ''}
-                    disabled={!empresa || !empresa.estabelecimentos.length}
-                    options={(empresa?.estabelecimentos ?? []).map((item) => ({
-                      value: String(item.id),
-                      label: `${item.codigo} · ${item.nome} (${item.matriz ? 'Matriz' : 'Filial'})`,
-                    }))}
-                    onChange={(val) => {
-                      if (empresa && val) {
-                        void selectContext(empresa.id, Number(val))
+
+                {totalUnits > 3 && (
+                  <div className="top-header__context-search">
+                    <img src={Lupa} alt="" aria-hidden="true" />
+                    <input
+                      type="search"
+                      placeholder="Filtrar por empresa, unidade ou CNPJ..."
+                      value={contextQuery}
+                      onChange={(e) => setContextQuery(e.target.value)}
+                      autoFocus
+                    />
+                  </div>
+                )}
+
+                {contextError && (
+                  <div className="top-header__context-error" role="alert">
+                    {contextError}
+                  </div>
+                )}
+
+                <div className="top-header__context-list">
+                  {filteredCompanies.length === 0 ? (
+                    <div className="top-header__context-empty">
+                      Nenhuma unidade encontrada para "{contextQuery}".
+                    </div>
+                  ) : (
+                    filteredCompanies.map((emp) => {
+                      const empSelectable = emp.selectable !== false
+                      return (
+                        <div className="top-header__context-group" key={emp.id}>
+                          <div className="top-header__context-company">
+                            <span className="top-header__context-company-name">
+                              {emp.nome_fantasia || emp.razao_social}
+                            </span>
+                            {!empSelectable && (
+                              <span className="top-header__context-tag top-header__context-tag--muted">Inativa</span>
+                            )}
+                          </div>
+                          <div className="top-header__context-units">
+                            {(emp.estabelecimentos ?? []).map((est) => {
+                              const isActive = empresa?.id === emp.id && estabelecimento?.id === est.id
+                              const isSwitching = switchingKey === `${emp.id}-${est.id}`
+                              const disabled = !empSelectable || est.status === false || switchingKey !== null
+                              return (
+                                <button
+                                  key={est.id}
+                                  type="button"
+                                  disabled={disabled}
+                                  className={`top-header__unit-card${isActive ? ' top-header__unit-card--active' : ''}`}
+                                  onClick={() => void handleSelectUnit(emp.id, est.id)}
+                                >
+                                  <div className="top-header__unit-main">
+                                    <div className="top-header__unit-title">
+                                      <strong>{est.nome}</strong>
+                                      <span className="top-header__unit-code">{est.codigo}</span>
+                                      <span className={`top-header__context-tag${est.matriz ? ' top-header__context-tag--matriz' : ''}`}>
+                                        {est.matriz ? 'Matriz' : 'Filial'}
+                                      </span>
+                                    </div>
+                                    <span className="top-header__unit-cnpj tabular-nums">
+                                      {est.cnpj ? maskCnpj(est.cnpj) : 'CNPJ não informado'}
+                                    </span>
+                                  </div>
+                                  <span className="top-header__unit-state">
+                                    {isSwitching ? 'Trocando...' : isActive ? 'Ativa' : est.status === false ? 'Inativa' : 'Selecionar'}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+
+                {can('usuarios.manage') && (
+                  <div className="top-header__context-footer">
+                    <button
+                      type="button"
+                      className="top-header__context-manage"
+                      onClick={() => {
                         setContextOpen(false)
-                      }
-                    }}
-                  />
-                </div>
+                        navigate('/cadastros/empresas')
+                      }}
+                    >
+                      Gerenciar empresas e unidades →
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

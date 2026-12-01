@@ -206,6 +206,9 @@ final class TenantController extends BaseApiController
         } else {
             $request->headers->remove('X-Estabelecimento-Id');
         }
+        if ($request->hasSession()) {
+            $request->session()->forget(['tenant.empresa_id', 'tenant.estabelecimento_id']);
+        }
         app(EmpresaContext::class)->resolve($request, $request->user());
         $context = app(EmpresaContext::class);
         if ($request->hasSession()) {

@@ -236,6 +236,10 @@ function Usuarios() {
           return dep ? `${dep.codigo} - ${dep.nome}` : ''
         })()}
         onShowHistory={handleShowHistory}
+        onEdit={canManageUsers && selectedUsuario ? () => {
+          setViewOpen(false)
+          setEdicaoOpen(true)
+        } : undefined}
       />
 
       {/* History Modal */}

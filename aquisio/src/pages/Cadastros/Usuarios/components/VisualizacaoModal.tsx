@@ -1,4 +1,4 @@
-import IconeUsuario from '../../../../assets/iconeCadastroUsuario.svg'
+import IconeVisualizar from '../../../../assets/iconeVisualizar.svg'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
@@ -10,20 +10,23 @@ interface VisualizacaoModalProps {
   usuario: Usuario | null
   departamentoNomeStr: string
   onShowHistory: () => void
+  onEdit?: () => void
 }
 
-export default function VisualizacaoModal({ isOpen, onClose, usuario, departamentoNomeStr, onShowHistory }: VisualizacaoModalProps) {
+export default function VisualizacaoModal({ isOpen, onClose, usuario, departamentoNomeStr, onShowHistory, onEdit }: VisualizacaoModalProps) {
   if (!isOpen || !usuario) return null
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      icon={IconeUsuario}
+      icon={IconeVisualizar}
       title={`Visualização de Usuário - ${usuario.matricula}`}
       onHistory={onShowHistory}
-      secondaryLabel="Fechar"
-      onSecondary={onClose}
+      secondaryLabel={onEdit ? 'Editar' : undefined}
+      onSecondary={onEdit}
+      primaryLabel="Fechar"
+      onPrimary={onClose}
       width="680px"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
