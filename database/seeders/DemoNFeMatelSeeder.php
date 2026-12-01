@@ -15,6 +15,7 @@ use App\Models\Fornecedor;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\Produto;
+use App\Models\ProdutoUnidade;
 use App\Models\SolicitacaoProduto;
 use App\Models\SolicitacaoProdutoItem;
 use App\Models\UnidadeMedida;
@@ -48,7 +49,7 @@ class DemoNFeMatelSeeder extends Seeder
         }
 
         $categoria = Categoria::query()->where('status', true)->orderBy('id')->first();
-        $unidade = UnidadeMedida::query()->where('codigo', 'UN')->first()
+        $unidade = UnidadeMedida::query()->where('sigla', 'UN')->first()
             ?? UnidadeMedida::query()->where('status', true)->orderBy('id')->first();
         $condicao = CondicaoPagamento::query()->where('status', true)->orderBy('id')->first();
         $departamento = Departamento::query()->where('status', true)->orderBy('id')->first();
@@ -94,19 +95,23 @@ class DemoNFeMatelSeeder extends Seeder
                 $fornecedor = Fornecedor::create([
                     'empresa_id' => $empresaId,
                     'codigo' => CodigoPadrao::proximoSequencial('fornecedor', 'codigo', 'FOR', $empresaId),
+                    'tipo_documento' => 'cnpj',
                     'razao_social' => 'MATEL COMERCIO AGRO E INDUSTRIA LTDA',
                     'nome_fantasia' => 'MATEL SOLUCOES AGRO E INDUSTRIA',
                     'cnpj' => '30487259000170',
                     'inscricao_estadual' => '0031953830021',
                     'telefone' => '34998667890',
                     'email' => 'testes.aquisio@gmail.com',
+                    'status' => true,
+                ]);
+                $fornecedor->salvarEndereco([
                     'cep' => '38414531',
                     'logradouro' => 'AVENIDA JOSE FONSECA E SILVA',
-                    'numero_endereco' => '4041',
+                    'numero' => '4041',
                     'bairro' => 'JARDIM EUROPA',
                     'cidade' => 'UBERLANDIA',
                     'estado' => 'MG',
-                    'status' => true,
+                    'pais' => 'Brasil',
                 ]);
                 $fornecedor->categorias()->sync([$categoria->id]);
             }
@@ -123,12 +128,15 @@ class DemoNFeMatelSeeder extends Seeder
                     'nome' => 'Resistência Elétrica Aquecedor 10KW 220V',
                     'descricao' => 'Resistência elétrica para aquecedor industrial 10KW 220V (Cód. fabricante 2057955395505)',
                     'categoria_id' => $categoria->id,
-                    'unidade_medida_id' => $unidade->id,
                     'ncm' => '85168010',
-                    'valor_referencia' => 359.00,
                     'status' => true,
                 ]);
             }
+
+            ProdutoUnidade::updateOrCreate(
+                ['produto_id' => $produto->id, 'unidade_medida_id' => $unidade->id],
+                ['fator_conversao' => 1, 'principal' => true]
+            );
 
             $jaExisteOc = OrdemCompra::query()
                 ->where('empresa_id', $empresaId)
