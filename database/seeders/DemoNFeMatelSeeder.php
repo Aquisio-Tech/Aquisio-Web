@@ -94,19 +94,23 @@ class DemoNFeMatelSeeder extends Seeder
                 $fornecedor = Fornecedor::create([
                     'empresa_id' => $empresaId,
                     'codigo' => CodigoPadrao::proximoSequencial('fornecedor', 'codigo', 'FOR', $empresaId),
+                    'tipo_documento' => 'cnpj',
                     'razao_social' => 'MATEL COMERCIO AGRO E INDUSTRIA LTDA',
                     'nome_fantasia' => 'MATEL SOLUCOES AGRO E INDUSTRIA',
                     'cnpj' => '30487259000170',
                     'inscricao_estadual' => '0031953830021',
                     'telefone' => '34998667890',
                     'email' => 'testes.aquisio@gmail.com',
+                    'status' => true,
+                ]);
+                $fornecedor->salvarEndereco([
                     'cep' => '38414531',
                     'logradouro' => 'AVENIDA JOSE FONSECA E SILVA',
-                    'numero_endereco' => '4041',
+                    'numero' => '4041',
                     'bairro' => 'JARDIM EUROPA',
                     'cidade' => 'UBERLANDIA',
                     'estado' => 'MG',
-                    'status' => true,
+                    'pais' => 'Brasil',
                 ]);
                 $fornecedor->categorias()->sync([$categoria->id]);
             }
