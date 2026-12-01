@@ -342,4 +342,15 @@ export const NotificacoesService = {
       // ignore
     }
   },
+  autorizacoesContagens: async (): Promise<{ solicitacoes: number; ordens_compra: number }> => {
+    try {
+      const res = await apiRequest<{ solicitacoes: number; ordens_compra: number }>('/autorizacoes/contagens')
+      return {
+        solicitacoes: Number(res?.solicitacoes ?? 0),
+        ordens_compra: Number(res?.ordens_compra ?? 0),
+      }
+    } catch {
+      return { solicitacoes: 0, ordens_compra: 0 }
+    }
+  },
 }

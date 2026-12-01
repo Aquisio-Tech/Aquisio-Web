@@ -11,7 +11,6 @@ import HistoryModal from '../../../components/HistoryModal'
 import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
-import IconeAutorizarSol from '../../../assets/iconeAutorizarSol.svg'
 import AutorizacaoModal from './components/AutorizacaoModal'
 import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
@@ -29,6 +28,7 @@ function SolicitacoesAutorizacoes() {
     try {
       const items = await SolicitacoesService.list()
       setDbRows(items.map(mapSolicitacaoToView))
+      window.dispatchEvent(new Event('aquisio:notif-update'))
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Falha ao carregar solicitações.')
     } finally {
@@ -235,13 +235,6 @@ function SolicitacoesAutorizacoes() {
         hasCheckbox
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
-        actions={[
-          {
-            icon: IconeAutorizarSol,
-            title: 'Analisar e Autorizar',
-            onClick: handleEdit,
-          },
-        ]}
       />
 
       {/* Global Lookup */}

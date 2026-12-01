@@ -46,7 +46,7 @@ export const NAVIGATION: NavSection[] = [
     collapsible: true,
     items: [
       { label: 'Solicitações', path: '/solicitacoes', permission: 'solicitacoes.view' },
-      { label: 'Autorizações', path: '/solicitacoes/autorizacoes', permission: 'solicitacoes.authorize', badge: 3 },
+      { label: 'Autorizações', path: '/solicitacoes/autorizacoes', permission: 'solicitacoes.authorize' },
     ],
   },
   {
@@ -55,7 +55,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'Cotações', path: '/cotacoes', permission: 'cotacoes.view' },
       { label: 'Ordens de Compra', path: '/ordens-compra', permission: 'ordens.view' },
-      { label: 'Autorizações', path: '/ordens-compra/autorizacoes', permission: 'ordens.authorize', badge: 2 },
+      { label: 'Autorizações', path: '/ordens-compra/autorizacoes', permission: 'ordens.authorize' },
     ],
   },
   {

@@ -25,6 +25,7 @@ function OrdensCompraAutorizacoes() {
     try {
       const items = await OrdensCompraService.list()
       setDbRows(items.map(mapOrdemCompraToView))
+      window.dispatchEvent(new Event('aquisio:notif-update'))
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Falha ao carregar ordens de compra.')
     } finally {

@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { NAVIGATION } from '../../config/navigation'
 import { usePermissions } from '../../hooks/usePermissions'
+import { NotificacoesService } from '../../services/apiServices'
 import IconeHouse from '../../assets/iconeHouse.svg'
 import IconeUsuario from '../../assets/iconeCadastroUsuario.svg'
 import IconeDepartamentos from '../../assets/iconeDepartamentos.svg'
@@ -63,6 +65,44 @@ function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const { can, role } = usePermissions()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const [contagens, setContagens] = useState<{ solicitacoes: number; ordens_compra: number }>({
+    solicitacoes: 0,
+    ordens_compra: 0,
+  })
+
+  const podeAutorizar = can('solicitacoes.authorize') || can('ordens.authorize')
+
+  useEffect(() => {
+    if (!podeAutorizar) return
+
+    let ativo = true
+    const carregarContagens = async () => {
+      const data = await NotificacoesService.autorizacoesContagens()
+      if (ativo) {
+        setContagens(data)
+      }
+    }
+
+    void carregarContagens()
+    const onAtualizar = () => {
+      void carregarContagens()
+    }
+    window.addEventListener('aquisio:notif-update', onAtualizar)
+    return () => {
+      ativo = false
+      window.removeEventListener('aquisio:notif-update', onAtualizar)
+    }
+  }, [podeAutorizar, pathname])
+
+  const getDynamicBadge = (path: string, fallback?: string | number): string | number | undefined => {
+    if (path === '/solicitacoes/autorizacoes') {
+      return contagens.solicitacoes > 0 ? contagens.solicitacoes : undefined
+    }
+    if (path === '/ordens-compra/autorizacoes') {
+      return contagens.ordens_compra > 0 ? contagens.ordens_compra : undefined
+    }
+    return fallback
+  }
 
   return (
     <aside
@@ -75,29 +115,32 @@ function Sidebar({ isOpen = false, onClose }: SidebarProps) {
            const items = section.items.filter((item) => can(item.permission) && (item.path !== '/superadmin' || role === 'superadmin'))
           if (!items.length) return null
 
-          const links = items.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              onClick={() => onClose?.()}
-              className={() =>
-                `sidebar__link${isActivePath(pathname, item.path) ? ' sidebar__link--active' : ''}`
-              }
-            >
-              {routeIcons[item.path] && (
-                <img
-                  src={routeIcons[item.path]}
-                  alt=""
-                  className="sidebar__icon"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="sidebar__link-label">{item.label}</span>
-              {item.badge !== undefined && (
-                <span className="sidebar__badge">{item.badge}</span>
-              )}
-            </NavLink>
-          ))
+          const links = items.map((item) => {
+            const badge = getDynamicBadge(item.path, item.badge)
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                onClick={() => onClose?.()}
+                className={() =>
+                  `sidebar__link${isActivePath(pathname, item.path) ? ' sidebar__link--active' : ''}`
+                }
+              >
+                {routeIcons[item.path] && (
+                  <img
+                    src={routeIcons[item.path]}
+                    alt=""
+                    className="sidebar__icon"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="sidebar__link-label">{item.label}</span>
+                {badge !== undefined && (
+                  <span className="sidebar__badge">{badge}</span>
+                )}
+              </NavLink>
+            )
+          })
 
           // Seção com comportamento collapsible (como CADASTROS ▾) com a mesma aparência de label
           if (section.collapsible) {

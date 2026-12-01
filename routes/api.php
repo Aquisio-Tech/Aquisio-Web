@@ -93,6 +93,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
         Route::get('notificacoes/count', [NotificacaoController::class, 'count'])->name('notificacoes.count');
         Route::post('notificacoes/{id}/lida', [NotificacaoController::class, 'marcarLida'])->name('notificacoes.marcar-lida');
         Route::post('notificacoes/marcar-todas', [NotificacaoController::class, 'marcarTodasLidas'])->name('notificacoes.marcar-todas');
+        Route::get('autorizacoes/contagens', [NotificacaoController::class, 'autorizacoesContagens'])->name('autorizacoes.contagens');
 
         // Solicitações: autorização de leitura/escrita é aplicada pela policy.
         Route::apiResource('solicitacoes', SolicitacaoProdutoController::class);
