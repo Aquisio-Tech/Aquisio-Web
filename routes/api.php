@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Route;
 // de autenticação permanece HttpOnly. O endpoint é deliberadamente GET.
 Route::get('sanctum/csrf-cookie', function (): Response {
     return response()->noContent();
-})->middleware('web')->name('sanctum.csrf-cookie');
+})->middleware('web')->name('api.sanctum.csrf-cookie');
 
 // Rotas públicas de Autenticação e Recuperação de Senha
 // OWASP: throttle estrito 5 req/min por IP nas rotas sensíveis (brute-force/
