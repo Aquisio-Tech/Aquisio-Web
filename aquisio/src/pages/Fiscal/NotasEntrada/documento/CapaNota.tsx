@@ -4,7 +4,7 @@ import ConfirmDialog from '../../../../components/ConfirmDialog'
 import FormField from '../../../../components/FormField'
 import { AvisoDocumento, CamposLeitura, RodapeDocumento, SecaoDocumento } from '../../../../components/DocumentoModal'
 import { dataBR, moeda } from '../../../../components/DocumentoModal/formatos'
-import { baixarXml, chaveFormatada, excluirNota, salvarCapaNota, type NotaDetalhe } from './notaAdapter'
+import { baixarDanfe, baixarXml, chaveFormatada, excluirNota, salvarCapaNota, type NotaDetalhe } from './notaAdapter'
 
 /* ───────────────────────────── Ações do cabeçalho ───────────────────────────── */
 
@@ -15,9 +15,10 @@ interface AcoesNotaProps {
   onExcluida: () => void
 }
 
-/** Baixar XML, excluir e editar dados: ficam no cabeçalho da janela. */
+/** Baixar DANFE (PDF SEFAZ), baixar XML, excluir e editar dados: ficam no cabeçalho da janela. */
 export function AcoesNota({ nota, onEditar, onVerItens, onExcluida }: AcoesNotaProps) {
   const [baixando, setBaixando] = useState(false)
+  const [baixandoDanfe, setBaixandoDanfe] = useState(false)
   const [excluindo, setExcluindo] = useState<'confirmar' | 'enviando' | null>(null)
   const lancados = nota.itens.filter((i) => i.ocItemId).length
   const cancelada = nota.status === 'cancelada'
@@ -30,6 +31,17 @@ export function AcoesNota({ nota, onEditar, onVerItens, onExcluida }: AcoesNotaP
       toast.error(e instanceof Error ? e.message : 'Não foi possível baixar o XML.')
     } finally {
       setBaixando(false)
+    }
+  }
+
+  const baixarPdfDanfe = async () => {
+    setBaixandoDanfe(true)
+    try {
+      await baixarDanfe(nota)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível gerar o DANFE em PDF.')
+    } finally {
+      setBaixandoDanfe(false)
     }
   }
 
@@ -52,6 +64,9 @@ export function AcoesNota({ nota, onEditar, onVerItens, onExcluida }: AcoesNotaP
           Excluir nota
         </button>
       )}
+      <button type="button" className="btn-secondary" onClick={() => void baixarPdfDanfe()} disabled={baixandoDanfe}>
+        {baixandoDanfe ? 'Gerando DANFE...' : 'Baixar DANFE (PDF)'}
+      </button>
       <button type="button" className="btn-secondary" onClick={() => void baixar()} disabled={baixando}>
         {baixando ? 'Baixando...' : 'Baixar XML'}
       </button>

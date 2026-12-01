@@ -129,6 +129,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
 
         // Compras (Cotações e Ordens de Compra): Administrador, Comprador, Gerente e Contabilidade
         Route::middleware(['perfil:administrador,comprador,gerente,contabilidade'])->group(function () {
+            Route::post('cotacoes/gerar-ordem-compra-lote', [CotacaoController::class, 'gerarOrdemCompraLote'])->name('cotacoes.gerar-ordem-compra-lote');
             Route::post('cotacoes/{id}/definir-vencedor', [CotacaoController::class, 'definirVencedor'])->name('cotacoes.definir-vencedor');
             Route::post('cotacoes/{id}/gerar-ordem-compra', [CotacaoController::class, 'gerarOrdemCompra'])->name('cotacoes.gerar-ordem-compra');
             Route::post('cotacoes/{id}/fornecedores/{fornecedorId}/reenviar-convite', [CotacaoController::class, 'reenviarConvite'])->name('cotacoes.fornecedores.reenviar-convite');
@@ -142,6 +143,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
             // Importação via XML real deve preceder o resource (evita colisão com {id}).
             Route::post('notas-entrada/importar-xml', [NotaFiscalController::class, 'importarXml'])->name('notas-entrada.importar-xml');
             Route::get('notas-entrada/{id}/download-xml', [NotaFiscalController::class, 'downloadXml'])->name('notas-entrada.download-xml');
+            Route::get('notas-entrada/{id}/danfe', [NotaFiscalController::class, 'danfe'])->name('notas-entrada.danfe');
             Route::apiResource('notas-entrada', NotaFiscalController::class);
         });
     });

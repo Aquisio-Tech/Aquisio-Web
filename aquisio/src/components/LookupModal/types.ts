@@ -47,6 +47,8 @@ export type LookupModalProps = {
   isMultiSelect?: boolean
   initialSelectedItems?: { id: string; display: string; data?: any }[]
   initialFilterValues?: Record<string, string>
+  lockedRowFilter?: (row: LookupRow) => boolean
+  lockedFilterNotice?: string
   
   // Entity identifier (e.g. 'produtos', 'departamentos', 'fornecedores', 'usuarios', etc.)
   entity?: string

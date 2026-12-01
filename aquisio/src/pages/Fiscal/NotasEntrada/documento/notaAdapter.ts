@@ -1,5 +1,5 @@
-import { NotasEntradaService, OrdensCompraService, type NotaFiscal, type OrdemCompra } from '../../../../services/apiServices'
-import { apiRequest } from '../../../../services/api'
+import { FornecedoresService, NotasEntradaService, OrdensCompraService, type Fornecedor, type NotaFiscal, type OrdemCompra } from '../../../../services/apiServices'
+import { apiRequest, apiRequestBlob } from '../../../../services/api'
 import { codigoDocumento, dataISO } from '../../../../components/DocumentoModal/formatos'
 
 /*
@@ -243,6 +243,43 @@ export async function baixarXml(nota: Pick<NotaDetalhe, 'id' | 'chave' | 'numero
   URL.revokeObjectURL(url)
 }
 
+/** Baixa o DANFE em PDF no padrão SEFAZ (NF-e Modelo 55). */
+export async function baixarDanfe(nota: Pick<NotaDetalhe, 'id' | 'chave' | 'numero'>): Promise<void> {
+  const blob = await apiRequestBlob(`/notas-entrada/${nota.id}/danfe`)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `DANFE_${nota.chave || nota.numero}.pdf`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+function raizCnpj(doc?: string | null): string | null {
+  const digits = String(doc ?? '').replace(/\D/g, '')
+  return digits.length === 14 ? digits.slice(0, 8) : null
+}
+
+function idsGrupoEmpresarial(fornecedorId: string, fornecedores: Fornecedor[]): Set<string> {
+  const permitidos = new Set<string>([fornecedorId])
+  const atual = fornecedores.find((f) => String(f.id) === fornecedorId)
+  if (!atual) return permitidos
+
+  const matrizId = atual.fornecedor_matriz_id ? String(atual.fornecedor_matriz_id) : String(atual.id)
+  const raizAtual = raizCnpj(atual.cnpj)
+
+  for (const f of fornecedores) {
+    const fId = String(f.id)
+    const fMatriz = f.fornecedor_matriz_id ? String(f.fornecedor_matriz_id) : fId
+    const fRaiz = raizCnpj(f.cnpj)
+    if (fId === matrizId || fMatriz === matrizId || (raizAtual && fRaiz && raizAtual === fRaiz)) {
+      permitidos.add(fId)
+    }
+  }
+  return permitidos
+}
+
 /* ─── Lançamento contra a ordem de compra ─── */
 
 /** Situações de ordem que podem receber nota (já autorizada e enviada ao fornecedor). */
@@ -266,6 +303,9 @@ export interface ItemOrdemCandidato {
   aliquotaIpi: number
   /** A nota já está vinculada a esta ordem (pela importação ou por outro item). */
   ordemDaNota: boolean
+  /** True quando a ordem pertence a uma matriz/filial do fornecedor emitente da NF-e. */
+  vinculoMatrizFilial?: boolean
+  ordemFornecedorNome?: string
 }
 
 /** Como mostrar um item de ordem já vinculado (qualquer situação da ordem). */
@@ -285,11 +325,15 @@ export interface ContextoLancamento {
 }
 
 /**
- * Itens de ordens do mesmo fornecedor, com saldo calculado a partir de TODAS as
- * notas não canceladas (exceto o próprio item que está sendo lançado).
+ * Itens de ordens do mesmo fornecedor OU com vínculo de matriz/filial (mesma raiz CNPJ
+ * ou `fornecedor_matriz_id`), com saldo calculado a partir de TODAS as notas não canceladas.
  */
 export async function carregarContextoLancamento(nota: NotaDetalhe): Promise<ContextoLancamento> {
-  const [ordens, notas] = await Promise.all([OrdensCompraService.list(), NotasEntradaService.list()])
+  const [ordens, notas, fornecedores] = await Promise.all([
+    OrdensCompraService.list(),
+    NotasEntradaService.list(),
+    FornecedoresService.list().catch(() => [] as Fornecedor[]),
+  ])
   const lancadoPorItemOc = new Map<string, number>()
   const somar = (ocItemId: string, qtd: number) => lancadoPorItemOc.set(ocItemId, (lancadoPorItemOc.get(ocItemId) ?? 0) + qtd)
 
@@ -318,7 +362,8 @@ export async function carregarContextoLancamento(nota: NotaDetalhe): Promise<Con
     })
   }
 
-  const doFornecedor = ordens.filter((o) => String(o.fornecedor_id) === nota.fornecedorId)
+  const grupoFornecedorIds = idsGrupoEmpresarial(nota.fornecedorId, fornecedores)
+  const doFornecedor = ordens.filter((o) => grupoFornecedorIds.has(String(o.fornecedor_id)))
   const ordensDaNota = new Set(nota.ordens.map((o) => o.id))
   const candidatos: ItemOrdemCandidato[] = []
   const ordensBloqueadas: ContextoLancamento['ordensBloqueadas'] = []
@@ -327,6 +372,8 @@ export async function carregarContextoLancamento(nota: NotaDetalhe): Promise<Con
     const raw = ordem as unknown as Raw
     const status = texto(raw.status)
     const codigo = codigoOrdem(raw)
+    const ehMatrizFilial = String(ordem.fornecedor_id) !== nota.fornecedorId
+    const fornOc = (raw.fornecedor ?? {}) as Raw
     if (!ORDEM_RECEBE_NOTA.includes(status)) {
       if (status === 'aberto') ordensBloqueadas.push({ codigo, status })
       continue
@@ -352,6 +399,8 @@ export async function carregarContextoLancamento(nota: NotaDetalhe): Promise<Con
         aliquotaIcms: num(i.aliquota_icms),
         aliquotaIpi: num(i.aliquota_ipi),
         ordemDaNota: ordensDaNota.has(texto(raw.id)),
+        vinculoMatrizFilial: ehMatrizFilial,
+        ordemFornecedorNome: texto(fornOc.razao_social ?? fornOc.nome_fantasia),
       })
     })
   }

@@ -3,9 +3,11 @@
 namespace App\Mail;
 
 use App\Models\OrdemCompra;
+use App\Services\OrdemCompraPdfService;
 use App\Support\CodigoPadrao;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -67,5 +69,23 @@ class OrdemCompraEmitidaMail extends Mailable
             view: 'emails.ordem_compra_emitida',
             text: 'emails.ordem_compra_emitida_text',
         );
+    }
+
+    /**
+     * Anexa o PDF oficial da Ordem de Compra diretamente ao e-mail enviado ao fornecedor.
+     *
+     * @return array<int, Attachment>
+     */
+    public function attachments(): array
+    {
+        $pdfService = app(OrdemCompraPdfService::class);
+        $filename = $pdfService->buildFilename($this->ordem);
+
+        return [
+            Attachment::fromData(
+                fn (): string => $pdfService->render($this->ordem),
+                $filename
+            )->withMime('application/pdf'),
+        ];
     }
 }

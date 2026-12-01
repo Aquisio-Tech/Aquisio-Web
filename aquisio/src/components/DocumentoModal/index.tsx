@@ -12,3 +12,4 @@ export type { ColunaLista, AcaoLinha, AcaoLote, ExportarListaConfig } from './Li
 export { CamposLeitura, SecaoDocumento, ResumoDocumento, AvisoDocumento, EstadoCarregando } from './Partes'
 export type { CampoLeitura, ItemResumo } from './Partes'
 export { useLookupDocumento } from './useLookup'
+export type { OpcoesLookupTravado } from './useLookup'

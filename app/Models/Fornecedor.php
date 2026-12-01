@@ -123,4 +123,70 @@ class Fornecedor extends Model
     {
         return $this->hasOne(Transportadora::class, 'fornecedor_id', 'id');
     }
+
+    /**
+     * Retorna os 8 dígitos da raiz do CNPJ (identificador do grupo matriz/filial na Receita Federal).
+     */
+    public function raizCnpj(): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) ($this->cnpj ?? '')) ?? '';
+
+        return strlen($digits) === 14 ? substr($digits, 0, 8) : null;
+    }
+
+    /**
+     * Verifica se outro fornecedor é o próprio registro ou possui ligação matriz/filial
+     * (via `fornecedor_matriz_id` explícito ou mesma raiz de CNPJ de 8 dígitos na mesma empresa).
+     */
+    public function mesmoGrupoEmpresarial(?self $outro): bool
+    {
+        if (! $outro) {
+            return false;
+        }
+
+        if ((int) $this->id === (int) $outro->id) {
+            return true;
+        }
+
+        if ($this->empresa_id !== null && $outro->empresa_id !== null && (int) $this->empresa_id !== (int) $outro->empresa_id) {
+            return false;
+        }
+
+        $matrizA = $this->fornecedor_matriz_id ? (int) $this->fornecedor_matriz_id : (int) $this->id;
+        $matrizB = $outro->fornecedor_matriz_id ? (int) $outro->fornecedor_matriz_id : (int) $outro->id;
+
+        if ($matrizA === $matrizB) {
+            return true;
+        }
+
+        $raizA = $this->raizCnpj();
+        $raizB = $outro->raizCnpj();
+
+        return $raizA !== null && $raizB !== null && hash_equals($raizA, $raizB);
+    }
+
+    /**
+     * Lista todos os IDs de fornecedores do mesmo grupo (próprio, matriz, filiais e mesma raiz CNPJ).
+     *
+     * @return list<int>
+     */
+    public function idsDoGrupoEmpresarial(): array
+    {
+        $raiz = $this->raizCnpj();
+        $matrizId = $this->fornecedor_matriz_id ? (int) $this->fornecedor_matriz_id : (int) $this->id;
+
+        $query = self::query()
+            ->when($this->empresa_id !== null, fn ($q) => $q->where('empresa_id', $this->empresa_id))
+            ->where(function ($q) use ($matrizId, $raiz): void {
+                $q->where('id', (int) $this->id)
+                    ->orWhere('id', $matrizId)
+                    ->orWhere('fornecedor_matriz_id', $matrizId);
+
+                if ($raiz !== null) {
+                    $q->orWhereRaw("LEFT(REGEXP_REPLACE(COALESCE(cnpj, ''), '[^0-9]', ''), 8) = ?", [$raiz]);
+                }
+            });
+
+        return $query->pluck('id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
 }

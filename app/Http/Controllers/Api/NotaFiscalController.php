@@ -8,12 +8,14 @@ use App\Models\NotaFiscalItem;
 use App\Models\NotaFiscalOrdemCompra;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
+use App\Services\DanfePdfService;
 use App\Services\NFeXmlParser;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -204,7 +206,15 @@ class NotaFiscalController extends BaseApiController
                     'subtotal' => (float) ($it['subtotal'] ?? $it['valor_bruto'] ?? ((float) ($it['quantidade'] ?? 1) * (float) ($it['preco_unitario'] ?? 0))),
                     'ncm' => isset($it['codigo_ncm']) ? (string) $it['codigo_ncm'] : ($it['ncm'] ?? null),
                     'cfop' => isset($it['cfop']) ? (string) $it['cfop'] : null,
-                    'cst' => isset($it['icms_situacao_tributaria']) ? str_pad((string) $it['icms_situacao_tributaria'], 3, '0', STR_PAD_LEFT) : ($it['cst'] ?? null),
+                    'cst' => (function () use ($it): ?string {
+                        $raw = $it['icms_situacao_tributaria'] ?? $it['cst'] ?? null;
+                        if ($raw === null || trim((string) $raw) === '') {
+                            return null;
+                        }
+                        $str = trim((string) $raw);
+
+                        return preg_match('/^[0-9]{1,2}$/', $str) ? str_pad($str, 3, '0', STR_PAD_LEFT) : $str;
+                    })(),
                     'ordem_compra_item_id' => $it['ordem_compra_item_id'] ?? null,
                 ];
             }, $data['itens'], array_keys($data['itens']));
@@ -339,19 +349,26 @@ class NotaFiscalController extends BaseApiController
             $data['ordens_compra'] = [(int) $data['ordem_compra_id']];
         }
 
-        // Validação de relação entre Nota Fiscal e Ordens de Compra
+        // Validação de relação entre Nota Fiscal e Ordens de Compra (mesmo fornecedor ou vínculo matriz/filial)
+        $fornecedorNota = ! empty($data['fornecedor_id'])
+            ? Fornecedor::query()
+                ->whereKey((int) $data['fornecedor_id'])
+                ->where('empresa_id', app(EmpresaContext::class)->empresaId())
+                ->first()
+            : null;
+        $fornecedorGrupoIds = $fornecedorNota ? $fornecedorNota->idsDoGrupoEmpresarial() : [];
+
         if (! empty($data['fornecedor_id']) && ! empty($data['ordens_compra']) && is_array($data['ordens_compra'])) {
-            $fornecedorId = (int) $data['fornecedor_id'];
             $ordensInvalidas = OrdemCompra::where('empresa_id', app(EmpresaContext::class)->empresaId())
                 ->whereIn('id', $data['ordens_compra'])
-                ->where('fornecedor_id', '!=', $fornecedorId)
+                ->whereNotIn('fornecedor_id', $fornecedorGrupoIds !== [] ? $fornecedorGrupoIds : [(int) $data['fornecedor_id']])
                 ->get();
 
             if ($ordensInvalidas->isNotEmpty()) {
                 $codigoInvalido = $ordensInvalidas->first()->codigo;
                 throw ValidationException::withMessages([
-                    'ordem_compra_id' => ['A Ordem de Compra '.$codigoInvalido.' pertence a outro fornecedor.'],
-                    'ordens_compra' => ['A Ordem de Compra '.$codigoInvalido.' pertence a outro fornecedor.'],
+                    'ordem_compra_id' => ['A Ordem de Compra '.$codigoInvalido.' pertence a outro fornecedor sem vínculo de matriz/filial.'],
+                    'ordens_compra' => ['A Ordem de Compra '.$codigoInvalido.' pertence a outro fornecedor sem vínculo de matriz/filial.'],
                 ]);
             }
         }
@@ -367,13 +384,13 @@ class NotaFiscalController extends BaseApiController
                 ->whereNull('i.deletado_em')
                 ->whereNull('o.deletado_em')
                 ->where('o.empresa_id', app(EmpresaContext::class)->empresaId())
-                ->where('o.fornecedor_id', (int) $data['fornecedor_id'])
+                ->whereIn('o.fornecedor_id', $fornecedorGrupoIds !== [] ? $fornecedorGrupoIds : [(int) $data['fornecedor_id']])
                 ->whereIn('o.status', ['autorizado', 'enviado', 'parcialmente_atendido'])
                 ->pluck('i.id')
                 ->map(fn ($id) => (int) $id);
             if ($ocItemIds->diff($validos)->isNotEmpty()) {
                 throw ValidationException::withMessages([
-                    'itens' => ['Há item lançado em ordem de outro fornecedor, de outra empresa ou ainda não autorizada.'],
+                    'itens' => ['Há item lançado em ordem de outro fornecedor (sem vínculo matriz/filial), de outra empresa ou ainda não autorizada.'],
                 ]);
             }
         }
@@ -615,10 +632,22 @@ class NotaFiscalController extends BaseApiController
     }
 
     /**
+     * Gera o DANFE em PDF seguindo o padrão SEFAZ (NF-e modelo 55, A4 Retrato).
+     */
+    public function danfe(int $id, DanfePdfService $danfeService): Response
+    {
+        /** @var NotaFiscal $nota */
+        $nota = $this->findOrFailById($id);
+        $this->authorizeAction('view', $nota);
+
+        return $danfeService->toHttpResponse($nota, inline: false);
+    }
+
+    /**
      * Importa o XML real de uma NF-e: faz parse seguro (anti-XXE),
      * valida a chave de 44 dígitos, grava o XML em disco
      * (storage/app/nfe — nunca em listagens) e compara a capa
-     * (fornecedor, itens, valores) contra a OC vinculada.
+     * (fornecedor ou matriz/filial, itens, valores) contra a OC vinculada.
      */
     public function importarXml(Request $request): JsonResponse
     {
@@ -639,7 +668,20 @@ class NotaFiscalController extends BaseApiController
         }
 
         $empresaId = app(EmpresaContext::class)->empresaId();
-        $fornecedor = Fornecedor::query()->whereKey($validated['fornecedor_id'])->where('empresa_id', $empresaId)->firstOrFail();
+        $fornecedor = Fornecedor::query()->whereKey($validated['fornecedor_id'])->where('empresa_id', $empresaId)->first();
+
+        if (! $fornecedor) {
+            return response()->json([
+                'message' => 'O fornecedor emitente não está cadastrado nesta empresa.',
+            ], 422);
+        }
+
+        if (! $fornecedor->status) {
+            return response()->json([
+                'message' => 'O fornecedor emitente está inativo no cadastro. Reative-o antes de importar a NF-e.',
+            ], 422);
+        }
+
         $cnpjFornecedor = preg_replace('/\D/', '', (string) $fornecedor->cnpj);
 
         if (! hash_equals((string) $cnpjFornecedor, (string) $parsed['cnpj_emitente'])) {
@@ -657,7 +699,7 @@ class NotaFiscalController extends BaseApiController
 
         $divergencias = [];
         $ordemCompra = isset($validated['ordem_compra_id'])
-            ? OrdemCompra::with('itens')->where('empresa_id', $empresaId)->find($validated['ordem_compra_id'])
+            ? OrdemCompra::with(['itens', 'fornecedor'])->where('empresa_id', $empresaId)->find($validated['ordem_compra_id'])
             : null;
 
         if (isset($validated['ordem_compra_id']) && ! $ordemCompra) {
@@ -665,8 +707,8 @@ class NotaFiscalController extends BaseApiController
         }
 
         if ($ordemCompra) {
-            if ((int) $ordemCompra->fornecedor_id !== (int) $validated['fornecedor_id']) {
-                $divergencias[] = 'Fornecedor da NF-e diverge do fornecedor da OC '.$ordemCompra->codigo.'.';
+            if (! $fornecedor->mesmoGrupoEmpresarial($ordemCompra->fornecedor)) {
+                $divergencias[] = 'Fornecedor da NF-e diverge do fornecedor da OC '.$ordemCompra->codigo.' (sem vínculo matriz/filial).';
             }
 
             $valorOc = round((float) $ordemCompra->valor_total, 2);

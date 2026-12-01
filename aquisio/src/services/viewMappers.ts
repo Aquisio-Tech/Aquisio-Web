@@ -451,6 +451,7 @@ export type CotacaoView = {
   respostas: string
   vencedor: string
   vencedorId?: number | null
+  ordemCompraId?: number | null
   status: 'Aberta' | 'Fechada' | 'Concluída' | 'Cancelada'
   totalItens?: number
   itens?: Array<Record<string, unknown>>
@@ -617,6 +618,7 @@ export function mapCotacaoToView(c: Cotacao): CotacaoView {
     respostas: String(c.total_respostas ?? 0),
     vencedor: vencedorNome || '—',
     vencedorId,
+    ordemCompraId: (c as any).ordem_compra_id ? Number((c as any).ordem_compra_id) : null,
     status: STATUS_COT[c.status] ?? 'Aberta',
     totalItens: Number((c as any).total_itens ?? (c.itens ?? []).length),
     itens: (c.itens ?? []).map((item) => ({

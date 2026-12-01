@@ -103,9 +103,17 @@ class NFeXmlParser
                     if ($icmsNode instanceof \DOMElement) {
                         $aliquotaIcms = (float) str_replace(',', '.', self::tag($icmsNode, 'pICMS'));
                         $valorImpItem += (float) str_replace(',', '.', self::tag($icmsNode, 'vICMS'));
-                        $cstVal = self::tag($icmsNode, 'CST') ?: self::tag($icmsNode, 'CSOSN');
-                        if ($cstVal !== '') {
-                            $cst = substr(preg_replace('/\D/', '', $cstVal) ?? '', 0, 3);
+                        $cstTag = preg_replace('/\D/', '', self::tag($icmsNode, 'CST')) ?? '';
+                        $csosnTag = preg_replace('/\D/', '', self::tag($icmsNode, 'CSOSN')) ?? '';
+                        $origTag = preg_replace('/\D/', '', self::tag($icmsNode, 'orig')) ?? '';
+                        if ($cstTag !== '') {
+                            $cstCandidate = strlen($cstTag) === 2
+                                ? ($origTag !== '' ? substr($origTag, 0, 1) : '0').$cstTag
+                                : str_pad($cstTag, 3, '0', STR_PAD_LEFT);
+                            $cst = preg_match('/^[0-9]{3}$/', $cstCandidate) ? $cstCandidate : null;
+                        } elseif ($csosnTag !== '') {
+                            $cstCandidate = str_pad($csosnTag, 3, '0', STR_PAD_LEFT);
+                            $cst = preg_match('/^[0-9]{3}$/', $cstCandidate) ? $cstCandidate : null;
                         }
                     }
 
@@ -127,6 +135,8 @@ class NFeXmlParser
                 }
 
                 $uCom = self::tag($prod, 'uCom');
+                $ncmDigits = preg_replace('/\D/', '', self::tag($prod, 'NCM')) ?? '';
+                $cfopDigits = preg_replace('/\D/', '', self::tag($prod, 'CFOP')) ?? '';
 
                 $itens[] = [
                     'numero' => (int) $det->getAttribute('nItem'),
@@ -134,8 +144,8 @@ class NFeXmlParser
                     'quantidade' => $qtd,
                     'preco_unitario' => $preco,
                     'subtotal' => $subtotal,
-                    'ncm' => self::tag($prod, 'NCM') !== '' ? self::tag($prod, 'NCM') : null,
-                    'cfop' => self::tag($prod, 'CFOP') !== '' ? self::tag($prod, 'CFOP') : null,
+                    'ncm' => preg_match('/^[0-9]{8}$/', $ncmDigits) ? $ncmDigits : null,
+                    'cfop' => preg_match('/^[0-9]{4}$/', $cfopDigits) ? $cfopDigits : null,
                     'cst' => $cst,
                     'aliquota_icms' => $aliquotaIcms,
                     'aliquota_ipi' => $aliquotaIpi,

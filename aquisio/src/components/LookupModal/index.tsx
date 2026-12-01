@@ -63,6 +63,8 @@ function LookupModal({
   isMultiSelect,
   initialSelectedItems,
   initialFilterValues,
+  lockedRowFilter,
+  lockedFilterNotice,
   onSelectMulti,
 }: LookupModalProps) {
   const [stack, setStack] = useState<SearchFrame[]>([])
@@ -287,6 +289,11 @@ function LookupModal({
     const { filterValues, rows: allRows } = currentFrame
 
     return allRows.filter((r) => {
+      // 0. Mandatory locked filter (cannot be bypassed by clearing UI filters)
+      if (stack.length === 0 && lockedRowFilter && !lockedRowFilter(r)) {
+        return false
+      }
+
       // 1. Term search
       if (q) {
         const matchesDisplay = r.display.toLowerCase().includes(q)
@@ -428,6 +435,25 @@ function LookupModal({
             ✕
           </button>
         </div>
+
+        {/* Mandatory filter banner when lockedRowFilter is active */}
+        {stack.length === 0 && lockedFilterNotice && (
+          <div
+            role="status"
+            style={{
+              margin: '10px 18px 0',
+              padding: '8px 12px',
+              borderRadius: '6px',
+              border: '1px solid var(--color-info-border, #bfdbfe)',
+              background: 'var(--color-info-surface, #eff6ff)',
+              color: 'var(--color-primary, #1e40af)',
+              fontSize: '12px',
+              fontWeight: 500,
+            }}
+          >
+            {lockedFilterNotice}
+          </div>
+        )}
 
         {/* Specific Contextual Filters */}
         {currentFrame.filters.length > 0 && (

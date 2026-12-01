@@ -105,6 +105,18 @@ class OrdemCompra extends Model
         return $this->belongsTo(Cotacao::class, 'cotacao_id', 'id');
     }
 
+    public function cotacoes()
+    {
+        return $this->belongsToMany(
+            Cotacao::class,
+            'ordem_compra_cotacao',
+            'ordem_compra_id',
+            'cotacao_id',
+            'id',
+            'id',
+        );
+    }
+
     public function solicitacaoProduto()
     {
         return $this->belongsTo(SolicitacaoProduto::class, 'solicitacao_produto_id', 'id');

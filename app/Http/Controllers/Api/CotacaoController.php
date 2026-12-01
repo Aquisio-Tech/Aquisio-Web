@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Mail\CotacaoFornecedorMail;
+use App\Models\CondicaoPagamento;
 use App\Models\Cotacao;
 use App\Models\CotacaoItem;
 use App\Models\CotacaoItemOrigem;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -48,6 +50,7 @@ class CotacaoController extends BaseApiController
             ->selectRaw('sp.exercicio as solicitacao_exercicio')
             ->selectRaw('(SELECT f2.razao_social FROM cotacao_proposta cp2 JOIN cotacao_fornecedor cf2 ON cf2.id = cp2.cotacao_fornecedor_id JOIN fornecedor f2 ON f2.id = cf2.fornecedor_id WHERE cf2.cotacao_id = cotacao.id AND cp2.vencedora = 1 AND cp2.deletado_em IS NULL LIMIT 1) as vencedor_nome')
             ->selectRaw('(SELECT f2.id FROM cotacao_proposta cp2 JOIN cotacao_fornecedor cf2 ON cf2.id = cp2.cotacao_fornecedor_id JOIN fornecedor f2 ON f2.id = cf2.fornecedor_id WHERE cf2.cotacao_id = cotacao.id AND cp2.vencedora = 1 AND cp2.deletado_em IS NULL LIMIT 1) as vencedor_id')
+            ->selectRaw('(SELECT oc2.id FROM ordem_compra oc2 LEFT JOIN ordem_compra_cotacao occ2 ON occ2.ordem_compra_id = oc2.id WHERE (oc2.cotacao_id = cotacao.id OR occ2.cotacao_id = cotacao.id) AND oc2.deletado_em IS NULL LIMIT 1) as ordem_compra_id')
             ->withCount([
                 'itens as total_itens',
                 // CotacaoFornecedor usa SoftDeletes: escopo global ja exclui removidos.
@@ -315,16 +318,7 @@ class CotacaoController extends BaseApiController
 
         $fornecedorIds = array_values(array_unique(array_map('intval', (array) $request->input('fornecedores', []))));
         if ($fornecedorIds !== []) {
-            $fornecedores = Fornecedor::query()
-                ->whereIn('id', $fornecedorIds)
-                ->where('empresa_id', $empresaId)
-                ->get();
-            if ($fornecedores->count() !== count($fornecedorIds)) {
-                throw ValidationException::withMessages([
-                    'fornecedores' => ['Todos os fornecedores devem pertencer à empresa selecionada.'],
-                ]);
-            }
-
+            $fornecedores = $this->validarFornecedoresElegiveisParaCotacao($record, $fornecedorIds);
             $tokens = $this->replaceFornecedores($record, $fornecedorIds);
 
             DB::afterCommit(function () use ($record, $fornecedores, $tokens): void {
@@ -404,10 +398,9 @@ class CotacaoController extends BaseApiController
 
         if ($request->has('fornecedores')) {
             $fornecedorIds = array_values(array_unique(array_map('intval', (array) $request->input('fornecedores'))));
-            $fornecedores = Fornecedor::whereIn('id', $fornecedorIds)->where('empresa_id', $record->empresa_id)->get();
-            if ($fornecedores->count() !== count($fornecedorIds)) {
-                throw ValidationException::withMessages(['fornecedores' => ['Todos os fornecedores devem pertencer à empresa selecionada.']]);
-            }
+            $fornecedores = $fornecedorIds !== []
+                ? $this->validarFornecedoresElegiveisParaCotacao($record, $fornecedorIds)
+                : collect();
             $tokens = $this->replaceFornecedores($record, $fornecedorIds);
             DB::afterCommit(function () use ($record, $fornecedores, $tokens): void {
                 foreach ($fornecedores as $fornecedor) {
@@ -428,6 +421,64 @@ class CotacaoController extends BaseApiController
                 ->whereNull('deletado_em')
                 ->update(['deletado_em' => now(), 'modificado_em' => now()]);
         }
+    }
+
+    /**
+     * Valida que todos os fornecedores convidados pertencem à empresa, estão ativos
+     * e possuem pelo menos uma categoria correspondente às categorias dos itens da cotação.
+     *
+     * @param  list<int>  $fornecedorIds
+     * @return \Illuminate\Database\Eloquent\Collection<int, Fornecedor>
+     */
+    protected function validarFornecedoresElegiveisParaCotacao(Model $record, array $fornecedorIds)
+    {
+        $empresaId = (int) ($record->empresa_id ?: app(EmpresaContext::class)->empresaId());
+        $fornecedores = Fornecedor::query()
+            ->with('categorias:id,nome')
+            ->whereIn('id', $fornecedorIds)
+            ->where('empresa_id', $empresaId)
+            ->where('status', true)
+            ->get();
+
+        if ($fornecedores->count() !== count($fornecedorIds)) {
+            throw ValidationException::withMessages([
+                'fornecedores' => ['Todos os fornecedores convidados devem pertencer à empresa selecionada e estar ativos.'],
+            ]);
+        }
+
+        $categoriasCotacao = DB::table('cotacao_item as ci')
+            ->join('produto as p', 'p.id', '=', 'ci.produto_id')
+            ->join('categoria as cat', 'cat.id', '=', 'p.categoria_id')
+            ->where('ci.cotacao_id', $record->id)
+            ->whereNull('ci.deletado_em')
+            ->whereNull('p.deletado_em')
+            ->whereNotNull('p.categoria_id')
+            ->select('cat.id', 'cat.nome')
+            ->distinct()
+            ->get();
+
+        if ($categoriasCotacao->isNotEmpty()) {
+            $idsExigidos = $categoriasCotacao->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $nomesExigidos = $categoriasCotacao->pluck('nome')->implode(', ');
+            $incompativeis = [];
+
+            foreach ($fornecedores as $fornecedor) {
+                $idsForn = $fornecedor->categorias->pluck('id')->map(fn ($id) => (int) $id)->all();
+                if (array_intersect($idsForn, $idsExigidos) === []) {
+                    $incompativeis[] = trim(($fornecedor->codigo ? $fornecedor->codigo.' - ' : '').($fornecedor->razao_social ?: $fornecedor->nome_fantasia));
+                }
+            }
+
+            if ($incompativeis !== []) {
+                throw ValidationException::withMessages([
+                    'fornecedores' => [
+                        'Fornecedor(es) sem categoria compatível com os itens da cotação ('.$nomesExigidos.'): '.implode(', ', $incompativeis).'.',
+                    ],
+                ]);
+            }
+        }
+
+        return $fornecedores;
     }
 
     protected function replaceFornecedores(Model $record, array $fornecedores): array
@@ -715,6 +766,10 @@ class CotacaoController extends BaseApiController
             return response()->json(['message' => 'Fornecedor não informado.'], 422);
         }
 
+        if ($cotacao->status === 'cancelado') {
+            return response()->json(['message' => 'Não é possível definir vencedor em uma cotação cancelada.'], 422);
+        }
+
         DB::transaction(function () use ($cotacao, $fornecedorId) {
             $convites = DB::table('cotacao_fornecedor')
                 ->where('cotacao_id', $cotacao->id)
@@ -725,6 +780,15 @@ class CotacaoController extends BaseApiController
 
             if (! $conviteVencedor) {
                 abort(422, 'Fornecedor não está convidado para esta cotação.');
+            }
+
+            $temPropostaValida = DB::table('cotacao_proposta')
+                ->where('cotacao_fornecedor_id', $conviteVencedor->id)
+                ->whereNull('deletado_em')
+                ->exists();
+
+            if (! $temPropostaValida) {
+                abort(422, 'Este fornecedor ainda não enviou proposta para esta cotação.');
             }
 
             // Desmarca todos os concorrentes
@@ -771,106 +835,219 @@ class CotacaoController extends BaseApiController
 
     public function gerarOrdemCompra(int $id): JsonResponse
     {
-        $cotacao = $this->newQuery()->with(['fornecedores', 'itens.produto'])->whereKey($id)->firstOrFail();
+        $cotacao = $this->newQuery()->with(['fornecedores', 'itens.produto.fiscal'])->whereKey($id)->firstOrFail();
 
-        $ordemExistente = OrdemCompra::where('cotacao_id', $cotacao->id)->first();
+        $ordemExistente = OrdemCompra::query()
+            ->where(function ($q) use ($cotacao): void {
+                $q->where('cotacao_id', $cotacao->id)
+                    ->orWhereHas('cotacoes', fn ($sub) => $sub->where('cotacao.id', $cotacao->id));
+            })
+            ->first();
+
         if ($ordemExistente) {
             return response()->json([
                 'message' => 'Ordem de compra já gerada para esta cotação.',
-                'data' => $ordemExistente->load(['fornecedor', 'itens.produto']),
+                'data' => $ordemExistente->load(['fornecedor', 'cotacoes:id,numero,exercicio,data_abertura,criado_em', 'itens.produto']),
             ]);
         }
 
-        $convites = DB::table('cotacao_fornecedor')
-            ->where('cotacao_id', $cotacao->id)
-            ->whereNull('deletado_em')
+        $ordem = $this->consolidarCotacoesEmOrdemCompra(collect([$cotacao]));
+
+        return response()->json([
+            'message' => 'Ordem de compra gerada com sucesso!',
+            'data' => $ordem->load(['fornecedor', 'cotacoes:id,numero,exercicio,data_abertura,criado_em', 'itens.produto']),
+        ]);
+    }
+
+    /**
+     * Consolida múltiplas cotações vencedoras do MESMO fornecedor em uma única Ordem de Compra.
+     */
+    public function gerarOrdemCompraLote(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'cotacao_ids' => ['required', 'array', 'min:1'],
+            'cotacao_ids.*' => ['integer', 'distinct', 'exists:cotacao,id'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['cotacao_ids'])));
+        $cotacoes = $this->newQuery()
+            ->with(['fornecedores', 'itens.produto.fiscal'])
+            ->whereIn('id', $ids)
+            ->orderBy('id')
             ->get();
 
-        $propostasVencedoras = DB::table('cotacao_proposta')
-            ->whereIn('cotacao_fornecedor_id', $convites->pluck('id'))
-            ->where('vencedora', true)
-            ->whereNull('deletado_em')
-            ->get();
-
-        if ($propostasVencedoras->isEmpty()) {
-            return response()->json(['message' => 'Nenhuma proposta vencedora definida para esta cotação.'], 422);
+        if ($cotacoes->count() !== count($ids)) {
+            return response()->json([
+                'message' => 'Todas as cotações selecionadas devem pertencer à empresa e estabelecimento atuais.',
+            ], 422);
         }
 
-        $conviteVencedorId = $propostasVencedoras->first()->cotacao_fornecedor_id;
-        $conviteVencedor = $convites->firstWhere('id', $conviteVencedorId);
-        $fornecedorId = $conviteVencedor?->fornecedor_id;
+        $ordem = $this->consolidarCotacoesEmOrdemCompra($cotacoes);
 
-        $ordem = DB::transaction(function () use ($cotacao, $fornecedorId, $propostasVencedoras) {
-            $primeiraProp = $propostasVencedoras->first();
-            $condicaoId = $primeiraProp?->condicao_pagamento_ofertada_id;
-            $frete = (float) $propostasVencedoras->sum('valor_frete');
+        return response()->json([
+            'message' => $cotacoes->count() > 1
+                ? 'Ordem de compra consolidada gerada com sucesso para '.$cotacoes->count().' cotações!'
+                : 'Ordem de compra gerada com sucesso!',
+            'data' => $ordem->load(['fornecedor', 'cotacoes:id,numero,exercicio,data_abertura,criado_em', 'itens.produto']),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, Cotacao>  $cotacoes
+     */
+    private function consolidarCotacoesEmOrdemCompra($cotacoes): OrdemCompra
+    {
+        $cotacaoIds = $cotacoes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $jaComOrdem = OrdemCompra::query()
+            ->where(function ($q) use ($cotacaoIds): void {
+                $q->whereIn('cotacao_id', $cotacaoIds)
+                    ->orWhereHas('cotacoes', fn ($sub) => $sub->whereIn('cotacao.id', $cotacaoIds));
+            })
+            ->with('cotacoes:id,numero,exercicio,data_abertura,criado_em')
+            ->first();
+
+        if ($jaComOrdem) {
+            throw ValidationException::withMessages([
+                'cotacao_ids' => ['Uma ou mais cotações selecionadas já possuem ordem de compra emitida ('.$jaComOrdem->codigo.').'],
+            ]);
+        }
+
+        $fornecedorUnicoId = null;
+        $propostasPorCotacao = [];
+
+        foreach ($cotacoes as $cotacao) {
+            $convites = DB::table('cotacao_fornecedor')
+                ->where('cotacao_id', $cotacao->id)
+                ->whereNull('deletado_em')
+                ->get();
+
+            $propostasVencedoras = DB::table('cotacao_proposta')
+                ->whereIn('cotacao_fornecedor_id', $convites->pluck('id'))
+                ->where('vencedora', true)
+                ->whereNull('deletado_em')
+                ->get();
+
+            if ($propostasVencedoras->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'cotacao_ids' => ["A cotação {$cotacao->codigo} não possui proposta vencedora definida."],
+                ]);
+            }
+
+            $conviteVencedor = $convites->firstWhere('id', $propostasVencedoras->first()->cotacao_fornecedor_id);
+            $fornecedorId = $conviteVencedor ? (int) $conviteVencedor->fornecedor_id : null;
+
+            if (! $fornecedorId) {
+                throw ValidationException::withMessages([
+                    'cotacao_ids' => ["Não foi possível identificar o fornecedor vencedor da cotação {$cotacao->codigo}."],
+                ]);
+            }
+
+            if ($fornecedorUnicoId === null) {
+                $fornecedorUnicoId = $fornecedorId;
+            } elseif ($fornecedorUnicoId !== $fornecedorId) {
+                throw ValidationException::withMessages([
+                    'cotacao_ids' => ["Todas as cotações consolidadas devem ter o mesmo fornecedor vencedor (divergência em {$cotacao->codigo})."],
+                ]);
+            }
+
+            $propostasPorCotacao[$cotacao->id] = $propostasVencedoras;
+        }
+
+        $primeiraCotacao = $cotacoes->first();
+        $todasPropostas = collect($propostasPorCotacao)->flatten(1);
+
+        return DB::transaction(function () use ($cotacoes, $primeiraCotacao, $fornecedorUnicoId, $propostasPorCotacao, $todasPropostas) {
+            $primeiraProp = $todasPropostas->first();
+            $condicaoId = $todasPropostas->pluck('condicao_pagamento_ofertada_id')->filter()->first()
+                ?? CondicaoPagamento::where('status', true)->orderBy('id')->value('id');
+            $frete = round((float) $todasPropostas->sum('valor_frete'), 2);
+            $prazoEntrega = $todasPropostas->pluck('prazo_entrega')->filter(fn ($p) => $p !== null)->max();
             $exercicioOc = (int) now()->year;
 
             $proximoNumero = $this->nextNumero(
                 'ordem_compra',
                 $exercicioOc,
-                (int) $cotacao->empresa_id,
-                $cotacao->estabelecimento_id ? (int) $cotacao->estabelecimento_id : null,
+                (int) $primeiraCotacao->empresa_id,
+                $primeiraCotacao->estabelecimento_id ? (int) $primeiraCotacao->estabelecimento_id : null,
             );
 
+            $codigosOrigem = $cotacoes->pluck('codigo')->implode(', ');
+            $observacao = $cotacoes->count() > 1
+                ? "Ordem consolidada a partir das cotações: {$codigosOrigem}."
+                : null;
+
             $ordem = OrdemCompra::create([
-                'empresa_id' => $cotacao->empresa_id,
-                'estabelecimento_id' => $cotacao->estabelecimento_id,
+                'empresa_id' => $primeiraCotacao->empresa_id,
+                'estabelecimento_id' => $primeiraCotacao->estabelecimento_id,
                 'exercicio' => $exercicioOc,
                 'numero' => $proximoNumero,
-                'cotacao_id' => $cotacao->id,
-                'solicitacao_produto_id' => $cotacao->solicitacao_produto_id,
-                'fornecedor_id' => $fornecedorId,
-                'comprador_responsavel_id' => $cotacao->comprador_responsavel_id,
+                'cotacao_id' => $primeiraCotacao->id,
+                'solicitacao_produto_id' => $primeiraCotacao->solicitacao_produto_id,
+                'fornecedor_id' => $fornecedorUnicoId,
+                'comprador_responsavel_id' => $primeiraCotacao->comprador_responsavel_id,
                 'condicao_pagamento_id' => $condicaoId,
+                'prazo_entrega' => $prazoEntrega !== null ? (int) $prazoEntrega : null,
                 'valor_frete' => $frete,
+                'observacao' => $observacao,
                 'status' => 'aberto',
                 'data_emissao' => now(),
             ]);
 
-            $subtotalProdutos = 0.0;
-            $totalImpostos = 0.0;
-
-            foreach ($cotacao->itens as $item) {
-                $propItem = $propostasVencedoras->firstWhere('cotacao_item_id', $item->id);
-                $preco = (float) ($propItem?->preco_unitario ?? 0);
-                $qtd = (float) ($item->quantidade_solicitada ?? 1);
-                $subtotal = $preco * $qtd;
-                $aliqIcms = (float) ($propItem?->aliquota_icms ?? 0);
-                $aliqIpi = (float) ($propItem?->aliquota_ipi ?? 0);
-                $imposto = (float) ($propItem?->valor_impostos ?? round($subtotal * (($aliqIcms + $aliqIpi) / 100), 2));
-
-                $subtotalProdutos += $subtotal;
-                $totalImpostos += $imposto;
-
-                OrdemCompraItem::create([
+            foreach ($cotacoes as $cotacao) {
+                DB::table('ordem_compra_cotacao')->insertOrIgnore([
                     'ordem_compra_id' => $ordem->id,
-                    'produto_id' => $item->produto_id,
-                    'quantidade' => $qtd,
-                    'preco_unitario' => $preco,
-                    'aliquota_icms' => $aliqIcms,
-                    'aliquota_ipi' => $aliqIpi,
-                    'valor_impostos' => $imposto,
-                    'cfop' => '1102',
-                    'prazo_entrega' => $propItem?->prazo_entrega ?? $item->prazo_entrega_sugerido,
-                    'condicao_pagamento_confirmada_id' => $condicaoId,
-                    'status' => 'pendente',
+                    'cotacao_id' => $cotacao->id,
+                    'criado_em' => now(),
                 ]);
             }
 
+            $subtotalProdutos = 0.0;
+            $totalImpostos = 0.0;
+
+            foreach ($cotacoes as $cotacao) {
+                $propostasVencedoras = $propostasPorCotacao[$cotacao->id];
+                foreach ($cotacao->itens as $item) {
+                    $propItem = $propostasVencedoras->firstWhere('cotacao_item_id', $item->id);
+                    $preco = (float) ($propItem?->preco_unitario ?? 0);
+                    $qtdDisp = $propItem?->quantidade_disponivel !== null ? (float) $propItem->quantidade_disponivel : null;
+                    $qtd = ($qtdDisp !== null && $qtdDisp > 0) ? $qtdDisp : (float) ($item->quantidade_solicitada ?? 1);
+                    $subtotal = round($preco * $qtd, 2);
+                    $aliqIcms = (float) ($propItem?->aliquota_icms ?? 0);
+                    $aliqIpi = (float) ($propItem?->aliquota_ipi ?? 0);
+                    $imposto = $propItem?->valor_impostos !== null
+                        ? (float) $propItem->valor_impostos
+                        : round($subtotal * (($aliqIcms + $aliqIpi) / 100), 2);
+                    $cfopPadrao = $item->produto?->fiscal?->cfop_codigo ?: '1102';
+
+                    $subtotalProdutos += $subtotal;
+                    $totalImpostos += $imposto;
+
+                    OrdemCompraItem::create([
+                        'ordem_compra_id' => $ordem->id,
+                        'produto_id' => $item->produto_id,
+                        'quantidade' => $qtd,
+                        'preco_unitario' => $preco,
+                        'aliquota_icms' => $aliqIcms,
+                        'aliquota_ipi' => $aliqIpi,
+                        'valor_impostos' => $imposto,
+                        'cfop' => $cfopPadrao,
+                        'complemento' => $cotacoes->count() > 1 ? "Origem: {$cotacao->codigo}" : null,
+                        'prazo_entrega' => $propItem?->prazo_entrega ?? $item->prazo_entrega_sugerido,
+                        'condicao_pagamento_confirmada_id' => $propItem?->condicao_pagamento_ofertada_id ?? $condicaoId,
+                        'status' => 'pendente',
+                    ]);
+                }
+            }
+
             $ordem->update([
-                'valor_produtos' => $subtotalProdutos,
-                'valor_impostos' => $totalImpostos,
+                'valor_produtos' => round($subtotalProdutos, 2),
+                'valor_impostos' => round($totalImpostos, 2),
                 'valor_total' => round($subtotalProdutos + $totalImpostos + $frete, 2),
             ]);
 
             return $ordem;
         });
-
-        return response()->json([
-            'message' => 'Ordem de compra gerada com sucesso!',
-            'data' => $ordem->load(['fornecedor', 'itens.produto']),
-        ]);
     }
 
     public function reenviarConvite(Request $request, int $id, int $fornecedorId): JsonResponse

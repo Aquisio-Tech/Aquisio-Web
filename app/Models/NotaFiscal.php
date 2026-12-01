@@ -141,9 +141,15 @@ class NotaFiscal extends Model
         }
 
         $calculadas = [];
+        $fornecedorNota = $this->relationLoaded('fornecedor') ? $this->fornecedor : $this->fornecedor()->first();
         foreach ($ordens as $oc) {
-            if ((int) $oc->fornecedor_id !== (int) $this->fornecedor_id) {
-                $calculadas[] = 'Fornecedor da NF-e diverge do fornecedor da OC '.$oc->codigo.'.';
+            $fornecedorOc = $oc->relationLoaded('fornecedor') ? $oc->fornecedor : $oc->fornecedor()->first();
+            $mesmoGrupo = $fornecedorNota
+                ? $fornecedorNota->mesmoGrupoEmpresarial($fornecedorOc)
+                : ((int) $oc->fornecedor_id === (int) $this->fornecedor_id);
+
+            if (! $mesmoGrupo) {
+                $calculadas[] = 'Fornecedor da NF-e diverge do fornecedor da OC '.$oc->codigo.' (sem vínculo matriz/filial).';
             }
         }
 
@@ -177,6 +183,16 @@ class NotaFiscal extends Model
     public function calcularDivergenciasContraOrdens(): array
     {
         return $this->calcularDivergencias();
+    }
+
+    public function empresa()
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id', 'id');
+    }
+
+    public function estabelecimento()
+    {
+        return $this->belongsTo(Estabelecimento::class, 'estabelecimento_id', 'id');
     }
 
     public function fornecedor()

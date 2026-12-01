@@ -1,7 +1,12 @@
 import { useState } from 'react'
-import LookupModal from '../LookupModal'
+import LookupModal, { type LookupRow } from '../LookupModal'
 
 type Selecionado = { id: string; display: string; data?: Record<string, unknown> }
+
+export interface OpcoesLookupTravado {
+  filtroObrigatorio?: (row: LookupRow) => boolean
+  avisoFiltroObrigatorio?: string
+}
 
 interface EstadoLookup {
   aberto: boolean
@@ -9,6 +14,7 @@ interface EstadoLookup {
   multi: boolean
   selecionados?: Selecionado[]
   filtrosIniciais?: Record<string, string>
+  opcoesTravadas?: OpcoesLookupTravado
   aoEscolher?: (id: string, display: string, dados?: Record<string, unknown>) => void
   aoEscolherVarios?: (itens: Selecionado[]) => void
 }
@@ -29,6 +35,8 @@ export function useLookupDocumento() {
       isMultiSelect={estado.multi}
       initialSelectedItems={estado.selecionados}
       initialFilterValues={estado.filtrosIniciais}
+      lockedRowFilter={estado.opcoesTravadas?.filtroObrigatorio}
+      lockedFilterNotice={estado.opcoesTravadas?.avisoFiltroObrigatorio}
       onClose={fechar}
       onSelect={(id, display, row) => {
         estado.aoEscolher?.(id, display, row?.data)
@@ -42,14 +50,15 @@ export function useLookupDocumento() {
   ) : null
 
   return {
-    abrirBusca: (entidade: string, aoEscolher: EstadoLookup['aoEscolher'], filtrosIniciais?: Record<string, string>) =>
-      setEstado({ aberto: true, entidade, multi: false, aoEscolher, filtrosIniciais }),
+    abrirBusca: (entidade: string, aoEscolher: EstadoLookup['aoEscolher'], filtrosIniciais?: Record<string, string>, opcoesTravadas?: OpcoesLookupTravado) =>
+      setEstado({ aberto: true, entidade, multi: false, aoEscolher, filtrosIniciais, opcoesTravadas }),
     abrirBuscaVarios: (
       entidade: string,
       selecionados: Selecionado[],
       aoEscolherVarios: EstadoLookup['aoEscolherVarios'],
       filtrosIniciais?: Record<string, string>,
-    ) => setEstado({ aberto: true, entidade, multi: true, selecionados, aoEscolherVarios, filtrosIniciais }),
+      opcoesTravadas?: OpcoesLookupTravado,
+    ) => setEstado({ aberto: true, entidade, multi: true, selecionados, aoEscolherVarios, filtrosIniciais, opcoesTravadas }),
     elemento,
   }
 }

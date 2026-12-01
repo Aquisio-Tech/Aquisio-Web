@@ -72,7 +72,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
             return;
         }
 
-        if (in_array($ordem->status, ['autorizado', 'enviado'], true)) {
+        if ($ordem->status === 'enviado') {
             $ordem->loadMissing('fornecedor');
             if ($ordem->fornecedor && filled($ordem->fornecedor->email)) {
                 try {

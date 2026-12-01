@@ -268,6 +268,8 @@ export const CotacoesService = {
     apiMutate<Cotacao>(`/cotacoes/${id}/definir-vencedor`, 'POST', { fornecedor_id: fornecedorId }),
   gerarOrdemCompra: (id: string | number): Promise<OrdemCompra> =>
     apiMutate<OrdemCompra>(`/cotacoes/${id}/gerar-ordem-compra`, 'POST'),
+  gerarOrdemCompraLote: (cotacaoIds: number[]): Promise<OrdemCompra> =>
+    apiMutate<OrdemCompra>('/cotacoes/gerar-ordem-compra-lote', 'POST', { cotacao_ids: cotacaoIds }),
   reenviarConvite: (id: string | number, fornecedorId: number): Promise<{ message: string; data: { token: string; link: string; full_url: string; fornecedor_id: number; fornecedor_nome: string; numero_envios: number } }> =>
     apiMutate(`/cotacoes/${id}/fornecedores/${fornecedorId}/reenviar-convite`, 'POST'),
 }

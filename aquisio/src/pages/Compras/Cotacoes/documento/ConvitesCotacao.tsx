@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import ConfirmDialog from '../../../../components/ConfirmDialog'
 import StatusPill, { type StatusPillType } from '../../../../components/StatusPill'
-import { AvisoDocumento, ListaFilha } from '../../../../components/DocumentoModal'
+import { AvisoDocumento, ListaFilha, type OpcoesLookupTravado } from '../../../../components/DocumentoModal'
 import { dataHoraBR } from '../../../../components/DocumentoModal/formatos'
 import { reenviarConvite, salvarConvites, type ConviteCotacao, type CotacaoDetalhe } from './cotacaoAdapter'
 
@@ -12,6 +12,7 @@ interface ConvitesCotacaoProps {
     selecionados: { id: string; display: string }[],
     aoEscolher: (itens: { id: string; display: string }[]) => void,
     filtrosIniciais?: Record<string, string>,
+    opcoesTravadas?: OpcoesLookupTravado,
   ) => void
   onAlterado: () => void
 }
@@ -34,11 +35,36 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
   const [copiado, setCopiado] = useState(false)
 
   const convidar = () => {
-    // Preenche inicialmente com a categoria dos produtos vinculados à cotação
-    const categoriasProdutos = Array.from(new Set(doc.itens.map((i) => i.categoria).filter(Boolean)))
-    const filtrosIniciais: Record<string, string> = {}
-    if (categoriasProdutos.length > 0) {
+    if (doc.itens.length === 0) {
+      setErro('Inclua ao menos um item na cotação antes de convidar fornecedores (o filtro obrigatório de categoria depende dos itens).')
+      return
+    }
+
+    // Filtro obrigatório: só fornecedores ativos vinculados às categorias dos produtos da cotação
+    const categoriasProdutos = Array.from(new Set(doc.itens.map((i) => i.categoria?.trim()).filter(Boolean) as string[]))
+    const categoriasSet = new Set(categoriasProdutos.map((c) => c.toLowerCase()))
+    const filtrosIniciais: Record<string, string> = { status: 'ativo' }
+    if (categoriasProdutos.length === 1) {
       filtrosIniciais.categoria = categoriasProdutos[0]
+    }
+
+    const opcoesTravadas: OpcoesLookupTravado = {
+      filtroObrigatorio: (row) => {
+        const statusOk = String(row.data?.status ?? '').toLowerCase() === 'ativo'
+        if (!statusOk) return false
+        if (categoriasSet.size === 0) return true
+        const catsForn: string[] = Array.isArray(row.data?.categorias)
+          ? row.data.categorias.map((c: unknown) => String(c ?? '').trim().toLowerCase())
+          : String(row.data?.categoria ?? '')
+              .split(',')
+              .map((c) => c.trim().toLowerCase())
+              .filter(Boolean)
+        return catsForn.some((c) => categoriasSet.has(c))
+      },
+      avisoFiltroObrigatorio:
+        categoriasProdutos.length > 0
+          ? `Filtro obrigatório ativo: exibindo apenas fornecedores ativos da(s) categoria(s) desta cotação (${categoriasProdutos.join(', ')}).`
+          : 'Exibindo apenas fornecedores ativos.',
     }
 
     abrirBuscaVarios(
@@ -60,6 +86,7 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
         }
       },
       filtrosIniciais,
+      opcoesTravadas,
     )
   }
 

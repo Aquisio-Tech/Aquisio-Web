@@ -189,6 +189,7 @@ export default function LancarItem({ nota, item, contexto, marcarSujo, onVoltar,
                       <span className="doc-cand__ordem">
                         {c.ordemCodigo}, item {c.numeroNaOrdem}
                         {mesmo && <span className="doc-cand__marca">mesmo produto</span>}
+                        {c.vinculoMatrizFilial && <span className="doc-cand__marca">matriz/filial</span>}
                       </span>
                       <span className="doc-cand__produto">{c.produtoNome}</span>
                       <span className="doc-cand__meta doc-num">

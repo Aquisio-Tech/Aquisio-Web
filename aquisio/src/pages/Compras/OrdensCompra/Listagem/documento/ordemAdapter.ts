@@ -135,14 +135,20 @@ export function mapearOrdem(raw: OrdemCompra, lista: CondicaoPagamento[], base?:
   const status = (texto(raw.status) in ROTULO_STATUS_OC ? texto(raw.status) : 'aberto') as StatusOrdem
   const rawAceite = r.aceite_fornecedor ?? b.aceite_fornecedor
   const aceiteFornecedor = rawAceite === null || rawAceite === undefined ? null : Boolean(rawAceite)
+  const cotacoesRaw = Array.isArray(r.cotacoes) ? (r.cotacoes as Raw[]) : Array.isArray(b.cotacoes) ? (b.cotacoes as Raw[]) : []
+  const cotacoesCodigos = cotacoesRaw
+    .map((c) => (c.codigo ? String(c.codigo).replace(/-/g, '') : codigoDocumento('COT', c.numero, c.exercicio, c.data_abertura, c.criado_em)))
+    .filter(Boolean)
+  const cotacaoCodigoInicial = cotacoesCodigos.join(', ')
+
   return {
     id: String(raw.id),
     codigo: raw.codigo ? raw.codigo.replace(/-/g, '') : codigoDocumento('OC', raw.numero, raw.exercicio, r.data_emissao, raw.criado_em),
     status,
     aceiteFornecedor,
     cotacaoId: texto(raw.cotacao_id),
-    // Preenchido em carregarOrdem (o id interno não é o número que o usuário conhece).
-    cotacaoCodigo: '',
+    // Preenchido a partir de r.cotacoes (suporta múltiplas cotações consolidadas) ou fallback em carregarOrdem.
+    cotacaoCodigo: cotacaoCodigoInicial,
     fornecedorId: texto(raw.fornecedor_id),
     fornecedorNome: texto(fornecedor?.razao_social),
     compradorNome: texto(comprador?.nome),
@@ -163,8 +169,8 @@ export async function carregarOrdem(id: string, base?: OrdemCompra | null): Prom
   if (!detalhe.fornecedorNome && detalhe.fornecedorId) {
     detalhe.fornecedorNome = await FornecedoresService.getById(detalhe.fornecedorId).then((f) => f.razao_social).catch(() => '')
   }
-  // Mostra o número padronizado sem hífen da cotação de origem (COT20260040), não o id interno.
-  if (detalhe.cotacaoId) {
+  // Mostra o número padronizado sem hífen da cotação de origem (COT20260040), quando ainda não veio em r.cotacoes.
+  if (detalhe.cotacaoId && !detalhe.cotacaoCodigo) {
     detalhe.cotacaoCodigo = await CotacoesService.getById(detalhe.cotacaoId)
       .then((c) => (c.codigo ? c.codigo.replace(/-/g, '') : codigoDocumento('COT', c.numero, c.exercicio, c.data_abertura, c.criado_em)))
       .catch(() => detalhe.cotacaoCodigo)

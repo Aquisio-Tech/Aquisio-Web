@@ -44,7 +44,8 @@ export default function ComparacaoModal({
       const imp = Number(p.valor_impostos ?? sub * (aliqIpi / 100))
       const desconto = Number(p.valor_desconto ?? 0)
       const frete = Number(p.valor_frete ?? 0)
-      return acc + sub + imp - desconto + frete
+      const taxas = Number(p.taxas_adicionais ?? 0)
+      return acc + sub + imp - desconto + frete + taxas
     }, 0)
     const isVencedor = propostasFornecedor.some((p) => p.vencedora === 1 || p.vencedora === true)
 

@@ -9,7 +9,6 @@ use App\Models\NotaFiscalItem;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\Produto;
-use App\Models\SolicitacaoProduto;
 use App\Models\Usuario;
 use App\Services\OrdemCompraPdfService;
 use App\Support\CodigoPadrao;
@@ -41,6 +40,7 @@ class OrdemCompraController extends BaseApiController
             'compradorResponsavel',
             'aprovador',
             'cotacao:id,numero,exercicio,data_abertura,criado_em',
+            'cotacoes:id,numero,exercicio,data_abertura,criado_em',
             'solicitacaoProduto:id,numero,exercicio,criado_em',
             'transportadora',
             'itens.produto',
@@ -161,12 +161,8 @@ class OrdemCompraController extends BaseApiController
 
         $empresaId = app(EmpresaContext::class)->empresaId();
 
-        if (! $isUpdate && empty($data['solicitacao_produto_id'])) {
-            $data['solicitacao_produto_id'] = SolicitacaoProduto::where('empresa_id', $empresaId)->first()?->id ?? 1;
-        }
-
         if (! $isUpdate && empty($data['comprador_responsavel_id'])) {
-            $data['comprador_responsavel_id'] = auth()->id() ?? Usuario::where('empresa_id', $empresaId)->first()?->id ?? 1;
+            $data['comprador_responsavel_id'] = auth()->id() ?? Usuario::where('empresa_id', $empresaId)->where('status', true)->first()?->id;
         }
 
         if (empty($data['fornecedor_id']) && ! empty($data['fornecedor'])) {
@@ -178,11 +174,7 @@ class OrdemCompraController extends BaseApiController
                 ->first();
             if ($forn) {
                 $data['fornecedor_id'] = $forn->id;
-            } else {
-                $data['fornecedor_id'] = Fornecedor::where('empresa_id', $empresaId)->first()?->id ?? 1;
             }
-        } elseif (! $isUpdate && empty($data['fornecedor_id'])) {
-            $data['fornecedor_id'] = Fornecedor::where('empresa_id', $empresaId)->first()?->id ?? 1;
         }
 
         // Herança automática da Cotação Vencedora quando cotacao_id for informado
@@ -245,15 +237,24 @@ class OrdemCompraController extends BaseApiController
             }
         }
 
+        if (! $isUpdate && empty($data['fornecedor_id'])) {
+            throw ValidationException::withMessages([
+                'fornecedor_id' => ['Informe um fornecedor válido para emitir a ordem de compra.'],
+            ]);
+        }
+
         if (empty($data['condicao_pagamento_id']) && ! empty($data['condicao_pagamento'])) {
             $cp = CondicaoPagamento::where('descricao', $data['condicao_pagamento'])->first();
             if ($cp) {
                 $data['condicao_pagamento_id'] = $cp->id;
-            } else {
-                $data['condicao_pagamento_id'] = CondicaoPagamento::first()?->id ?? 1;
             }
-        } elseif (! $isUpdate && empty($data['condicao_pagamento_id'])) {
-            $data['condicao_pagamento_id'] = CondicaoPagamento::first()?->id ?? 1;
+        }
+        if (! $isUpdate && empty($data['condicao_pagamento_id'])) {
+            $data['condicao_pagamento_id'] = CondicaoPagamento::query()
+                ->where(fn ($q) => $q->whereNull('empresa_id')->orWhere('empresa_id', $empresaId))
+                ->where('status', true)
+                ->orderBy('id')
+                ->value('id') ?? CondicaoPagamento::orderBy('id')->value('id');
         }
 
         if (isset($data['aceite_fornecedor']) && is_string($data['aceite_fornecedor'])) {
@@ -277,6 +278,13 @@ class OrdemCompraController extends BaseApiController
 
     protected function afterStore(Model $record, Request $request): void
     {
+        if (! empty($record->cotacao_id)) {
+            DB::table('ordem_compra_cotacao')->insertOrIgnore([
+                'ordem_compra_id' => $record->id,
+                'cotacao_id' => (int) $record->cotacao_id,
+                'criado_em' => now(),
+            ]);
+        }
         $this->replaceItens($record, (array) $request->input('itens', []));
         parent::afterStore($record, $request);
     }
@@ -375,6 +383,7 @@ class OrdemCompraController extends BaseApiController
             'modalidadeFrete',
             'transportadora',
             'cotacao:id,numero,exercicio,data_abertura,criado_em',
+            'cotacoes:id,numero,exercicio,data_abertura,criado_em',
             'solicitacaoProduto:id,numero,exercicio,criado_em',
         ]);
 

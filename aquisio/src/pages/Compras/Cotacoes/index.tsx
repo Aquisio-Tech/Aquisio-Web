@@ -7,6 +7,7 @@ import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
+import Modal from '../../../components/Modal'
 import { CotacoesService } from '../../../services/apiServices'
 import { mapCotacaoToView, type CotacaoView as Cotacao } from '../../../services/viewMappers'
 import ComparacaoModal from './components/ComparacaoModal'
@@ -40,6 +41,10 @@ function Cotacoes() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [abertura, setAbertura] = useState<AberturaCotacao | null>(null)
   const [comparacao, setComparacao] = useState<Cotacao | null>(null)
+  const [consolidarOpen, setConsolidarOpen] = useState(false)
+  const [consolidarFornecedorId, setConsolidarFornecedorId] = useState<number | null>(null)
+  const [consolidarIds, setConsolidarIds] = useState<number[]>([])
+  const [consolidando, setConsolidando] = useState(false)
   const [lookupState, setLookupState] = useState<{ open: boolean; entity: string; cb?: (id: string, display: string) => void }>({
     open: false,
     entity: '',
@@ -114,10 +119,51 @@ function Cotacoes() {
     try {
       // Endpoint próprio da cotação: copia itens, preços e prazos da proposta vencedora.
       const ordem = await CotacoesService.gerarOrdemCompra(cotacao.id)
-      toast.success(`Ordem de compra #${ordem.numero ?? ordem.id} gerada.`, { id: toastId })
+      const codigoOc = ordem.codigo ? ordem.codigo.replace(/-/g, '') : formatSystemCode('ordens', ordem)
+      toast.success(`Ordem de compra ${codigoOc} gerada.`, { id: toastId })
       await loadData()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erro ao gerar a ordem de compra.', { id: toastId })
+    }
+  }
+
+  // Grupos de 2+ cotações com o MESMO fornecedor vencedor ainda sem Ordem de Compra
+  const gruposConsolidaveis = useMemo(() => {
+    const mapa = new Map<number, { fornecedorId: number; fornecedorNome: string; cotacoes: Cotacao[] }>()
+    for (const c of dbRows) {
+      if (!c.vencedorId || c.ordemCompraId || c.status === 'Cancelada') continue
+      const atual = mapa.get(c.vencedorId) ?? { fornecedorId: c.vencedorId, fornecedorNome: c.vencedor, cotacoes: [] }
+      atual.cotacoes.push(c)
+      mapa.set(c.vencedorId, atual)
+    }
+    return Array.from(mapa.values()).filter((g) => g.cotacoes.length >= 2)
+  }, [dbRows])
+
+  const abrirModalConsolidacao = () => {
+    const primeiro = gruposConsolidaveis[0]
+    if (!primeiro) return
+    setConsolidarFornecedorId(primeiro.fornecedorId)
+    setConsolidarIds(primeiro.cotacoes.map((c) => Number(c.id)))
+    setConsolidarOpen(true)
+  }
+
+  const confirmarConsolidacao = async () => {
+    if (consolidarIds.length < 2) {
+      toast.error('Selecione pelo menos 2 cotações do mesmo fornecedor para consolidar.')
+      return
+    }
+    setConsolidando(true)
+    const toastId = toast.loading('Consolidando cotações em uma única Ordem de Compra...')
+    try {
+      const ordem = await CotacoesService.gerarOrdemCompraLote(consolidarIds)
+      const codigoOc = ordem.codigo ? ordem.codigo.replace(/-/g, '') : formatSystemCode('ordens', ordem)
+      toast.success(`Ordem de compra consolidada ${codigoOc} gerada com ${consolidarIds.length} cotações.`, { id: toastId })
+      setConsolidarOpen(false)
+      await loadData()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao consolidar cotações em OC.', { id: toastId })
+    } finally {
+      setConsolidando(false)
     }
   }
 
@@ -173,6 +219,31 @@ function Cotacoes() {
         count={filtered.length}
       />
 
+      {gruposConsolidaveis.length > 0 && (
+        <div
+          style={{
+            margin: '10px 0 12px',
+            padding: '10px 14px',
+            border: '1px solid var(--color-info-border, #bfdbfe)',
+            borderRadius: 'var(--radius-control)',
+            background: 'var(--color-info-surface, #eff6ff)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+            fontSize: '13px',
+          }}
+        >
+          <span style={{ color: 'var(--color-text)' }}>
+            Há <strong>{gruposConsolidaveis.reduce((s, g) => s + g.cotacoes.length, 0)} cotações</strong> com mesmo fornecedor vencedor prontas para consolidar em uma única Ordem de Compra.
+          </span>
+          <button type="button" className="btn-primary" onClick={abrirModalConsolidacao}>
+            Consolidar Cotações em OC
+          </button>
+        </div>
+      )}
+
       {loadError && (
         <div role="alert" style={{ margin: '12px 0', padding: '12px 16px', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-error-surface)', color: 'var(--color-error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <span>Não foi possível carregar as cotações: {loadError}</span>
@@ -209,7 +280,99 @@ function Cotacoes() {
         onComparar={(id) => void abrirComparacao(id)}
       />
 
-      <ComparacaoModal isOpen={comparacao !== null} onClose={() => setComparacao(null)} cotacao={comparacao} />
+      <ComparacaoModal
+        isOpen={comparacao !== null}
+        onClose={() => setComparacao(null)}
+        cotacao={comparacao}
+        onWinnerUpdated={() => {
+          void loadData()
+          if (comparacao) void abrirComparacao(comparacao.id)
+        }}
+        onGerarOrdemCompra={(cot) => {
+          void handleGerarOrdemCompra(cot)
+          setComparacao(null)
+        }}
+      />
+
+      <Modal
+        isOpen={consolidarOpen}
+        onClose={() => setConsolidarOpen(false)}
+        icon={IconeOrdensCompra}
+        title="Consolidar Cotações em Ordem de Compra"
+        primaryLabel={consolidando ? 'Consolidando...' : `Gerar OC Consolidada (${consolidarIds.length})`}
+        onPrimary={() => void confirmarConsolidacao()}
+        secondaryLabel="Cancelar"
+        onSecondary={() => setConsolidarOpen(false)}
+        isLoading={consolidando}
+        width="680px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {gruposConsolidaveis.length > 1 && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {gruposConsolidaveis.map((g) => (
+                <button
+                  key={g.fornecedorId}
+                  type="button"
+                  className={consolidarFornecedorId === g.fornecedorId ? 'btn-primary' : 'btn-secondary'}
+                  onClick={() => {
+                    setConsolidarFornecedorId(g.fornecedorId)
+                    setConsolidarIds(g.cotacoes.map((c) => Number(c.id)))
+                  }}
+                >
+                  {g.fornecedorNome} ({g.cotacoes.length})
+                </button>
+              ))}
+            </div>
+          )}
+          {(() => {
+            const grupo = gruposConsolidaveis.find((g) => g.fornecedorId === consolidarFornecedorId) ?? gruposConsolidaveis[0]
+            if (!grupo) return null
+            return (
+              <div>
+                <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+                  Selecione as cotações vencidas por <strong>{grupo.fornecedorNome}</strong> que deseja agrupar na mesma Ordem de Compra:
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {grupo.cotacoes.map((c) => {
+                    const numId = Number(c.id)
+                    const checked = consolidarIds.includes(numId)
+                    return (
+                      <label
+                        key={c.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: '10px 12px',
+                          border: '1px solid var(--color-border)',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setConsolidarIds((prev) => (prev.includes(numId) ? prev.filter((x) => x !== numId) : [...prev, numId]))
+                            }
+                          />
+                          <strong>{c.codigo}</strong>
+                          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                            {c.totalItens ?? 0} item(ns) · {c.periodo}
+                          </span>
+                        </span>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-primary)' }}>{c.vencedor}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })()}
+        </div>
+      </Modal>
 
       {lookupState.open && (
         <LookupModal

@@ -121,10 +121,12 @@ class OrdemCompraPdfService
             'modalidadeFrete',
             'transportadora',
             'cotacao',
+            'cotacoes',
             'solicitacaoProduto',
             'empresa',
             'estabelecimento.endereco',
             'itens.produto.unidadeMedida',
+            'itens.produto.fiscal',
             'itens.condicaoPagamentoConfirmada',
         ]);
     }
@@ -205,6 +207,19 @@ class OrdemCompraPdfService
                 $wrappedNome = $this->wrapTextToWidth($nomeProduto, 'F1', 8.0, 184.0);
 
                 $metaParts = [];
+                $ncmItem = $produto?->ncm ?? null;
+                if (filled($ncmItem)) {
+                    $metaParts[] = 'NCM: '.trim((string) $ncmItem);
+                }
+                if (filled($item->cfop)) {
+                    $metaParts[] = 'CFOP: '.trim((string) $item->cfop);
+                }
+                if ((float) ($item->aliquota_icms ?? 0) > 0) {
+                    $metaParts[] = 'ICMS: '.number_format((float) $item->aliquota_icms, 1, ',', '.').'%';
+                }
+                if ((float) ($item->aliquota_ipi ?? 0) > 0) {
+                    $metaParts[] = 'IPI: '.number_format((float) $item->aliquota_ipi, 1, ',', '.').'%';
+                }
                 if (filled($item->complemento)) {
                     $metaParts[] = trim((string) $item->complemento);
                 }
@@ -495,6 +510,7 @@ class OrdemCompraPdfService
         $frete = $this->relationValue($ordem, 'modalidadeFrete');
         $transportadora = $this->relationValue($ordem, 'transportadora');
         $cotacao = $this->relationValue($ordem, 'cotacao');
+        $cotacoes = $this->relationValue($ordem, 'cotacoes');
         $solicitacao = $this->relationValue($ordem, 'solicitacaoProduto');
 
         $emissao = $ordem->data_emissao ? $ordem->data_emissao->format('d/m/Y') : now()->format('d/m/Y');
@@ -506,8 +522,10 @@ class OrdemCompraPdfService
             ? (($transportadora?->codigo ? $transportadora->codigo.' - ' : '').$transportadoraNome)
             : '-';
 
-        $origem = 'Compra direta';
-        if ($cotacao && $cotacao->numero) {
+        $origem = 'Compra direta (manual)';
+        if ($cotacoes && $cotacoes->count() > 1) {
+            $origem = 'Cotações '.$cotacoes->pluck('codigo')->implode(', ');
+        } elseif ($cotacao && $cotacao->numero) {
             $origem = 'Cotação '.$cotacao->codigo;
         } elseif ($solicitacao && $solicitacao->numero) {
             $origem = 'Solicitação '.$solicitacao->codigo;
