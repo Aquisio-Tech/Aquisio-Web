@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\FcmService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Notificacao extends Model
 {
@@ -29,6 +31,13 @@ class Notificacao extends Model
     const UPDATED_AT = 'modificado_em';
 
     const DELETED_AT = 'deletado_em';
+
+    protected static function booted(): void
+    {
+        static::created(function (Notificacao $notificacao): void {
+            DB::afterCommit(fn () => app(FcmService::class)->enviarNotificacao($notificacao));
+        });
+    }
 
     public function casts(): array
     {
