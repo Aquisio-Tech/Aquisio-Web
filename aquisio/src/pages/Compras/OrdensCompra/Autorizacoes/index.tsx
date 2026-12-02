@@ -110,9 +110,13 @@ function OrdensCompraAutorizacoes() {
   }
 
   const filtered = useMemo(() => {
-    // Somente Emitida aparece na fila de autorização
+    // Somente Emitida e com ao menos 1 produto ativo aparece na fila de autorização
     const allRowsAsDataTableRow: DataTableRow[] = dbRows
-      .filter(oc => oc.status === 'Aberto')
+      .filter((oc) => {
+        if (oc.status !== 'Aberto') return false
+        const itens = (oc.rawOrdem?.itens ?? oc.itens ?? []) as Array<{ status?: string }>
+        return itens.some((i) => i?.status !== 'cancelado')
+      })
       .map(oc => {
       return {
         id: oc.id,

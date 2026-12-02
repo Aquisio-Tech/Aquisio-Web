@@ -84,13 +84,18 @@ function ComprasAutorizacoes() {
     await loadData()
   }
 
+  const temItensAtivos = (oc: OrdemCompra) =>
+    ((oc.rawOrdem?.itens ?? oc.itens ?? []) as Array<{ status?: string }>).some((i) => i?.status !== 'cancelado')
+
   const handleAutorizarSelecionadas = () => {
     if (selectedIds.length === 0) {
       setFeedbackMsg({ text: 'Selecione pelo menos uma ordem de compra para autorizar.', type: 'error' })
       return
     }
 
-    const ocsParaAutorizar = dbRows.filter((oc) => selectedIds.includes(oc.id) && oc.status.toLowerCase() === 'aberto')
+    const ocsParaAutorizar = dbRows.filter(
+      (oc) => selectedIds.includes(oc.id) && oc.status.toLowerCase() === 'aberto' && temItensAtivos(oc),
+    )
 
     if (ocsParaAutorizar.length === 0) {
       setFeedbackMsg({ text: 'Nenhuma das ordens selecionadas está com status Aberto para autorização.', type: 'error' })
@@ -125,7 +130,7 @@ function ComprasAutorizacoes() {
 
   const filtered = useMemo(() => {
     const allRowsAsDataTableRow: DataTableRow[] = dbRows
-      .filter((oc) => oc.status.toLowerCase() === 'aberto')
+      .filter((oc) => oc.status.toLowerCase() === 'aberto' && temItensAtivos(oc))
       .map((oc) => {
         const variant: any = 'warning'
 

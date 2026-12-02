@@ -28,6 +28,7 @@ const STATUS: Record<string, { rotulo: string; tipo: StatusPillType }> = {
 /** Convites da cotação (RF10): quem foi chamado, se abriu o link, se respondeu, quantas vezes recebeu. */
 export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: ConvitesCotacaoProps) {
   const aberta = doc.status === 'aberto'
+  const semItens = doc.itens.length === 0
   const [removendo, setRemovendo] = useState<ConviteCotacao[] | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -91,6 +92,10 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
   }
 
   const reenviar = async (convite: ConviteCotacao) => {
+    if (semItens) {
+      setErro('Inclua ao menos um produto na cotação antes de enviar o convite ao fornecedor.')
+      return
+    }
     setOcupado(true)
     setErro(null)
     setCopiado(false)
@@ -138,6 +143,11 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
   return (
     <>
       {!aberta && <AvisoDocumento tipo="aviso">A cotação não está aberta: não dá para convidar nem reenviar links.</AvisoDocumento>}
+      {aberta && semItens && (
+        <AvisoDocumento tipo="aviso">
+          Inclua ao menos um produto na cotação antes de convidar ou enviar o link para os fornecedores.
+        </AvisoDocumento>
+      )}
       {erro && (
         <AvisoDocumento tipo="erro" titulo="Nada mudou.">
           {erro}
@@ -167,7 +177,7 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
         descreverLinha={(c) => `convite de ${c.nome}`}
         ferramentas={
           aberta && (
-            <button type="button" className="btn-primary" onClick={convidar} disabled={ocupado}>
+            <button type="button" className="btn-primary" onClick={convidar} disabled={ocupado || semItens}>
               Convidar fornecedores
             </button>
           )
@@ -197,15 +207,19 @@ export default function ConvitesCotacao({ doc, abrirBuscaVarios, onAlterado }: C
           { chave: 'envios', titulo: 'Reenvios', alinhar: 'right', render: (c) => c.envios },
         ]}
         acoesLinha={[
-          { rotulo: 'Reenviar link', altera: true, onClick: (c) => void reenviar(c) },
+          { rotulo: 'Reenviar link', altera: true, visivel: () => !semItens, onClick: (c) => void reenviar(c) },
           { rotulo: 'Remover', destrutiva: true, onClick: (c) => setRemovendo([c]) },
         ]}
         acoesLote={[{ rotulo: 'Remover convites', destrutiva: true, onClick: (ids) => setRemovendo(doc.convites.filter((c) => ids.includes(String(c.fornecedorId)))) }]}
         vazio={
           aberta ? (
             <div className="doc-vazio-acao">
-              <p>Ninguém foi convidado ainda. Cada fornecedor recebe um link individual por e-mail.</p>
-              <button type="button" className="btn-primary" onClick={convidar}>
+              <p>
+                {semItens
+                  ? 'Inclua ao menos um produto na cotação para liberar o envio de convites aos fornecedores.'
+                  : 'Ninguém foi convidado ainda. Cada fornecedor recebe um link individual por e-mail.'}
+              </p>
+              <button type="button" className="btn-primary" onClick={convidar} disabled={semItens}>
                 Convidar fornecedores
               </button>
             </div>
