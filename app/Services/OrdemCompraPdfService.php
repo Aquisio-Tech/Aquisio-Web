@@ -286,7 +286,7 @@ class OrdemCompraPdfService
         $exercicio = (string) ($ordem->exercicio ?: now()->year);
 
         $h = 34.0;
-        $rightBoxW = 96.0;
+        $rightBoxW = 104.0;
         $leftW = self::CONTENT_WIDTH - $rightBoxW;
 
         $this->box($stream, self::MARGIN_X, $y - 16.0, $leftW, 16.0, self::COLOR_WHITE);
@@ -296,7 +296,7 @@ class OrdemCompraPdfService
             5.6,
             self::MARGIN_X + 3.0,
             $y - 6.5,
-            $this->fit("RECEBEMOS DE {$empNome} A ORDEM DE COMPRA {$codigoOc} PARA FORNECIMENTO DE {$fornNome}", 108),
+            $this->fit("RECEBEMOS DE {$empNome} A ORDEM DE COMPRA {$codigoOc} PARA FORNECIMENTO DE {$fornNome}", 104),
             self::COLOR_DARK
         );
         $this->text(
@@ -318,9 +318,9 @@ class OrdemCompraPdfService
 
         $rx = self::MARGIN_X + $leftW;
         $this->box($stream, $rx, $y - $h, $rightBoxW, $h, self::COLOR_WHITE);
-        $this->centerText($stream, 'F2', 8.5, $rx + $rightBoxW / 2, $y - 10.5, 'ORDEM DE COMPRA', self::COLOR_PRIMARY);
-        $this->centerText($stream, 'F2', 7.8, $rx + $rightBoxW / 2, $y - 21.0, $codigoOc);
-        $this->centerText($stream, 'F1', 6.6, $rx + $rightBoxW / 2, $y - 30.0, "EXERCÍCIO {$exercicio}", self::COLOR_MUTED);
+        $this->centerText($stream, 'F2', 8.0, $rx + $rightBoxW / 2, $y - 10.5, 'ORDEM DE COMPRA', self::COLOR_PRIMARY);
+        $this->centerText($stream, 'F2', 7.6, $rx + $rightBoxW / 2, $y - 21.0, $codigoOc);
+        $this->centerText($stream, 'F1', 6.5, $rx + $rightBoxW / 2, $y - 30.0, "EXERCÍCIO {$exercicio}", self::COLOR_MUTED);
 
         $dashY = $y - $h - 5.0;
         $stream .= sprintf("0.35 0.35 0.35 RG 0.5 w [3 2] 0 d %.2F %.2F m %.2F %.2F l S [] 0 d\n", self::MARGIN_X, $dashY, self::MARGIN_X + self::CONTENT_WIDTH, $dashY);
@@ -343,11 +343,18 @@ class OrdemCompraPdfService
         $estabTipo = $estab ? ($estab->matriz ? 'MATRIZ' : 'FILIAL') : 'MATRIZ';
         $estabCnpj = $this->formatDocument((string) ($estab?->cnpj ?: $empresa?->cnpj ?: ''));
         $razaoEmp = strtoupper((string) ($empresa?->razao_social ?: $empresa?->nome_fantasia ?: 'AQUISIO'));
-        $estabTitulo = $estab ? strtoupper("{$estab->codigo} - {$estab->nome} ({$estabTipo})") : 'MATRIZ';
+        if ($estab) {
+            $codE = mb_strtoupper(trim((string) $estab->codigo));
+            $nomE = mb_strtoupper(trim((string) $estab->nome));
+            $baseEstab = ($codE !== '' && $codE !== $nomE) ? "{$codE} - {$nomE}" : ($nomE ?: $codE);
+            $estabTitulo = str_contains($baseEstab, $estabTipo) ? $baseEstab : "{$baseEstab} ({$estabTipo})";
+        } else {
+            $estabTitulo = 'MATRIZ';
+        }
 
         $h = 84.0;
-        $col1W = 230.0;
-        $col2W = 108.0;
+        $col1W = 222.0;
+        $col2W = 118.0;
         $col3W = self::CONTENT_WIDTH - $col1W - $col2W;
 
         $x1 = self::MARGIN_X;
@@ -359,28 +366,28 @@ class OrdemCompraPdfService
         $this->text($stream, 'F2', 5.2, $x1 + 3.0, $y - 7.0, 'IDENTIFICAÇÃO DO CONTRATANTE / COMPRADOR', self::COLOR_MUTED);
 
         $this->drawBrandMark($stream, $x1 + 6.0, $y - 34.0, 22.0);
-        $this->text($stream, 'F2', 9.0, $x1 + 33.0, $y - 20.5, $this->fit($razaoEmp, 31), self::COLOR_PRIMARY);
-        $this->text($stream, 'F2', 6.8, $x1 + 33.0, $y - 30.0, $this->fit($estabTitulo, 36), self::COLOR_DARK);
+        $this->text($stream, 'F2', 8.8, $x1 + 33.0, $y - 20.5, $this->fit($razaoEmp, 30), self::COLOR_PRIMARY);
+        $this->text($stream, 'F2', 6.8, $x1 + 33.0, $y - 30.0, $this->fit($estabTitulo, 35), self::COLOR_DARK);
 
         $endLinha1 = $estabEnd ? trim(implode(', ', array_filter([$estabEnd->logradouro ?? '', $estabEnd->numero ?? '', $estabEnd->bairro ?? '']))) : '';
         $endLinha2 = $estabEnd ? trim(implode(' - ', array_filter([
             trim(implode('/', array_filter([$estabEnd->cidade ?? '', $estabEnd->estado ?? '']))),
             filled($estabEnd->cep ?? null) ? 'CEP: '.$this->formatCep((string) $estabEnd->cep) : '',
         ]))) : '';
-        $this->text($stream, 'F1', 6.4, $x1 + 6.0, $y - 47.0, $this->fit($endLinha1 ?: 'Unidade faturadora e de recebimento', 48), self::COLOR_DARK);
-        $this->text($stream, 'F1', 6.4, $x1 + 6.0, $y - 57.0, $this->fit($endLinha2 ?: 'Cadastro corporativo AQUISIO', 48), self::COLOR_DARK);
+        $this->text($stream, 'F1', 6.4, $x1 + 6.0, $y - 47.0, $this->fit($endLinha1 ?: 'Unidade faturadora e de recebimento', 46), self::COLOR_DARK);
+        $this->text($stream, 'F1', 6.4, $x1 + 6.0, $y - 57.0, $this->fit($endLinha2 ?: 'Cadastro corporativo AQUISIO', 46), self::COLOR_DARK);
         $this->text($stream, 'F2', 6.5, $x1 + 6.0, $y - 70.0, 'CNPJ: '.($estabCnpj ?: '-'), self::COLOR_BLACK);
 
         // Coluna 2: DOCUMENTO OFICIAL ORDEM DE COMPRA
         $isCotacao = ($cotacao !== null) || ($cotacoes && $cotacoes->isNotEmpty());
         $this->box($stream, $x2, $y - $h, $col2W, $h, self::COLOR_WHITE);
-        $this->centerText($stream, 'F2', 9.2, $x2 + $col2W / 2, $y - 12.5, 'ORDEM DE COMPRA', self::COLOR_PRIMARY);
+        $this->centerText($stream, 'F2', 8.6, $x2 + $col2W / 2, $y - 12.5, 'ORDEM DE COMPRA', self::COLOR_PRIMARY);
         $this->centerText($stream, 'F1', 5.6, $x2 + $col2W / 2, $y - 20.5, 'Documento Auxiliar de');
         $this->centerText($stream, 'F1', 5.6, $x2 + $col2W / 2, $y - 27.5, 'Compra Corporativa');
         $this->text($stream, 'F1', 5.8, $x2 + 6.0, $y - 39.5, '0 - VIA COTAÇÃO', self::COLOR_BLACK);
         $this->text($stream, 'F1', 5.8, $x2 + 6.0, $y - 47.5, '1 - COMPRA DIRETA', self::COLOR_BLACK);
-        $this->box($stream, $x2 + 82.0, $y - 50.0, 18.0, 15.0, self::COLOR_WHITE);
-        $this->centerText($stream, 'F2', 9.0, $x2 + 91.0, $y - 45.5, $isCotacao ? '0' : '1');
+        $this->box($stream, $x2 + $col2W - 26.0, $y - 50.0, 18.0, 15.0, self::COLOR_WHITE);
+        $this->centerText($stream, 'F2', 9.0, $x2 + $col2W - 17.0, $y - 45.5, $isCotacao ? '0' : '1');
         $this->centerText($stream, 'F2', 7.8, $x2 + $col2W / 2, $y - 62.0, "Nº {$codigoOc}");
         $this->centerText($stream, 'F2', 6.8, $x2 + $col2W / 2, $y - 71.0, "EXERCÍCIO {$exercicio}");
         $this->centerText($stream, 'F1', 6.4, $x2 + $col2W / 2, $y - 79.5, '__FOLHA_PLACEHOLDER__');
@@ -415,7 +422,7 @@ class OrdemCompraPdfService
 
         $this->box($stream, $x3, $y - $h, $col3W, 26.0, self::COLOR_WHITE);
         $this->text($stream, 'F2', 5.0, $x3 + 3.0, $y - 64.5, 'RASTREABILIDADE / DOCUMENTO DE ORIGEM', self::COLOR_MUTED);
-        $this->centerText($stream, 'F2', 6.6, $x3 + $col3W / 2, $y - 73.5, $this->fit($origem, 36), self::COLOR_BLACK);
+        $this->centerText($stream, 'F2', 6.4, $x3 + $col3W / 2, $y - 73.5, $this->fit($origem, 46), self::COLOR_BLACK);
         $this->centerText($stream, 'F1', 5.5, $x3 + $col3W / 2, $y - 80.5, 'Emitido via AQUISIO · Gestão de Suprimentos', self::COLOR_MUTED);
 
         $y -= $h;
@@ -544,16 +551,16 @@ class OrdemCompraPdfService
     {
         return [
             ['label' => 'CÓD. PROD.', 'w' => 46.0, 'align' => 'L'],
-            ['label' => 'DESCRIÇÃO DO PRODUTO / SERVIÇO', 'w' => 190.28, 'align' => 'L'],
+            ['label' => 'DESCRIÇÃO DO PRODUTO / SERVIÇO', 'w' => 182.28, 'align' => 'L'],
             ['label' => 'NCM', 'w' => 38.0, 'align' => 'C'],
             ['label' => 'CFOP', 'w' => 26.0, 'align' => 'C'],
             ['label' => 'UN', 'w' => 22.0, 'align' => 'C'],
             ['label' => 'QTD', 'w' => 38.0, 'align' => 'R'],
             ['label' => 'V. UNIT.', 'w' => 46.0, 'align' => 'R'],
-            ['label' => 'IMPOSTOS', 'w' => 43.0, 'align' => 'R'],
+            ['label' => 'IMPOSTOS', 'w' => 47.0, 'align' => 'R'],
             ['label' => 'V. TOTAL', 'w' => 54.0, 'align' => 'R'],
-            ['label' => 'ICMS%', 'w' => 26.0, 'align' => 'R'],
-            ['label' => 'IPI%', 'w' => 26.0, 'align' => 'R'],
+            ['label' => 'ICMS%', 'w' => 28.0, 'align' => 'R'],
+            ['label' => 'IPI%', 'w' => 28.0, 'align' => 'R'],
         ];
     }
 
@@ -618,7 +625,7 @@ class OrdemCompraPdfService
         $sigs = [
             ['COMPRADOR RESPONSÁVEL', (string) ($comprador?->nome ?: 'Setor de Compras')],
             ['AUTORIZADO POR (GERÊNCIA)', (string) ($aprovador?->nome ?: 'Gerência / Diretoria')],
-            ['FORNECEDOR (CARIMBO / ACEITE)', (string) ($fornecedor?->nome_fantasia ?: $fornecedor?->razao_social ?: 'Fornecedor')],
+            ['FORNECEDOR (CARIMBO / ACEITE)', (string) ($fornecedor?->razao_social ?: $fornecedor?->nome_fantasia ?: 'Fornecedor')],
         ];
 
         foreach ($sigs as $idx => [$titulo, $nome]) {
@@ -626,7 +633,7 @@ class OrdemCompraPdfService
             $this->box($stream, $sx, $y - $sigH, $sigW, $sigH, self::COLOR_WHITE);
             $this->text($stream, 'F2', 4.9, $sx + 3.0, $y - 6.5, $titulo, self::COLOR_MUTED);
             $this->line($stream, $sx + 10.0, $y - 20.0, $sx + $sigW - 10.0, $y - 20.0, 0.45);
-            $this->centerText($stream, 'F1', 6.2, $sx + $sigW / 2, $y - 27.0, $this->fit($nome, 32), self::COLOR_DARK);
+            $this->centerText($stream, 'F1', 6.0, $sx + $sigW / 2, $y - 27.0, $this->fit($nome, 40), self::COLOR_DARK);
         }
     }
 
@@ -936,11 +943,35 @@ class OrdemCompraPdfService
     }
 
     /**
+     * Estima largura em pontos para Helvetica / Helvetica-Bold considerando glifos maiúsculos, largos e estreitos.
+     */
+    private function estimateTextWidth(string $txt, string $font, float $size): float
+    {
+        $bold = $font === 'F2';
+        $sum = 0.0;
+        foreach (mb_str_split($txt) as $ch) {
+            if ($ch === ' ' || $ch === 'i' || $ch === 'l' || $ch === 'j' || $ch === 'I' || $ch === '.' || $ch === ',' || $ch === ':' || $ch === ';' || $ch === '!' || $ch === '|' || $ch === '/' || $ch === "'") {
+                $sum += $bold ? 0.30 : 0.28;
+            } elseif ($ch === 'f' || $ch === 'r' || $ch === 't' || $ch === '-' || $ch === '(' || $ch === ')') {
+                $sum += $bold ? 0.38 : 0.35;
+            } elseif ($ch === 'W' || $ch === 'M' || $ch === 'w' || $ch === 'm' || $ch === '%' || $ch === '@') {
+                $sum += $bold ? 0.90 : 0.85;
+            } elseif (preg_match('/^[A-ZÀÁÂÃÉÊÍÓÔÕÚÜÇ]$/u', $ch)) {
+                $sum += $bold ? 0.72 : 0.67;
+            } else {
+                $sum += $bold ? 0.58 : 0.54;
+            }
+        }
+
+        return $sum * $size;
+    }
+
+    /**
      * @param  array{0: float, 1: float, 2: float}  $rgb
      */
     private function centerText(string &$stream, string $font, float $size, float $cx, float $y, string $txt, array $rgb = self::COLOR_BLACK): void
     {
-        $approxW = mb_strlen($txt) * ($size * 0.52);
+        $approxW = $this->estimateTextWidth($txt, $font, $size);
         $this->text($stream, $font, $size, max(self::MARGIN_X, $cx - $approxW / 2), $y, $txt, $rgb);
     }
 
@@ -949,7 +980,7 @@ class OrdemCompraPdfService
      */
     private function rightText(string &$stream, string $font, float $size, float $rx, float $y, string $txt, array $rgb = self::COLOR_BLACK): void
     {
-        $approxW = mb_strlen($txt) * ($size * 0.53);
+        $approxW = $this->estimateTextWidth($txt, $font, $size);
         $this->text($stream, $font, $size, max(self::MARGIN_X, $rx - $approxW), $y, $txt, $rgb);
     }
 

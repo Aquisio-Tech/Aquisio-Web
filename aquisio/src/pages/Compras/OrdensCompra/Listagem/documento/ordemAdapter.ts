@@ -1,4 +1,4 @@
-import { apiRequestBlob } from '../../../../../services/api'
+import { apiRequest, apiRequestBlob } from '../../../../../services/api'
 import {
   CotacoesService,
   FornecedoresService,
@@ -233,6 +233,12 @@ export async function enviarOrdemAoFornecedor(id: string): Promise<void> {
   await OrdensCompraService.update(id, {
     status: 'enviado',
     data_envio: new Date().toISOString(),
+  })
+}
+
+export async function reenviarEmailOrdem(id: string): Promise<{ message: string; email: string }> {
+  return apiRequest<{ message: string; email: string }>(`/ordens-compra/${encodeURIComponent(id)}/enviar-email`, {
+    method: 'POST',
   })
 }
 

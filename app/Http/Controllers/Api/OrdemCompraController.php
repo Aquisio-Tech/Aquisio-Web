@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Mail\OrdemCompraEmitidaMail;
 use App\Models\CondicaoPagamento;
 use App\Models\Cotacao;
 use App\Models\Fornecedor;
@@ -15,9 +16,11 @@ use App\Support\CodigoPadrao;
 use App\Support\Tenancy\EmpresaContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +57,37 @@ class OrdemCompraController extends BaseApiController
         $this->authorizeAction('view', $record);
 
         return $pdfService->toHttpResponse($record, inline: false);
+    }
+
+    /**
+     * Envia (ou reenvia) a Ordem de Compra autorizada/enviada por e-mail ao fornecedor com PDF em anexo.
+     */
+    public function enviarEmail(int|string $id): JsonResponse
+    {
+        /** @var OrdemCompra $record */
+        $record = $this->findOrFailById($id);
+        $this->authorizeAction('update', $record);
+
+        if (! in_array($record->status, ['autorizado', 'enviado', 'parcialmente_atendido', 'concluido'], true)) {
+            return response()->json([
+                'message' => 'Autorize a ordem de compra antes de enviá-la por e-mail ao fornecedor.',
+            ], 422);
+        }
+
+        $record->loadMissing('fornecedor');
+        $email = trim((string) ($record->fornecedor?->email ?? ''));
+        if ($email === '') {
+            return response()->json([
+                'message' => 'O fornecedor desta ordem de compra não possui e-mail cadastrado.',
+            ], 422);
+        }
+
+        Mail::to($email)->send(new OrdemCompraEmitidaMail($record));
+
+        return response()->json([
+            'message' => "Ordem de compra enviada por e-mail para {$email}.",
+            'email' => $email,
+        ]);
     }
 
     protected function storeRules(): array

@@ -136,6 +136,7 @@ Route::middleware(['auth:sanctum', 'perfil'])->group(function () {
             Route::post('cotacoes/{id}/fornecedores/{fornecedorId}/reenviar-convite', [CotacaoController::class, 'reenviarConvite'])->name('cotacoes.fornecedores.reenviar-convite');
             Route::apiResource('cotacoes', CotacaoController::class);
             Route::get('ordens-compra/{id}/pdf', [OrdemCompraController::class, 'pdf'])->name('ordens-compra.pdf.api');
+            Route::post('ordens-compra/{id}/enviar-email', [OrdemCompraController::class, 'enviarEmail'])->name('ordens-compra.enviar-email');
             Route::apiResource('ordens-compra', OrdemCompraController::class);
         });
 
