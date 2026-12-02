@@ -26,6 +26,11 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
             return;
         }
 
+        $temItensAtivos = $ordemAtual->itens()->where('status', '!=', 'cancelado')->exists();
+        if (! $temItensAtivos) {
+            return;
+        }
+
         $numero = $this->numero($ordemAtual);
         $gerentes = $this->notificacoes->responsaveisDoEstabelecimento($ordemAtual->estabelecimento_id, [PerfilUsuario::Gerente]);
 

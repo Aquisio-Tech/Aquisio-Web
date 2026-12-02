@@ -338,6 +338,19 @@ class OrdemCompraController extends BaseApiController
             }
             $this->replaceItens($record, (array) $request->input('itens'));
         }
+
+        if ($record->wasChanged('status') && $record->status === 'autorizado') {
+            $temItensAtivos = OrdemCompraItem::query()
+                ->where('ordem_compra_id', $record->id)
+                ->where('status', '!=', 'cancelado')
+                ->exists();
+            if (! $temItensAtivos) {
+                throw ValidationException::withMessages([
+                    'status' => ['Inclua ao menos um produto na ordem de compra antes de autorizá-la.'],
+                ]);
+            }
+        }
+
         parent::afterUpdate($record, $request);
     }
 

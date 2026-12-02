@@ -431,6 +431,17 @@ class CotacaoController extends BaseApiController
      */
     protected function validarFornecedoresElegiveisParaCotacao(Model $record, array $fornecedorIds)
     {
+        $temItens = DB::table('cotacao_item')
+            ->where('cotacao_id', $record->id)
+            ->whereNull('deletado_em')
+            ->exists();
+
+        if (! $temItens) {
+            throw ValidationException::withMessages([
+                'fornecedores' => ['Inclua ao menos um produto na cotação antes de convidar ou enviar para o fornecedor.'],
+            ]);
+        }
+
         $empresaId = (int) ($record->empresa_id ?: app(EmpresaContext::class)->empresaId());
         $fornecedores = Fornecedor::query()
             ->with('categorias:id,nome')
@@ -1049,6 +1060,17 @@ class CotacaoController extends BaseApiController
     public function reenviarConvite(Request $request, int $id, int $fornecedorId): JsonResponse
     {
         $cotacao = $this->findOrFailById($id);
+
+        $temItens = DB::table('cotacao_item')
+            ->where('cotacao_id', $cotacao->id)
+            ->whereNull('deletado_em')
+            ->exists();
+
+        if (! $temItens) {
+            return response()->json([
+                'message' => 'Inclua ao menos um produto na cotação antes de enviar o convite ao fornecedor.',
+            ], 422);
+        }
 
         $convite = DB::table('cotacao_fornecedor')
             ->where('cotacao_id', $cotacao->id)

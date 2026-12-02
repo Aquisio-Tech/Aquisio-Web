@@ -127,6 +127,7 @@ class NotificacaoController extends Controller
         if ($has('ordens.authorize')) {
             $ordensCompra = OrdemCompra::query()
                 ->where('status', 'aberto')
+                ->whereHas('itens', fn ($q) => $q->where('status', '!=', 'cancelado'))
                 ->when($empresaId !== null, fn ($q) => $q->where('empresa_id', $empresaId))
                 ->when($estabelecimentoId !== null, fn ($q) => $q->where('estabelecimento_id', $estabelecimentoId))
                 ->count();
