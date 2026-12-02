@@ -15,6 +15,7 @@ export type ActionBarProps = {
 
 function ActionBar({ primaryLabel, primaryIcon, onPrimary, secondaryLabel, onSecondary, onReload, count }: ActionBarProps) {
   const resolvedPrimaryIcon = primaryIcon === false ? null : (primaryIcon || IconeInserir)
+  const ocultarExportarVazio = count === 0 && Boolean(secondaryLabel?.toLowerCase().includes('exportar'))
 
   return (
     <div className="action-bar">
@@ -27,7 +28,7 @@ function ActionBar({ primaryLabel, primaryIcon, onPrimary, secondaryLabel, onSec
             {primaryLabel}
           </button>
         )}
-        {secondaryLabel && (
+        {secondaryLabel && !ocultarExportarVazio && (
           <button type="button" className="action-bar__btn action-bar__btn--secondary" onClick={onSecondary}>
             <img src={IconeDownload} alt="" aria-hidden className="action-bar__icon action-bar__icon--secondary" />
             {secondaryLabel}

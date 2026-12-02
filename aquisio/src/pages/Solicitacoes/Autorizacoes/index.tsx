@@ -12,7 +12,6 @@ import SuccessFeedbackModal from '../../../components/FeedbackModal'
 import { SolicitacoesService } from '../../../services/apiServices'
 import { mapSolicitacaoToView, type SolicitacaoView as Solicitacao } from '../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
-import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Número', 'Departamento', 'Solicitante', 'Data', 'Status']
 
@@ -215,8 +214,6 @@ function SolicitacoesAutorizacoes() {
         primaryLabel="Autorizar Selecionadas"
         primaryIcon={false}
         onPrimary={handleAutorizarSelecionadas}
-        secondaryLabel="Exportar"
-        onSecondary={() => exportarDataTableXlsx('autorizacoes-solicitacoes.xlsx', CABECALHO, filtered, 'Autorizações')}
         count={filtered.length}
       />
 

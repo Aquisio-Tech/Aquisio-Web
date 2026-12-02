@@ -9,9 +9,6 @@ import SuccessFeedbackModal from '../../../../components/FeedbackModal'
 import { OrdensCompraService } from '../../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../../services/viewMappers'
 import AutorizacaoModal from './components/AutorizacaoModal'
-import { exportarDataTableXlsx } from '../../../../utils/exportarPlanilha'
-
-const CABECALHO = ['Nº Ordem', 'Fornecedor', 'Cód. Fornecedor', 'Data', 'Valor Total', 'Status']
 
 function OrdensCompraAutorizacoes() {
   const [filters, setFilters] = useState<Record<string, string>>({})
@@ -146,8 +143,6 @@ function OrdensCompraAutorizacoes() {
       <FilterPanel fields={filterFields} onChange={setFilters} onClear={() => setFilters({})} />
       <ActionBar
         onReload={loadData}
-        secondaryLabel="Exportar"
-        onSecondary={() => exportarDataTableXlsx('autorizacoes-ordens-compra.xlsx', CABECALHO, filtered, 'Autorizações OC')}
         count={filtered.length}
       />
 
