@@ -11,12 +11,11 @@ import { baixarDanfe, baixarXml, chaveFormatada, excluirNota, salvarCapaNota, ty
 interface AcoesNotaProps {
   nota: NotaDetalhe
   onEditar: () => void
-  onVerItens: () => void
   onExcluida: () => void
 }
 
 /** Baixar DANFE (PDF SEFAZ), baixar XML, excluir e editar dados: ficam no cabeçalho da janela. */
-export function AcoesNota({ nota, onEditar, onVerItens, onExcluida }: AcoesNotaProps) {
+export function AcoesNota({ nota, onEditar, onExcluida }: AcoesNotaProps) {
   const [baixando, setBaixando] = useState(false)
   const [baixandoDanfe, setBaixandoDanfe] = useState(false)
   const [excluindo, setExcluindo] = useState<'confirmar' | 'enviando' | null>(null)
@@ -78,24 +77,17 @@ export function AcoesNota({ nota, onEditar, onVerItens, onExcluida }: AcoesNotaP
 
       <ConfirmDialog
         isOpen={excluindo !== null}
-        title={lancados > 0 ? 'Desfaça os lançamentos antes' : `Excluir a nota ${nota.numero}?`}
+        title={`Excluir a nota ${nota.numero}?`}
         message={
           lancados > 0
-            ? `${lancados} ${lancados === 1 ? 'item está lançado' : 'itens estão lançados'} em ordens de compra. Desfaça os lançamentos na lista de itens e depois exclua a nota.`
-            : 'Use a exclusão para nota cancelada pelo emitente ou em desacordo fiscal. A nota e o XML deixam de aparecer no sistema.'
+            ? `Esta nota possui ${lancados} ${lancados === 1 ? 'item lançado' : 'itens lançados'}${nota.ordens.length > 0 ? ` (${nota.ordens.map((o) => o.codigo).join(', ')})` : ''}. Ao confirmar, os vínculos serão desfeitos automaticamente, o saldo retornará para as ordens de compra e o XML será removido para permitir nova importação.`
+            : 'A nota importada e o arquivo XML serão removidos do sistema, permitindo importar o arquivo novamente quando necessário.'
         }
-        confirmLabel={lancados > 0 ? 'Ir para os itens' : 'Excluir nota'}
-        cancelLabel="Voltar"
-        isDestructive={lancados === 0}
+        confirmLabel={lancados > 0 ? 'Excluir e desvincular' : 'Excluir nota'}
+        cancelLabel="Cancelar"
+        isDestructive
         isLoading={excluindo === 'enviando'}
-        onConfirm={() => {
-          if (lancados > 0) {
-            setExcluindo(null)
-            onVerItens()
-          } else {
-            void excluir()
-          }
-        }}
+        onConfirm={() => void excluir()}
         onCancel={() => setExcluindo(null)}
       />
     </>

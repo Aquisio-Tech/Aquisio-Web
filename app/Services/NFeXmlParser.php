@@ -81,11 +81,17 @@ class NFeXmlParser
             }
 
             $itens = [];
+            $itemIndex = 0;
             foreach ($infNFe->getElementsByTagName('det') as $det) {
                 /** @var \DOMElement $det */
                 $prod = $det->getElementsByTagName('prod')->item(0);
                 if (! $prod) {
                     continue;
+                }
+                $itemIndex++;
+                $nItem = (int) ($det->getAttribute('nItem') ?: self::tag($det, 'nItem'));
+                if ($nItem <= 0) {
+                    $nItem = $itemIndex;
                 }
 
                 $qtd = (float) str_replace(',', '.', self::tag($prod, 'qCom'));
@@ -139,7 +145,7 @@ class NFeXmlParser
                 $cfopDigits = preg_replace('/\D/', '', self::tag($prod, 'CFOP')) ?? '';
 
                 $itens[] = [
-                    'numero' => (int) $det->getAttribute('nItem'),
+                    'numero' => $nItem,
                     'descricao' => mb_substr(self::tag($prod, 'xProd'), 0, 500),
                     'quantidade' => $qtd,
                     'preco_unitario' => $preco,

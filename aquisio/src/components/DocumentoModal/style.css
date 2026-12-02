@@ -849,26 +849,26 @@
 }
 
 /* ─── Janela do documento (object page dentro do modal) ─── */
-.doc-janela .ui-modal {
+.doc-janela > .ui-modal {
   width: min(1240px, 96vw);
   max-width: min(1240px, 96vw);
   height: min(880px, 90vh);
 }
 
-.doc-janela--compacta .ui-modal {
+.doc-janela--compacta > .ui-modal {
   width: min(760px, 96vw);
   max-width: min(760px, 96vw);
   height: auto;
 }
 
-.doc-janela .ui-modal__body {
+.doc-janela > .ui-modal > .ui-modal__body {
   position: relative;
   padding: 0;
   gap: 0;
   overflow: hidden;
 }
 
-.doc-janela .ui-modal__footer {
+.doc-janela > .ui-modal > .ui-modal__footer {
   padding: 12px 20px;
 }
 

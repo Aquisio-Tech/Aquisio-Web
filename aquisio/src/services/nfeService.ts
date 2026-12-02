@@ -74,11 +74,17 @@ export async function lerXmlNFe(file: File): Promise<{ xml: string; dados: NFeEx
   const numero = textoDe(ide as unknown as Element, 'nNF')
   const serie = textoDe(ide as unknown as Element, 'serie')
   const dhEmi = textoDe(ide as unknown as Element, 'dhEmi') || textoDe(ide as unknown as Element, 'dEmi')
-  const cnpj = textoDe(emit as unknown as Element, 'CNPJ')
+  const cnpj = textoDe(emit as unknown as Element, 'CNPJ').replace(/\D/g, '')
   const valorTotal = Number((textoDe(total as unknown as Element, 'vNF') || '0').replace(',', '.'))
 
-  if (!numero || !serie || !cnpj || !(valorTotal > 0)) {
-    throw new Error('XML sem campos obrigatórios (nNF/serie/CNPJ/vNF).')
+  const faltando: string[] = []
+  if (!numero || !/^\d+$/.test(numero) || Number(numero) <= 0) faltando.push('número da NF-e (nNF)')
+  if (!serie) faltando.push('série (serie)')
+  if (!/^\d{14}$/.test(cnpj)) faltando.push('CNPJ do emitente (14 dígitos)')
+  if (!dhEmi || Number.isNaN(Date.parse(dhEmi))) faltando.push('data de emissão (dhEmi/dEmi)')
+  if (!Number.isFinite(valorTotal) || valorTotal <= 0) faltando.push('valor total da nota (vNF)')
+  if (faltando.length > 0) {
+    throw new Error(`XML com campos obrigatórios ausentes ou inválidos: ${faltando.join(', ')}.`)
   }
 
   const itens: NFeItemExtraido[] = []
@@ -87,11 +93,22 @@ export async function lerXmlNFe(file: File): Promise<{ xml: string; dados: NFeEx
     const det = dets.item(i)
     const prod = det?.getElementsByTagName('prod').item(0)
     if (!prod) continue
+    const numItem = Number(det?.getAttribute('nItem') || textoDe(det as unknown as Element, 'nItem') || i + 1)
+    const descricao = textoDe(prod, 'xProd').slice(0, 500)
     const qtd = Number((textoDe(prod, 'qCom') || '0').replace(',', '.'))
     const preco = Number((textoDe(prod, 'vUnCom') || '0').replace(',', '.'))
+    if (!descricao) {
+      throw new Error(`Item ${numItem} do XML está sem descrição (xProd).`)
+    }
+    if (!Number.isFinite(qtd) || qtd <= 0) {
+      throw new Error(`Item ${numItem} (${descricao}): quantidade (qCom) deve ser maior que zero.`)
+    }
+    if (!Number.isFinite(preco) || preco < 0) {
+      throw new Error(`Item ${numItem} (${descricao}): valor unitário (vUnCom) inválido.`)
+    }
     itens.push({
-      numero: Number(det?.getAttribute('nItem') || i + 1),
-      descricao: textoDe(prod, 'xProd').slice(0, 500),
+      numero: numItem,
+      descricao,
       quantidade: qtd,
       preco_unitario: preco,
       subtotal: Math.round(qtd * preco * 100) / 100,

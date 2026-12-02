@@ -477,14 +477,28 @@ class NotaFiscalController extends BaseApiController
 
     protected function afterDestroy(Model $record): void
     {
-        $ocItens = NotaFiscalItem::where('nota_fiscal_id', $record->id)->pluck('ordem_compra_item_id');
-        NotaFiscalItem::where('nota_fiscal_id', $record->id)->get()->each->delete();
+        $itensNota = NotaFiscalItem::where('nota_fiscal_id', $record->id)->get();
+        $ocItens = $itensNota->pluck('ordem_compra_item_id');
+
+        foreach ($itensNota as $itemNota) {
+            if ($itemNota->ordem_compra_item_id !== null) {
+                $itemNota->ordem_compra_item_id = null;
+                $itemNota->save();
+            }
+            $itemNota->delete();
+        }
+
         $this->recalcularAtendimento($ocItens);
 
         // Tabela pivot sem soft delete: remove vinculos com as ordens de compra.
         DB::table('nota_fiscal_ordem_compra')
             ->where('nota_fiscal_id', $record->id)
             ->delete();
+
+        if ($record instanceof NotaFiscal && filled($record->xml_path)) {
+            Storage::disk('local')->delete($record->xml_path);
+            NotaFiscal::withTrashed()->whereKey($record->id)->update(['xml_path' => null]);
+        }
     }
 
     /**
@@ -684,15 +698,64 @@ class NotaFiscalController extends BaseApiController
 
         $cnpjFornecedor = preg_replace('/\D/', '', (string) $fornecedor->cnpj);
 
-        if (! hash_equals((string) $cnpjFornecedor, (string) $parsed['cnpj_emitente'])) {
+        if ($cnpjFornecedor === '') {
             return response()->json([
-                'message' => 'O CNPJ emitente do XML não corresponde ao fornecedor selecionado.',
+                'message' => 'O fornecedor selecionado não possui CNPJ cadastrado compatível com o emitente do XML.',
             ], 422);
+        }
+
+        if (! hash_equals((string) $cnpjFornecedor, (string) $parsed['cnpj_emitente'])) {
+            $fmt = static fn (string $c): string => strlen($c) === 14
+                ? preg_replace('/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/', '$1.$2.$3/$4-$5', $c) ?? $c
+                : $c;
+
+            return response()->json([
+                'message' => "O CNPJ emitente do XML ({$fmt((string) $parsed['cnpj_emitente'])}) não corresponde ao fornecedor selecionado ({$fmt($cnpjFornecedor)}).",
+            ], 422);
+        }
+
+        $numeroInt = (int) preg_replace('/\D/', '', $parsed['numero']);
+        if ($numeroInt <= 0) {
+            return response()->json([
+                'message' => 'O número da NF-e (<nNF>) informado no XML é inválido.',
+            ], 422);
+        }
+
+        if (empty($parsed['data_emissao']) || strtotime((string) $parsed['data_emissao']) === false) {
+            return response()->json([
+                'message' => 'A data de emissão (<dhEmi> ou <dEmi>) no XML está ausente ou em formato inválido.',
+            ], 422);
+        }
+
+        foreach ($parsed['itens'] as $idx => $itemXml) {
+            $itemNum = (int) ($itemXml['numero'] ?? ($idx + 1));
+            if (trim((string) ($itemXml['descricao'] ?? '')) === '') {
+                return response()->json([
+                    'message' => "Item {$itemNum} do XML está sem descrição (<xProd>).",
+                ], 422);
+            }
+            if ((float) ($itemXml['quantidade'] ?? 0) <= 0) {
+                return response()->json([
+                    'message' => "Item {$itemNum} ({$itemXml['descricao']}) possui quantidade inválida no XML (<qCom> deve ser maior que zero).",
+                ], 422);
+            }
+            if ((float) ($itemXml['preco_unitario'] ?? 0) < 0) {
+                return response()->json([
+                    'message' => "Item {$itemNum} ({$itemXml['descricao']}) possui valor unitário negativo no XML.",
+                ], 422);
+            }
         }
 
         if (NotaFiscal::where('empresa_id', $empresaId)->where('chave_acesso', $parsed['chave_acesso'])->exists()) {
             return response()->json([
                 'message' => 'NF-e já lançada no sistema (chave de acesso duplicada).',
+                'chave_acesso' => $parsed['chave_acesso'],
+            ], 409);
+        }
+
+        if (NotaFiscal::where('fornecedor_id', $validated['fornecedor_id'])->where('serie', $parsed['serie'])->where('numero', $numeroInt)->exists()) {
+            return response()->json([
+                'message' => 'NF-e com este número e série já está cadastrada para este fornecedor.',
                 'chave_acesso' => $parsed['chave_acesso'],
             ], 409);
         }
@@ -728,13 +791,33 @@ class NotaFiscalController extends BaseApiController
         Storage::disk('local')->put($path, $validated['xml']);
 
         try {
-            $nota = DB::transaction(function () use ($validated, $parsed, $ordemCompra, $path, $request, $empresaId, $divergencias) {
+            $nota = DB::transaction(function () use ($validated, $parsed, $ordemCompra, $path, $request, $empresaId, $divergencias, $numeroInt) {
+                $conflitosExcluidos = NotaFiscal::onlyTrashed()
+                    ->where(function (Builder $q) use ($parsed, $validated, $numeroInt): void {
+                        $q->where('chave_acesso', $parsed['chave_acesso'])
+                            ->orWhere(function (Builder $q2) use ($validated, $parsed, $numeroInt): void {
+                                $q2->where('fornecedor_id', $validated['fornecedor_id'])
+                                    ->where('serie', $parsed['serie'])
+                                    ->where('numero', $numeroInt);
+                            });
+                    })
+                    ->get();
+
+                foreach ($conflitosExcluidos as $excluida) {
+                    if (filled($excluida->xml_path) && $excluida->xml_path !== $path) {
+                        Storage::disk('local')->delete($excluida->xml_path);
+                    }
+                    NotaFiscalItem::withTrashed()->where('nota_fiscal_id', $excluida->id)->forceDelete();
+                    DB::table('nota_fiscal_ordem_compra')->where('nota_fiscal_id', $excluida->id)->delete();
+                    $excluida->forceDelete();
+                }
+
                 $nota = NotaFiscal::create([
                     'empresa_id' => $empresaId,
                     'estabelecimento_id' => app(EmpresaContext::class)->estabelecimentoId(),
                     'chave_acesso' => $parsed['chave_acesso'],
                     'serie' => $parsed['serie'],
-                    'numero' => (int) preg_replace('/\D/', '', $parsed['numero']),
+                    'numero' => $numeroInt,
                     'fornecedor_id' => $validated['fornecedor_id'],
                     'usuario_responsavel_id' => $request->user()->id,
                     'data_emissao' => $parsed['data_emissao'],

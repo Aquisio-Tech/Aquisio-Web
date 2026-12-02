@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import IconeDownload from '../../../assets/iconeDownload.svg'
+import IconeExcluir from '../../../assets/iconeExcluir.svg'
 import IconeNotas from '../../../assets/iconeNotas.svg'
 import IconeImportacao from '../../../assets/iconeImportacao.svg'
 import IconePDF from '../../../assets/iconePDF.svg'
 import ActionBar from '../../../components/ActionBar'
+import ConfirmDialog from '../../../components/ConfirmDialog'
 import DataTable, { type DataTableRow } from '../../../components/DataTable'
 import FilterPanel, { type FilterFieldDef } from '../../../components/FilterPanel'
 import LookupModal from '../../../components/LookupModal'
@@ -14,7 +16,7 @@ import PageHeader from '../../../components/PageHeader'
 import { NotasEntradaService, type NotaFiscal } from '../../../services/apiServices'
 import { mapNotaToView, type NotaEntradaView as NotaEntrada } from '../../../services/viewMappers'
 import NotaDocumento, { type AberturaNota } from './documento/NotaDocumento'
-import { ROTULO_SITUACAO, TIPO_SITUACAO, baixarDanfe, baixarXml, type SituacaoNota } from './documento/notaAdapter'
+import { ROTULO_SITUACAO, TIPO_SITUACAO, baixarDanfe, baixarXml, codigoOrdem, excluirNota, type SituacaoNota } from './documento/notaAdapter'
 import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Número', 'Série', 'Ordem', 'Fornecedor', 'Itens', 'Emissão', 'Valor', 'Situação']
@@ -61,6 +63,8 @@ function NotasEntradaListagem() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [abertura, setAbertura] = useState<AberturaNota | null>(null)
+  const [exclusaoAlvo, setExclusaoAlvo] = useState<{ id: string; numero: string; lancados: number; ordens: string } | null>(null)
+  const [excluindo, setExcluindo] = useState(false)
   const [lookupState, setLookupState] = useState<{ open: boolean; entity: string; cb?: (id: string, display: string) => void }>({
     open: false,
     entity: '',
@@ -122,6 +126,38 @@ function NotasEntradaListagem() {
       await baixarXml({ id, chave: raw.chave_acesso, numero: String(raw.numero) })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não foi possível baixar o XML.')
+    }
+  }
+
+  const solicitarExclusao = (id: string) => {
+    const raw = rawRows.find((r) => String(r.id) === id)
+    const view = dbRows.find((n) => n.id === id)
+    if (raw?.status === 'cancelada') {
+      toast.error('Notas fiscais canceladas não podem ser excluídas por aqui.')
+      return
+    }
+    const lancados = (raw?.itens ?? []).filter((i) => i.ordem_compra_item_id).length
+    const ordens = (raw?.ordens_compra ?? []).map((o) => codigoOrdem(o)).filter(Boolean).join(', ')
+    setExclusaoAlvo({
+      id,
+      numero: view?.numero || String(raw?.numero ?? id),
+      lancados,
+      ordens,
+    })
+  }
+
+  const confirmarExclusao = async () => {
+    if (!exclusaoAlvo) return
+    setExcluindo(true)
+    try {
+      await excluirNota(exclusaoAlvo.id)
+      toast.success(`Nota ${exclusaoAlvo.numero} excluída.`)
+      setExclusaoAlvo(null)
+      await loadData()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível excluir a nota.')
+    } finally {
+      setExcluindo(false)
     }
   }
 
@@ -257,10 +293,27 @@ function NotasEntradaListagem() {
           { icon: IconeNotas, title: 'Itens e lançamento', onClick: (id) => abrir('itens', id) },
           { icon: IconePDF, title: 'Baixar DANFE (PDF)', onClick: (id) => void baixarPdf(id) },
           { icon: IconeDownload, title: 'Baixar XML', onClick: (id) => void baixar(id) },
+          { icon: IconeExcluir, title: 'Excluir importação', onClick: (id) => solicitarExclusao(id) },
         ]}
       />
 
       <NotaDocumento abertura={abertura} onFechar={() => setAbertura(null)} onAlterado={() => void loadData()} />
+
+      <ConfirmDialog
+        isOpen={exclusaoAlvo !== null}
+        title={exclusaoAlvo ? `Excluir a nota ${exclusaoAlvo.numero}?` : 'Excluir nota'}
+        message={
+          exclusaoAlvo && exclusaoAlvo.lancados > 0
+            ? `Esta nota possui ${exclusaoAlvo.lancados} ${exclusaoAlvo.lancados === 1 ? 'item lançado' : 'itens lançados'}${exclusaoAlvo.ordens ? ` (${exclusaoAlvo.ordens})` : ''}. Ao confirmar, os lançamentos serão desfeitos automaticamente, devolvendo o saldo para as ordens de compra, e o XML será removido para permitir nova importação.`
+            : 'A nota importada e o arquivo XML serão removidos do sistema, permitindo importar o arquivo novamente quando necessário.'
+        }
+        confirmLabel={exclusaoAlvo && exclusaoAlvo.lancados > 0 ? 'Excluir e desvincular' : 'Excluir importação'}
+        cancelLabel="Cancelar"
+        isDestructive
+        isLoading={excluindo}
+        onConfirm={() => void confirmarExclusao()}
+        onCancel={() => !excluindo && setExclusaoAlvo(null)}
+      />
 
       {lookupState.open && (
         <LookupModal

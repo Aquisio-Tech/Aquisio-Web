@@ -301,7 +301,6 @@ export default function NotaDocumento({ abertura, onFechar, onAlterado }: NotaDo
             <AcoesNota
               nota={nota}
               onEditar={() => edicao.abrirPainel({ tipo: 'capa' })}
-              onVerItens={() => setAba('itens')}
               onExcluida={() => {
                 onAlterado()
                 edicao.fecharPainelSemConfirmar()
