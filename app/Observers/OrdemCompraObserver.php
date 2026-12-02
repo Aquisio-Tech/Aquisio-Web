@@ -20,29 +20,32 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
 
     public function created(OrdemCompra $ordem): void
     {
-        if ($ordem->status !== 'aberto') {
+        $ordemAtual = $ordem->exists ? ($ordem->fresh() ?? $ordem) : $ordem;
+
+        if ($ordemAtual->status !== 'aberto') {
             return;
         }
 
-        $numero = $this->numero($ordem);
+        $numero = $this->numero($ordemAtual);
+        $gerentes = $this->notificacoes->responsaveisDoEstabelecimento($ordemAtual->estabelecimento_id, [PerfilUsuario::Gerente]);
 
         // Notifica gerentes/aprovadores para autorização
         $this->notificacoes->notificar(
-            $this->notificacoes->responsaveisDoEstabelecimento($ordem->estabelecimento_id, [PerfilUsuario::Gerente]),
+            $gerentes,
             'ordem',
             "Ordem de compra {$numero} aguardando autorização",
-            "A ordem de compra {$numero} para {$this->fornecedor($ordem)}, no valor de {$this->valor($ordem)}, aguarda autorização.",
-            $ordem->estabelecimento_id,
+            "A ordem de compra {$numero} para {$this->fornecedor($ordemAtual)}, no valor de {$this->valor($ordemAtual)}, aguarda autorização.",
+            $ordemAtual->estabelecimento_id,
         );
 
-        // Notifica solicitante e gerente do departamento de origem que a OC foi emitida
-        $envolvidosOrigem = $this->notificacoes->envolvidosDaOrdem($ordem);
+        // Notifica solicitante e gerente do departamento de origem que ainda não receberam aviso de autorização
+        $envolvidosOrigem = array_values(array_diff($this->notificacoes->envolvidosDaOrdem($ordemAtual), $gerentes));
         $this->notificacoes->notificar(
             $envolvidosOrigem,
             'ordem',
             "Ordem de compra {$numero} emitida",
-            "A ordem de compra {$numero} ({$this->valor($ordem)}) foi gerada para {$this->fornecedor($ordem)} e aguarda autorização.",
-            $ordem->estabelecimento_id,
+            "A ordem de compra {$numero} ({$this->valor($ordemAtual)}) foi gerada para {$this->fornecedor($ordemAtual)} e aguarda autorização.",
+            $ordemAtual->estabelecimento_id,
             excluirAutor: true,
         );
     }
@@ -52,8 +55,11 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
         $numero = $this->numero($ordem);
         $envolvidos = $this->notificacoes->envolvidosDaOrdem($ordem);
         $estabelecimentoId = $ordem->estabelecimento_id;
+        $aceiteAlterado = ($ordem->wasChanged('aceite_fornecedor') || $ordem->wasChanged('data_aceite_fornecedor'))
+            && $ordem->aceite_fornecedor !== null;
+        $recusaNoUpdate = $aceiteAlterado && $ordem->aceite_fornecedor === false;
 
-        if ($ordem->wasChanged('aceite_fornecedor') && $ordem->aceite_fornecedor !== null) {
+        if ($aceiteAlterado) {
             $aceite = (bool) $ordem->aceite_fornecedor;
             $this->notificacoes->notificar(
                 $envolvidos,
@@ -63,7 +69,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
                     : "Ordem de compra {$numero} recusada pelo fornecedor",
                 $aceite
                     ? "{$this->fornecedor($ordem)} confirmou o aceite da ordem de compra {$numero} ({$this->valor($ordem)})."
-                    : "{$this->fornecedor($ordem)} recusou o atendimento da ordem de compra {$numero}.",
+                    : "{$this->fornecedor($ordem)} recusou o atendimento da ordem de compra {$numero} e a ordem foi cancelada.",
                 $estabelecimentoId,
             );
         }
@@ -72,7 +78,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
             return;
         }
 
-        if ($ordem->status === 'enviado') {
+        if (in_array($ordem->status, ['autorizado', 'enviado'], true)) {
             $ordem->loadMissing('fornecedor');
             if ($ordem->fornecedor && filled($ordem->fornecedor->email)) {
                 try {
@@ -109,7 +115,7 @@ class OrdemCompraObserver implements ShouldHandleEventsAfterCommit
                 $estabelecimentoId,
                 excluirAutor: true,
             ),
-            'cancelado' => $this->notificacoes->notificar(
+            'cancelado' => $recusaNoUpdate ? null : $this->notificacoes->notificar(
                 $envolvidos,
                 'alerta',
                 "Ordem de compra {$numero} cancelada",

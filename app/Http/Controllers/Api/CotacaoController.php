@@ -8,7 +8,6 @@ use App\Models\Cotacao;
 use App\Models\CotacaoItem;
 use App\Models\CotacaoItemOrigem;
 use App\Models\Fornecedor;
-use App\Models\Notificacao;
 use App\Models\OrdemCompra;
 use App\Models\OrdemCompraItem;
 use App\Models\SolicitacaoProduto;
@@ -810,21 +809,18 @@ class CotacaoController extends BaseApiController
             ]);
 
             $fornecedorVencedor = Fornecedor::find($fornecedorId);
-            $envolvidosCotacao = app(NotificacaoService::class)->envolvidosDaCotacao($cotacao);
-            if (empty($envolvidosCotacao)) {
-                $envolvidosCotacao = [$cotacao->comprador_responsavel_id];
+            $notificacoes = app(NotificacaoService::class);
+            $envolvidosCotacao = $notificacoes->envolvidosDaCotacao($cotacao);
+            if ($envolvidosCotacao === []) {
+                $envolvidosCotacao = array_filter([(int) $cotacao->comprador_responsavel_id]);
             }
-            foreach (array_unique(array_filter($envolvidosCotacao)) as $destId) {
-                Notificacao::create([
-                    'usuario_destinatario_id' => $destId,
-                    'estabelecimento_id' => $cotacao->estabelecimento_id,
-                    'assunto' => "Vencedor definido na cotação {$cotacao->codigo}",
-                    'mensagem' => 'A proposta de '.($fornecedorVencedor?->razao_social ?? 'Fornecedor')." foi selecionada como vencedora da cotação {$cotacao->codigo}.",
-                    'categoria' => 'cotacao',
-                    'lida' => false,
-                    'data' => now(),
-                ]);
-            }
+            $notificacoes->notificar(
+                $envolvidosCotacao,
+                'cotacao',
+                "Vencedor definido na cotação {$cotacao->codigo}",
+                'A proposta de '.($fornecedorVencedor?->razao_social ?? 'Fornecedor')." foi selecionada como vencedora da cotação {$cotacao->codigo}.",
+                $cotacao->estabelecimento_id,
+            );
         });
 
         return response()->json([
@@ -1093,15 +1089,17 @@ class CotacaoController extends BaseApiController
             }
         }
 
-        Notificacao::create([
-            'usuario_destinatario_id' => auth()->id() ?? $cotacao->comprador_responsavel_id,
-            'estabelecimento_id' => $cotacao->estabelecimento_id,
-            'assunto' => "Convite enviado na cotação {$cotacao->codigo}",
-            'mensagem' => "Convite de cotação {$cotacao->codigo} enviado com sucesso para {$fornecedor?->razao_social}.",
-            'categoria' => 'cotacao',
-            'lida' => false,
-            'data' => now(),
-        ]);
+        $fornecedorNome = $fornecedor?->razao_social ?: 'fornecedor';
+        if ($cotacao->comprador_responsavel_id) {
+            app(NotificacaoService::class)->notificar(
+                [$cotacao->comprador_responsavel_id],
+                'cotacao',
+                "Convite enviado para {$fornecedorNome} ({$cotacao->codigo})",
+                "Convite de cotação {$cotacao->codigo} enviado com sucesso para {$fornecedorNome}.",
+                $cotacao->estabelecimento_id,
+                excluirAutor: true,
+            );
+        }
 
         return response()->json([
             'message' => 'Convite gerado com sucesso!',

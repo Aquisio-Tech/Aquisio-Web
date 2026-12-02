@@ -99,8 +99,14 @@ class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
      */
     private function notificarAutorizacao(SolicitacaoProduto $solicitacao, string $numero, array $envolvidos): void
     {
+        $compradores = $this->notificacoes->responsaveisDoEstabelecimento(
+            $solicitacao->estabelecimento_id,
+            [PerfilUsuario::Comprador]
+        );
+        $envolvidosSemCompradores = array_values(array_diff($envolvidos, $compradores));
+
         $this->notificacoes->notificar(
-            $envolvidos,
+            $envolvidosSemCompradores,
             'solicitacao',
             "Solicitação {$numero} autorizada",
             "A solicitação {$numero} foi autorizada pela gerência e encaminhada ao setor de compras.",
@@ -109,7 +115,7 @@ class SolicitacaoProdutoObserver implements ShouldHandleEventsAfterCommit
         );
 
         $this->notificacoes->notificar(
-            $this->notificacoes->responsaveisDoEstabelecimento($solicitacao->estabelecimento_id, [PerfilUsuario::Comprador]),
+            $compradores,
             'cotacao',
             "Solicitação {$numero} pronta para cotação",
             "A solicitação {$numero} foi autorizada e aguarda abertura de cotação com fornecedores.",

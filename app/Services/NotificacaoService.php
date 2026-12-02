@@ -50,14 +50,27 @@ class NotificacaoService
             ->reject(fn (int $id): bool => $autorId !== null && $id === (int) $autorId)
             ->values();
 
+        $assuntoLimitado = mb_substr($assunto, 0, 255);
         $criadas = 0;
 
         foreach ($ids as $usuarioId) {
             try {
+                $duplicadaRecente = Notificacao::query()
+                    ->where('usuario_destinatario_id', $usuarioId)
+                    ->where('categoria', $categoria)
+                    ->where('assunto', $assuntoLimitado)
+                    ->where('mensagem', $mensagem)
+                    ->where('data', '>=', now()->subMinutes(2))
+                    ->exists();
+
+                if ($duplicadaRecente) {
+                    continue;
+                }
+
                 Notificacao::create([
                     'usuario_destinatario_id' => $usuarioId,
                     'estabelecimento_id' => $estabelecimentoId,
-                    'assunto' => mb_substr($assunto, 0, 255),
+                    'assunto' => $assuntoLimitado,
                     'mensagem' => $mensagem,
                     'categoria' => $categoria,
                     'lida' => false,
