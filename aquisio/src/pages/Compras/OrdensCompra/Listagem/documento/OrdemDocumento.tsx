@@ -154,6 +154,11 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
   } else {
     conteudo = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {ordem.status === 'aberto' && ativos.length === 0 && (
+          <AvisoDocumento tipo="aviso">
+            Inclua ao menos um produto para que esta ordem de compra fique disponível para autorização.
+          </AvisoDocumento>
+        )}
         <AccordionSection
           title="1. Dados da Ordem"
           defaultOpen={true}
@@ -377,6 +382,25 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
               {editavel && (
                 <button type="button" className="btn-secondary" onClick={() => edicao.abrirPainel({ tipo: 'capa' })}>
                   Editar dados
+                </button>
+              )}
+              {editavel && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() =>
+                    edicao.proteger(() => {
+                      toast.success(
+                        ativos.length === 0
+                          ? `Ordem de compra ${ordem.codigo} salva. Inclua ao menos um produto para liberá-la para autorização.`
+                          : `Ordem de compra ${ordem.codigo} salva com sucesso.`,
+                      )
+                      onAlterado()
+                      fechar()
+                    })
+                  }
+                >
+                  Salvar
                 </button>
               )}
               {ordem.status === 'autorizado' && (

@@ -365,6 +365,25 @@ export default function CotacaoDocumento({ abertura, podeEscolherComprador, onFe
                   Comparar propostas
                 </button>
               )}
+              {aberta && (
+                <button
+                  type="button"
+                  className={onComparar && respondidos > 0 ? 'btn-secondary' : 'btn-primary'}
+                  onClick={() =>
+                    edicao.proteger(() => {
+                      toast.success(
+                        doc.itens.length === 0
+                          ? `Cotação ${doc.codigo} salva. Inclua ao menos um produto antes de enviar convites aos fornecedores.`
+                          : `Cotação ${doc.codigo} salva com sucesso.`,
+                      )
+                      onAlterado()
+                      fechar()
+                    })
+                  }
+                >
+                  Salvar
+                </button>
+              )}
             </>
           )
         }
