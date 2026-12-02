@@ -7,7 +7,6 @@ import CustomSelect from '../../../components/CustomSelect'
 import { saasCustomerService, type SaasCustomer, type SaasCustomerDraft, type SaasCustomerStatus, type SaasAdminUpdate, type AdministratorOptions } from '../../../services/saasCustomerService'
 import './style.css'
 import { maskCpfCnpj, maskCep, maskTelefone, onlyDigits, normalizeAddressPayload } from '../../../utils/masks'
-import { exportarTabelaXlsx } from '../../../utils/exportarPlanilha'
 import { useCnpjLookup } from '../../../hooks/useCnpjLookup'
 
 const emptyDraft: SaasCustomerDraft = {
@@ -311,13 +310,6 @@ function ClientesSaas() {
               onReload={load}
               primaryLabel="Cadastrar Cliente"
               onPrimary={() => setActiveTab('create')}
-              secondaryLabel="Exportar"
-              onSecondary={() => exportarTabelaXlsx(
-                'clientes-saas.xlsx',
-                ['Nome Fantasia', 'Razão Social', 'Documento', 'E-mail', 'Telefone', 'Plano', 'Empresas Permitidas', 'Matrizes Permitidas', 'Filiais Permitidas', 'Usuários Permitidos', 'Status'],
-                filtered.map((c) => [c.nome_fantasia || '—', c.razao_social, c.documento || '—', c.email || '—', c.telefone || '—', c.plano, c.max_empresas, c.max_matrizes, c.max_filiais, c.max_usuarios, statusLabel[c.status]]),
-                'Clientes SaaS',
-              )}
               count={filtered.length}
             />
             {loading ? (
