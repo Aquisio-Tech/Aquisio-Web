@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import ConfirmDialog from '../../../../components/ConfirmDialog'
 import Modal from '../../../../components/Modal'
 import AccordionSection from '../../../../components/AccordionSection'
 import StatusPill from '../../../../components/StatusPill'
@@ -16,7 +17,7 @@ interface ComparacaoModalProps {
   onClose: () => void
   cotacao: Cotacao | null
   onWinnerUpdated?: () => void
-  onGerarOrdemCompra?: (cotacao: Cotacao, fornecedorId: number) => void
+  onGerarOrdemCompra?: (cotacao: Cotacao, fornecedorId: number) => void | Promise<void>
 }
 
 export default function ComparacaoModal({
@@ -27,6 +28,13 @@ export default function ComparacaoModal({
   onGerarOrdemCompra,
 }: ComparacaoModalProps) {
   const [loadingWinner, setLoadingWinner] = useState<string | null>(null)
+  const [confirmacao, setConfirmacao] = useState<null | {
+    tipo: 'vencedor' | 'gerar_oc'
+    fornecedorId: string
+    fornecedorNome: string
+    total: number
+  }>(null)
+  const [confirmLoading, setConfirmLoading] = useState(false)
 
   if (!isOpen || !cotacao) return null
 
@@ -117,22 +125,37 @@ export default function ComparacaoModal({
     ])
   }
 
-  const handleChooseWinner = async (fornecedorId: string, fornecedorNome: string) => {
-    try {
-      setLoadingWinner(fornecedorId)
-      await CotacoesService.definirVencedor(cotacao.id, Number(fornecedorId))
-      toast.success(`Fornecedor ${fornecedorNome} definido como vencedor da cotação.`)
-      if (onWinnerUpdated) {
-        onWinnerUpdated()
+  const executarConfirmacao = async () => {
+    if (!confirmacao) return
+    setConfirmLoading(true)
+    if (confirmacao.tipo === 'vencedor') {
+      try {
+        setLoadingWinner(confirmacao.fornecedorId)
+        await CotacoesService.definirVencedor(cotacao.id, Number(confirmacao.fornecedorId))
+        toast.success(`Fornecedor ${confirmacao.fornecedorNome} definido como vencedor da cotação.`)
+        setConfirmacao(null)
+        if (onWinnerUpdated) {
+          onWinnerUpdated()
+        }
+      } catch (err: any) {
+        toast.error(err.message || 'Erro ao definir fornecedor vencedor.')
+      } finally {
+        setLoadingWinner(null)
+        setConfirmLoading(false)
       }
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao definir fornecedor vencedor.')
+      return
+    }
+
+    try {
+      await onGerarOrdemCompra?.(cotacao, Number(confirmacao.fornecedorId))
+      setConfirmacao(null)
     } finally {
-      setLoadingWinner(null)
+      setConfirmLoading(false)
     }
   }
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -192,7 +215,14 @@ export default function ComparacaoModal({
                 alignItems: 'center',
                 gap: '8px',
               }}
-              onClick={() => onGerarOrdemCompra(cotacao, Number(vencedorAtual.id))}
+              onClick={() =>
+                setConfirmacao({
+                  tipo: 'gerar_oc',
+                  fornecedorId: vencedorAtual.id,
+                  fornecedorNome: vencedorAtual.nome,
+                  total: vencedorAtual.total,
+                })
+              }
             >
               <img
                 src={IconeOrdensCompra}
@@ -302,7 +332,14 @@ export default function ComparacaoModal({
                                 justifyContent: 'center',
                                 gap: '6px',
                               }}
-                              onClick={() => onGerarOrdemCompra(cotacao, Number(f.id))}
+                              onClick={() =>
+                                setConfirmacao({
+                                  tipo: 'gerar_oc',
+                                  fornecedorId: f.id,
+                                  fornecedorNome: f.nome,
+                                  total: f.total,
+                                })
+                              }
                             >
                               <img
                                 src={IconeOrdensCompra}
@@ -324,7 +361,14 @@ export default function ComparacaoModal({
                             padding: '6px 12px',
                             fontWeight: 600,
                           }}
-                          onClick={() => handleChooseWinner(f.id, f.nome)}
+                          onClick={() =>
+                            setConfirmacao({
+                              tipo: 'vencedor',
+                              fornecedorId: f.id,
+                              fornecedorNome: f.nome,
+                              total: f.total,
+                            })
+                          }
                           disabled={loadingWinner === f.id}
                         >
                           {loadingWinner === f.id ? 'Definindo Vencedor...' : 'Escolher como Vencedor'}
@@ -479,5 +523,24 @@ export default function ComparacaoModal({
         </AccordionSection>
       </div>
     </Modal>
+    <ConfirmDialog
+      isOpen={confirmacao !== null}
+      title={
+        confirmacao?.tipo === 'vencedor'
+          ? `Confirmar vencedor da cotação ${cotacao.codigo}?`
+          : `Gerar ordem de compra da ${cotacao.codigo}?`
+      }
+      message={
+        confirmacao?.tipo === 'vencedor'
+          ? `Ao definir ${confirmacao.fornecedorNome} (${moeda(confirmacao.total)}) como vencedor, a cotação será concluída (finalizada) e liberada para emissão da Ordem de Compra.`
+          : `Será emitida uma Ordem de Compra em aberto para ${confirmacao?.fornecedorNome ?? 'o fornecedor vencedor'} (${moeda(confirmacao?.total ?? 0)}) aguardando autorização.`
+      }
+      confirmLabel={confirmacao?.tipo === 'vencedor' ? 'Confirmar vencedor' : 'Gerar ordem de compra'}
+      cancelLabel="Voltar"
+      isLoading={confirmLoading}
+      onConfirm={() => void executarConfirmacao()}
+      onCancel={() => !confirmLoading && setConfirmacao(null)}
+    />
+    </>
   )
 }

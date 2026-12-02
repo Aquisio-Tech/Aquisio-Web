@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import IconeAutorizarOC from '../../../../assets/iconeAutorizarOC.svg'
+import ConfirmDialog from '../../../../components/ConfirmDialog'
 import Modal from '../../../../components/Modal'
 import FormField from '../../../../components/FormField'
 import AccordionSection from '../../../../components/AccordionSection'
@@ -18,10 +19,12 @@ export default function AutorizacaoModal({ isOpen, onClose, ordemCompra, onAprov
   const [obs, setObs] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [confirmarAcao, setConfirmarAcao] = useState<null | 'aprovar' | 'rejeitar'>(null)
 
   const handleClose = () => {
     setObs('')
     setError('')
+    setConfirmarAcao(null)
     onClose()
   }
 
@@ -29,6 +32,7 @@ export default function AutorizacaoModal({ isOpen, onClose, ordemCompra, onAprov
     if (isOpen) {
       setObs('')
       setError('')
+      setConfirmarAcao(null)
     }
   }, [isOpen])
 
@@ -36,37 +40,45 @@ export default function AutorizacaoModal({ isOpen, onClose, ordemCompra, onAprov
 
   const itens = (ordemCompra.rawOrdem?.itens || ordemCompra.itens || []) as Array<Record<string, any>>
 
+  const solicitarAcao = (action: 'aprovar' | 'rejeitar') => {
+    setError('')
+    if (action === 'rejeitar' && !obs.trim()) {
+      setError('Justificativa/Parecer é obrigatório para rejeitar ou cancelar a ordem de compra.')
+      return
+    }
+    setConfirmarAcao(action)
+  }
+
   const handleAction = async (action: 'aprovar' | 'rejeitar') => {
     try {
       setLoading(true)
       setError('')
-      if (action === 'rejeitar' && !obs.trim()) {
-        throw new Error('Justificativa/Parecer é obrigatório para rejeitar ou cancelar a ordem de compra.')
-      }
-
       if (action === 'aprovar') {
         await onAprovar(ordemCompra.id, obs)
       } else {
         await onRejeitar(ordemCompra.id, obs)
       }
+      setConfirmarAcao(null)
       onClose()
     } catch (err: any) {
       setError(err.message || 'Erro ao processar autorização')
+      setConfirmarAcao(null)
     } finally {
       setLoading(false)
     }
   }
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       icon={IconeAutorizarOC}
       title={`Analisar e Autorizar Ordem de Compra — ${ordemCompra.codigo}`}
       primaryLabel="Autorizar Ordem"
-      onPrimary={() => handleAction('aprovar')}
+      onPrimary={() => solicitarAcao('aprovar')}
       secondaryLabel="Rejeitar / Cancelar"
-      onSecondary={() => handleAction('rejeitar')}
+      onSecondary={() => solicitarAcao('rejeitar')}
       isLoading={loading}
       className="solicitacao-modal"
       width="950px"
@@ -149,5 +161,29 @@ export default function AutorizacaoModal({ isOpen, onClose, ordemCompra, onAprov
 
       {error && <div style={{ color: '#ef4444', marginTop: '16px', fontSize: '14px' }}>{error}</div>}
     </Modal>
+    <ConfirmDialog
+      isOpen={confirmarAcao !== null}
+      title={
+        confirmarAcao === 'rejeitar'
+          ? `Rejeitar e cancelar a ${ordemCompra.codigo}?`
+          : `Autorizar a ${ordemCompra.codigo}?`
+      }
+      message={
+        confirmarAcao === 'rejeitar'
+          ? 'A ordem de compra será cancelada com a justificativa informada e não poderá ser reaberta.'
+          : `Ao confirmar a autorização (${ordemCompra.valor}) para ${ordemCompra.fornecedor || 'o fornecedor'}, a ordem ficará liberada para envio e encaminhada por e-mail.`
+      }
+      confirmLabel={confirmarAcao === 'rejeitar' ? 'Rejeitar ordem' : 'Autorizar ordem'}
+      cancelLabel="Voltar"
+      isDestructive={confirmarAcao === 'rejeitar'}
+      isLoading={loading}
+      onConfirm={() => {
+        if (confirmarAcao) void handleAction(confirmarAcao)
+      }}
+      onCancel={() => {
+        if (!loading) setConfirmarAcao(null)
+      }}
+    />
+    </>
   )
 }

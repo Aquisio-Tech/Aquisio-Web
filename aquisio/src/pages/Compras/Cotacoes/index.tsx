@@ -8,6 +8,7 @@ import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
 import Modal from '../../../components/Modal'
+import ConfirmDialog from '../../../components/ConfirmDialog'
 import { CotacoesService } from '../../../services/apiServices'
 import { mapCotacaoToView, type CotacaoView as Cotacao } from '../../../services/viewMappers'
 import ComparacaoModal from './components/ComparacaoModal'
@@ -45,6 +46,8 @@ function Cotacoes() {
   const [consolidarFornecedorId, setConsolidarFornecedorId] = useState<number | null>(null)
   const [consolidarIds, setConsolidarIds] = useState<number[]>([])
   const [consolidando, setConsolidando] = useState(false)
+  const [confirmarOrdem, setConfirmarOrdem] = useState<Cotacao | null>(null)
+  const [gerandoOrdem, setGerandoOrdem] = useState(false)
   const [lookupState, setLookupState] = useState<{ open: boolean; entity: string; cb?: (id: string, display: string) => void }>({
     open: false,
     entity: '',
@@ -125,6 +128,15 @@ function Cotacoes() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erro ao gerar a ordem de compra.', { id: toastId })
     }
+  }
+
+  const solicitarGerarOrdemCompra = (cotacao: Cotacao) => {
+    if (!cotacao.vencedorId) {
+      toast('Escolha primeiro o fornecedor vencedor na comparação de propostas.', { icon: 'ℹ️' })
+      void abrirComparacao(cotacao.id)
+      return
+    }
+    setConfirmarOrdem(cotacao)
   }
 
   // Grupos de 2+ cotações com o MESMO fornecedor vencedor ainda sem Ordem de Compra
@@ -266,7 +278,7 @@ function Cotacoes() {
             title: 'Gerar ordem de compra',
             onClick: (id) => {
               const c = dbRows.find((row) => row.id === id)
-              if (c) void handleGerarOrdemCompra(c)
+              if (c) solicitarGerarOrdemCompra(c)
             },
           },
         ]}
@@ -288,8 +300,8 @@ function Cotacoes() {
           void loadData()
           if (comparacao) void abrirComparacao(comparacao.id)
         }}
-        onGerarOrdemCompra={(cot) => {
-          void handleGerarOrdemCompra(cot)
+        onGerarOrdemCompra={async (cot) => {
+          await handleGerarOrdemCompra(cot)
           setComparacao(null)
         }}
       />
@@ -373,6 +385,26 @@ function Cotacoes() {
           })()}
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={confirmarOrdem !== null}
+        title={confirmarOrdem ? `Gerar ordem de compra da ${confirmarOrdem.codigo}?` : 'Gerar ordem de compra?'}
+        message={`Será emitida uma Ordem de Compra em aberto para ${confirmarOrdem?.vencedor || 'o fornecedor vencedor'} com a proposta vencedora, aguardando autorização.`}
+        confirmLabel="Gerar ordem de compra"
+        cancelLabel="Voltar"
+        isLoading={gerandoOrdem}
+        onConfirm={async () => {
+          if (!confirmarOrdem) return
+          setGerandoOrdem(true)
+          try {
+            await handleGerarOrdemCompra(confirmarOrdem)
+            setConfirmarOrdem(null)
+          } finally {
+            setGerandoOrdem(false)
+          }
+        }}
+        onCancel={() => !gerandoOrdem && setConfirmarOrdem(null)}
+      />
 
       {lookupState.open && (
         <LookupModal

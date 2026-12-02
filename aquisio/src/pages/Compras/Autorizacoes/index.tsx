@@ -4,11 +4,11 @@ import FilterPanel, { FilterFieldDef } from '../../../components/FilterPanel'
 import ActionBar from '../../../components/ActionBar'
 import DataTable, { DataTableRow } from '../../../components/DataTable'
 import LookupModal from '../../../components/LookupModal'
+import ConfirmDialog from '../../../components/ConfirmDialog'
 import AutorizacaoModal from './components/AutorizacaoModal'
 
 import { OrdensCompraService } from '../../../services/apiServices'
 import { mapOrdemCompraToView, type OrdemCompraView as OrdemCompra } from '../../../services/viewMappers'
-import { exportarDataTableXlsx } from '../../../utils/exportarPlanilha'
 
 const CABECALHO = ['Número', 'Fornecedor', 'Emissão', 'Valor Total', 'Status']
 
@@ -22,6 +22,7 @@ function ComprasAutorizacoes() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectedOrdem, setSelectedOrdem] = useState<OrdemCompra | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [confirmandoLote, setConfirmandoLote] = useState<OrdemCompra[] | null>(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -83,7 +84,7 @@ function ComprasAutorizacoes() {
     await loadData()
   }
 
-  const handleAutorizarSelecionadas = async () => {
+  const handleAutorizarSelecionadas = () => {
     if (selectedIds.length === 0) {
       setFeedbackMsg({ text: 'Selecione pelo menos uma ordem de compra para autorizar.', type: 'error' })
       return
@@ -96,19 +97,27 @@ function ComprasAutorizacoes() {
       return
     }
 
+    setConfirmandoLote(ocsParaAutorizar)
+  }
+
+  const confirmarAutorizacaoLote = async () => {
+    if (!confirmandoLote || confirmandoLote.length === 0) return
+
     try {
       setLoading(true)
-      for (const oc of ocsParaAutorizar) {
+      for (const oc of confirmandoLote) {
         await OrdensCompraService.update(oc.id, {
           status: 'autorizado',
           data_autorizacao: new Date().toISOString().split('T')[0],
         })
       }
       setSelectedIds([])
-      setFeedbackMsg({ text: `${ocsParaAutorizar.length} ordem(ns) de compra autorizada(s) com sucesso!`, type: 'success' })
+      setFeedbackMsg({ text: `${confirmandoLote.length} ordem(ns) de compra autorizada(s) com sucesso!`, type: 'success' })
+      setConfirmandoLote(null)
       await loadData()
     } catch (err: any) {
       setFeedbackMsg({ text: err.message || 'Erro ao autorizar ordens selecionadas.', type: 'error' })
+      setConfirmandoLote(null)
     } finally {
       setLoading(false)
     }
@@ -151,8 +160,6 @@ function ComprasAutorizacoes() {
         primaryLabel="Autorizar Selecionadas"
         primaryIcon={false}
         onPrimary={handleAutorizarSelecionadas}
-        secondaryLabel="Exportar"
-        onSecondary={() => exportarDataTableXlsx('autorizacoes-ordens-compra.xlsx', CABECALHO, filtered, 'Autorizações OC')}
         count={filtered.length}
       />
 
@@ -224,6 +231,17 @@ function ComprasAutorizacoes() {
         ordemCompra={selectedOrdem}
         onAprovar={handleAprovar}
         onRejeitar={handleRejeitar}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmandoLote !== null}
+        title={`Autorizar ${confirmandoLote?.length ?? 0} ordem(ns) de compra?`}
+        message="As ordens selecionadas serão autorizadas, liberadas para envio e encaminhadas por e-mail aos respectivos fornecedores."
+        confirmLabel="Autorizar selecionadas"
+        cancelLabel="Voltar"
+        isLoading={loading}
+        onConfirm={() => void confirmarAutorizacaoLote()}
+        onCancel={() => !loading && setConfirmandoLote(null)}
       />
 
       <LookupModal

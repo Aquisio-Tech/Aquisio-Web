@@ -26,6 +26,7 @@ import {
   carregarOrdem,
   enviarOrdemAoFornecedor,
   exportarOrdemPdf,
+  reenviarEmailOrdem,
   registrarAceiteFornecedor,
   salvarItensOrdem,
   type ItemOrdem as Item,
@@ -57,7 +58,10 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
   const [ordem, setOrdem] = useState<OrdemDetalhe | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [historico, setHistorico] = useState(false)
-  const [recusando, setRecusando] = useState<'confirmar' | 'enviando' | null>(null)
+  const [confirmacaoAcao, setConfirmacaoAcao] = useState<{
+    tipo: 'enviar' | 'reenviar' | 'aceite' | 'recusar'
+    enviando?: boolean
+  } | null>(null)
 
   const carregar = useCallback(async (id: string, baseLista?: OrdemCompra | null) => {
     setErro(null)
@@ -340,11 +344,20 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
         acoes={
           ordem && (
             <>
+              {['enviado', 'parcialmente_atendido', 'concluido'].includes(ordem.status) && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setConfirmacaoAcao({ tipo: 'reenviar' })}
+                >
+                  Reenviar e-mail
+                </button>
+              )}
               {ordem.status === 'enviado' && ordem.aceiteFornecedor !== true && (
                 <button
                   type="button"
                   className="btn-secondary doc-perigo"
-                  onClick={() => setRecusando('confirmar')}
+                  onClick={() => setConfirmacaoAcao({ tipo: 'recusar' })}
                 >
                   Recusar pelo fornecedor
                 </button>
@@ -370,16 +383,7 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={async () => {
-                    const tid = toast.loading('Enviando ordem de compra ao fornecedor...')
-                    try {
-                      await enviarOrdemAoFornecedor(ordem.id)
-                      toast.success('Ordem de compra enviada ao fornecedor.', { id: tid })
-                      await recarregar()
-                    } catch (e) {
-                      toast.error(e instanceof Error ? e.message : 'Falha ao enviar ordem.', { id: tid })
-                    }
-                  }}
+                  onClick={() => setConfirmacaoAcao({ tipo: 'enviar' })}
                 >
                   Enviar ao fornecedor
                 </button>
@@ -388,16 +392,7 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={async () => {
-                    const tid = toast.loading('Confirmando aceite do fornecedor...')
-                    try {
-                      await registrarAceiteFornecedor(ordem.id, true)
-                      toast.success('Aceite do fornecedor registrado.', { id: tid })
-                      await recarregar()
-                    } catch (e) {
-                      toast.error(e instanceof Error ? e.message : 'Falha ao registrar aceite.', { id: tid })
-                    }
-                  }}
+                  onClick={() => setConfirmacaoAcao({ tipo: 'aceite' })}
                 >
                   Confirmar aceite
                 </button>
@@ -415,30 +410,92 @@ export default function OrdemDocumento({ abertura, onFechar, onAlterado }: Ordem
         {conteudo}
       </JanelaDocumento>
       {busca.elemento}
-      {ordem && (
-        <ConfirmDialog
-          isOpen={recusando !== null}
-          title={`Registrar recusa da ${ordem.codigo}?`}
-          message="Ao confirmar a recusa do fornecedor, a ordem de compra será cancelada e os itens retornarão para nova negociação."
-          confirmLabel="Confirmar recusa"
-          cancelLabel="Voltar"
-          isDestructive
-          isLoading={recusando === 'enviando'}
-          onConfirm={async () => {
-            setRecusando('enviando')
-            try {
-              await registrarAceiteFornecedor(ordem.id, false)
-              toast.success('Recusa registrada e ordem cancelada.')
-              setRecusando(null)
-              await recarregar()
-            } catch (e) {
-              toast.error(e instanceof Error ? e.message : 'Falha ao registrar recusa.')
-              setRecusando(null)
-            }
-          }}
-          onCancel={() => setRecusando(null)}
-        />
-      )}
+      {ordem && confirmacaoAcao && (() => {
+        const fornecedor = ordem.fornecedorNome || 'o fornecedor'
+        const valorOrdem = moeda(produtos + ipi + ordem.valorFrete)
+        const configs = {
+          enviar: {
+            title: `Enviar a ${ordem.codigo} ao fornecedor?`,
+            message: `A ordem de compra (${valorOrdem}) será marcada como Enviada e encaminhada por e-mail com PDF em anexo para ${fornecedor}.`,
+            confirmLabel: 'Enviar ao fornecedor',
+            isDestructive: false,
+            executar: async () => {
+              const tid = toast.loading('Enviando ordem de compra ao fornecedor...')
+              try {
+                await enviarOrdemAoFornecedor(ordem.id)
+                toast.success('Ordem de compra enviada ao fornecedor.', { id: tid })
+                await recarregar()
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : 'Falha ao enviar ordem.', { id: tid })
+              }
+            },
+          },
+          reenviar: {
+            title: `Reenviar e-mail da ${ordem.codigo}?`,
+            message: `Uma nova cópia da ordem de compra em PDF será enviada para o e-mail de ${fornecedor}.`,
+            confirmLabel: 'Reenviar e-mail',
+            isDestructive: false,
+            executar: async () => {
+              const tid = toast.loading('Enviando ordem de compra por e-mail...')
+              try {
+                const res = await reenviarEmailOrdem(ordem.id)
+                toast.success(res.message || 'E-mail enviado ao fornecedor.', { id: tid })
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : 'Falha ao enviar e-mail.', { id: tid })
+              }
+            },
+          },
+          aceite: {
+            title: `Confirmar aceite da ${ordem.codigo}?`,
+            message: `Confirma que ${fornecedor} aceitou atender esta ordem de compra (${valorOrdem})?`,
+            confirmLabel: 'Confirmar aceite',
+            isDestructive: false,
+            executar: async () => {
+              const tid = toast.loading('Confirmando aceite do fornecedor...')
+              try {
+                await registrarAceiteFornecedor(ordem.id, true)
+                toast.success('Aceite do fornecedor registrado.', { id: tid })
+                await recarregar()
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : 'Falha ao registrar aceite.', { id: tid })
+              }
+            },
+          },
+          recusar: {
+            title: `Registrar recusa da ${ordem.codigo}?`,
+            message: 'Ao confirmar a recusa do fornecedor, a ordem de compra será cancelada e os itens retornarão para nova negociação.',
+            confirmLabel: 'Confirmar recusa',
+            isDestructive: true,
+            executar: async () => {
+              try {
+                await registrarAceiteFornecedor(ordem.id, false)
+                toast.success('Recusa registrada e ordem cancelada.')
+                await recarregar()
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : 'Falha ao registrar recusa.')
+              }
+            },
+          },
+        } as const
+        const cfg = configs[confirmacaoAcao.tipo]
+        return (
+          <ConfirmDialog
+            isOpen
+            title={cfg.title}
+            message={cfg.message}
+            confirmLabel={cfg.confirmLabel}
+            cancelLabel="Voltar"
+            isDestructive={cfg.isDestructive}
+            isLoading={Boolean(confirmacaoAcao.enviando)}
+            onConfirm={async () => {
+              setConfirmacaoAcao({ tipo: confirmacaoAcao.tipo, enviando: true })
+              await cfg.executar()
+              setConfirmacaoAcao(null)
+            }}
+            onCancel={() => !confirmacaoAcao.enviando && setConfirmacaoAcao(null)}
+          />
+        )
+      })()}
       {historico && ordem && (
         <HistoryModal isOpen onClose={() => setHistorico(false)} title={`Histórico da ${ordem.codigo}`} entity="OrdensCompra" entityId={ordem.id} />
       )}
